@@ -1,0 +1,19 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pawcare_pet_front_desk,pawcare.pet front desk,model_pawcare_pet,group_pawcare_front_desk,1,1,1,0
+access_pawcare_pet_vet,pawcare.pet vet,model_pawcare_pet,group_pawcare_vet,1,1,1,0
+access_pawcare_pet_groomer,pawcare.pet groomer,model_pawcare_pet,group_pawcare_groomer,1,0,0,0
+access_pawcare_pet_caretaker,pawcare.pet caretaker,model_pawcare_pet,group_pawcare_caretaker,1,0,0,0
+access_pawcare_pet_pharmacy,pawcare.pet pharmacy,model_pawcare_pet,group_pawcare_pharmacy,1,0,0,0
+access_pawcare_pet_manager,pawcare.pet manager,model_pawcare_pet,group_pawcare_manager,1,1,1,1
+access_pawcare_pet_portal,pawcare.pet portal,model_pawcare_pet,group_pawcare_pet_parent,1,0,0,0
+access_pawcare_pet_base_portal,pawcare.pet base portal,model_pawcare_pet,base.group_portal,1,0,0,0
+access_pawcare_room_internal,pawcare.room internal,model_pawcare_room,base.group_user,1,0,0,0
+access_pawcare_room_front_desk,pawcare.room front desk,model_pawcare_room,group_pawcare_front_desk,1,1,0,0
+access_pawcare_room_manager,pawcare.room manager,model_pawcare_room,group_pawcare_manager,1,1,1,1
+access_pawcare_staff_internal,pawcare.staff internal,model_pawcare_staff,base.group_user,1,0,0,0
+access_pawcare_staff_portal,pawcare.staff portal,model_pawcare_staff,base.group_portal,1,0,0,0
+access_pawcare_staff_manager,pawcare.staff manager,model_pawcare_staff,group_pawcare_manager,1,1,1,1
+access_pawcare_staff_leave_internal,pawcare.staff.leave internal,model_pawcare_staff_leave,base.group_user,1,0,0,0
+access_pawcare_staff_leave_manager,pawcare.staff.leave manager,model_pawcare_staff_leave,group_pawcare_manager,1,1,1,1
+access_pawcare_enquiry_front_desk,pawcare.enquiry front desk,model_pawcare_enquiry,group_pawcare_front_desk,1,1,1,0
+access_pawcare_enquiry_manager,pawcare.enquiry manager,model_pawcare_enquiry,group_pawcare_manager,1,1,1,1

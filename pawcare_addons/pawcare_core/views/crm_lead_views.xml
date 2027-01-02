@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_crm_lead_form_pawcare" model="ir.ui.view">
+        <field name="name">crm.lead.form.pawcare</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="PawCare" name="pawcare_crm_tab">
+                    <group>
+                        <group>
+                            <field name="is_pawcare_enquiry"/>
+                            <field name="pawcare_enquiry_id" invisible="not is_pawcare_enquiry"/>
+                        </group>
+                        <group invisible="not is_pawcare_enquiry">
+                            <field name="pawcare_pet_name"/>
+                            <field name="pawcare_species"/>
+                            <field name="pawcare_service_interest"/>
+                        </group>
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

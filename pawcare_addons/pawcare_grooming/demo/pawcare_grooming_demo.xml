@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="grm_01" model="pawcare.grooming">
+            <field name="pet_id" ref="pawcare_core.pet_04"/><field name="partner_id" ref="pawcare_core.parent_03"/>
+            <field name="groomer_id" ref="pawcare_core.staff_groomer_1"/><field name="bay_id" ref="pawcare_core.room_grooming_1"/>
+            <field name="scheduled_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 05:00:00')"/>
+            <field name="state">scheduled</field><field name="special_instructions">Gentle blow dry</field>
+        </record>
+        <record id="grm_02" model="pawcare.grooming">
+            <field name="pet_id" ref="pawcare_core.pet_05"/><field name="partner_id" ref="pawcare_core.parent_04"/>
+            <field name="groomer_id" ref="pawcare_core.staff_groomer_2"/><field name="bay_id" ref="pawcare_core.room_grooming_1"/>
+            <field name="scheduled_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 06:30:00')"/>
+            <field name="state">scheduled</field><field name="special_instructions">Reactive pet — senior groomer assigned</field>
+        </record>
+        <record id="grm_03" model="pawcare.grooming">
+            <field name="pet_id" ref="pawcare_core.pet_10"/><field name="partner_id" ref="pawcare_core.parent_08"/>
+            <field name="groomer_id" ref="pawcare_core.staff_groomer_3"/><field name="bay_id" ref="pawcare_core.room_grooming_1"/>
+            <field name="scheduled_datetime" eval="(DateTime.today() - relativedelta(days=2)).strftime('%Y-%m-%d 08:00:00')"/>
+            <field name="bath_done" eval="True"/><field name="haircut_done" eval="True"/><field name="nail_trim_done" eval="True"/><field name="ear_clean_done" eval="True"/>
+            <field name="state">completed</field>
+        </record>
+    </data>
+</odoo>

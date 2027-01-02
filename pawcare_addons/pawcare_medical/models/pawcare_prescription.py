@@ -1,0 +1,39 @@
+# -*- coding: utf-8 -*-
+from odoo import api, fields, models
+
+
+class PawcarePrescription(models.Model):
+    _name = 'pawcare.prescription'
+    _description = 'Veterinary Prescription'
+    _inherit = ['mail.thread']
+    _order = 'prescription_date desc'
+
+    name = fields.Char(string='Prescription Ref', readonly=True, copy=False, default='New')
+    consultation_id = fields.Many2one('pawcare.consultation', string='Consultation', ondelete='set null')
+    pet_id = fields.Many2one('pawcare.pet', string='Pet', required=True, index=True)
+    partner_id = fields.Many2one('res.partner', string='Pet Parent', required=True, index=True)
+    vet_id = fields.Many2one('pawcare.staff', string='Prescribing Vet', required=True, domain=[('role', '=', 'vet')])
+    prescription_date = fields.Date(string='Date', default=fields.Date.context_today, required=True)
+    line_ids = fields.One2many('pawcare.prescription.line', 'prescription_id', string='Medicines')
+    notes = fields.Text(string='Instructions / Notes')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        seq = self.env['ir.sequence']
+        for vals in vals_list:
+            if vals.get('name', 'New') == 'New':
+                vals['name'] = seq.next_by_code('pawcare.prescription') or 'New'
+        return super().create(vals_list)
+
+
+class PawcarePrescriptionLine(models.Model):
+    _name = 'pawcare.prescription.line'
+    _description = 'Prescription Medicine Line'
+
+    prescription_id = fields.Many2one('pawcare.prescription', string='Prescription', ondelete='cascade')
+    consultation_id = fields.Many2one('pawcare.consultation', string='Consultation', ondelete='cascade')
+    product_id = fields.Many2one('product.product', string='Medicine / Product', required=True)
+    dosage = fields.Char(string='Dosage', required=True, help='e.g. 1 tablet, 5 ml')
+    frequency = fields.Char(string='Frequency', required=True, help='e.g. Twice daily (BD)')
+    duration = fields.Char(string='Duration', required=True, help='e.g. 7 days')
+    instructions = fields.Char(string='Notes', help='e.g. After meals')

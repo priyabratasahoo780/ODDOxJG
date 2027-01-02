@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareDashboard">
+        <div class="o_pc_shell">
+            <!-- ==================== LEFT SIDEBAR ==================== -->
+            <aside class="o_pc_sidebar">
+                <div class="pc-brand">
+                    <div class="pc-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pc-brand-name">PawCare</div>
+                        <div class="pc-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+
+                <nav class="pc-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pc-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+
+                <div class="pc-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pc-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <!-- ==================== MAIN WORKSPACE ==================== -->
+            <main class="o_pc_main">
+                <!-- Top Bar -->
+                <header class="pc-topbar">
+                    <div class="pc-search-wrap">
+                        <i class="fa fa-search pc-search-icon"/>
+                        <input type="text"
+                               placeholder="Search anything..."
+                               t-att-value="state.searchQuery"
+                               t-on-input="onSearchInput"
+                               t-on-blur="closeSearch"/>
+                        <div t-if="state.showSearch" class="pc-search-dropdown">
+                            <t t-foreach="state.searchResults" t-as="hit" t-key="hit.model + '-' + hit.res_id">
+                                <div class="pc-search-hit" t-on-mousedown="() => this.openRecord(hit.model, hit.res_id)">
+                                    <div>
+                                        <strong><t t-esc="hit.label"/></strong>
+                                        <div class="small text-muted"><t t-esc="hit.sub"/></div>
+                                    </div>
+                                    <span class="badge rounded-pill text-bg-warning"><t t-esc="hit.type"/></span>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+
+                    <div class="pc-top-actions" t-if="state.data">
+                        <button class="pc-bell-btn" title="View Alerts"
+                                t-on-click="() => this.openAction('pawcare.vaccination', 'Due Vaccinations', [['state', 'in', ['overdue', 'due_today']]])">
+                            <i class="fa fa-bell-o"/>
+                            <span class="pc-bell-badge" t-if="state.data.alert_count">
+                                <t t-esc="state.data.alert_count"/>
+                            </span>
+                        </button>
+
+                        <div class="pc-date-pill">
+                            <i class="fa fa-calendar-o text-warning"/>
+                            <span><t t-esc="state.data.today_label"/></span>
+                        </div>
+
+                        <div class="pc-user-pill">
+                            <div class="pc-user-avatar">
+                                <img t-att-src="getUserAvatarUrl()" alt="User"/>
+                            </div>
+                            <div>
+                                <div class="pc-user-name"><t t-esc="state.data.user.full_name"/></div>
+                                <div class="pc-user-role"><t t-esc="state.data.user.role_label"/></div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Loading Spinner -->
+                <div t-if="state.loading" class="text-center py-5">
+                    <div class="spinner-border" style="color: #F97316;" role="status"/>
+                    <div class="text-muted mt-2 small">Loading PawCare dashboard...</div>
+                </div>
+
+                <t t-if="!state.loading and state.data">
+                    <!-- ==================== HERO WELCOME BANNER ==================== -->
+                    <section class="pc-hero">
+                        <img class="pc-hero-bg" t-attf-src="#{imgBase}/hero_pets_banner.jpg" alt="Welcome to PawCare"/>
+                        <div class="pc-hero-content">
+                            <div class="pc-hero-title">
+                                <t t-esc="state.data.greeting"/>, <t t-esc="state.data.user.first_name"/>! 👋
+                            </div>
+                            <div class="pc-hero-sub">
+                                Welcome to <span class="pc-highlight">PawCare</span> Pet Clinic
+                            </div>
+                            <div class="pc-hero-pill">
+                                <span>Care Today... Health Tomorrow...</span>
+                                <i class="fa fa-paw"/>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ==================== ROW 1: 5 KPI CARDS ==================== -->
+                    <section class="pc-kpi-grid">
+                        <div class="pc-kpi-card" t-on-click="() => this.openAction('pawcare.pet', 'Pets')">
+                            <div class="pc-kpi-icon"><i class="fa fa-paw"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.total_pets"/></div>
+                                <div class="pc-kpi-lbl">Total Pets</div>
+                                <div class="pc-kpi-trend">↑ +<t t-esc="state.data.kpis.pets_trend_pct"/>%</div>
+                            </div>
+                        </div>
+
+                        <div class="pc-kpi-card" t-on-click="() => this.openAction('pawcare.appointment', 'Appointments')">
+                            <div class="pc-kpi-icon"><i class="fa fa-calendar"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.todays_appointments"/></div>
+                                <div class="pc-kpi-lbl">Today's Appointments</div>
+                                <div t-attf-class="pc-kpi-trend #{state.data.kpis.appts_trend_pct &lt; 0 ? 'down' : ''}">
+                                    <t t-esc="state.data.kpis.appts_trend_pct &gt;= 0 ? '↑ +' : '↓ '"/><t t-esc="state.data.kpis.appts_trend_pct"/>%
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pc-kpi-card" t-on-click="() => this.openAction('account.move', 'Posted Invoices', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted']])">
+                            <div class="pc-kpi-icon"><i class="fa fa-inr"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="formatINR(state.data.kpis.todays_revenue)"/></div>
+                                <div class="pc-kpi-lbl">Today's Revenue</div>
+                                <div t-attf-class="pc-kpi-trend #{state.data.kpis.revenue_trend_pct &lt; 0 ? 'down' : ''}">
+                                    <t t-esc="state.data.kpis.revenue_trend_pct &gt;= 0 ? '↑ +' : '↓ '"/><t t-esc="state.data.kpis.revenue_trend_pct"/>%
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pc-kpi-card" t-on-click="() => this.openAction('pawcare.kennel', 'Kennels', [], [[false, 'kanban'], [false, 'list'], [false, 'form']])">
+                            <div class="pc-kpi-icon"><i class="fa fa-bed"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.boarding_occupancy_pct"/>%</div>
+                                <div class="pc-kpi-lbl">Boarding Occupancy</div>
+                                <div class="pc-mini-bar">
+                                    <div class="pc-mini-bar-fill" t-attf-style="width: #{state.data.kpis.boarding_occupancy_pct}%;"/>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pc-kpi-card" t-on-click="() => this.openAction('pawcare.enquiry', 'New Enquiries', [['state', '=', 'new']])">
+                            <div class="pc-kpi-icon"><i class="fa fa-envelope"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.new_enquiries"/></div>
+                                <div class="pc-kpi-lbl">New Enquiries</div>
+                                <div class="pc-kpi-trend">↑ +<t t-esc="state.data.kpis.enquiries_trend_pct"/>%</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ==================== ROW 2: REVENUE | APPOINTMENTS | KENNELS ==================== -->
+                    <section class="pc-row2-grid">
+                        <!-- Revenue Overview -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-line-chart"/><span>Revenue Overview</span></div>
+                                <div class="pc-period-tabs">
+                                    <button t-attf-class="#{state.period === 'this_month' ? 'active' : ''}" t-on-click="() => this.loadData('this_month')">This Month</button>
+                                    <button t-attf-class="#{state.period === 'last_month' ? 'active' : ''}" t-on-click="() => this.loadData('last_month')">Last Month</button>
+                                    <button t-attf-class="#{state.period === 'this_year' ? 'active' : ''}" t-on-click="() => this.loadData('this_year')">This Year</button>
+                                </div>
+                            </div>
+                            <div class="pc-rev-total"><t t-esc="formatINR(state.data.revenue_overview.total)"/></div>
+                            <div t-attf-class="pc-rev-delta #{state.data.revenue_overview.delta_pct &lt; 0 ? 'down' : ''}">
+                                <t t-esc="state.data.revenue_overview.delta_pct &gt;= 0 ? '↑ +' : '↓ '"/><t t-esc="state.data.revenue_overview.delta_pct"/>% <t t-esc="state.data.revenue_overview.delta_label"/>
+                            </div>
+
+                            <t t-set="chart" t-value="revenueChart"/>
+                            <svg class="pc-area-svg" t-attf-viewBox="0 0 #{chart.W} #{chart.H}" preserveAspectRatio="none">
+                                <defs>
+                                    <linearGradient id="pcRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#F97316" stop-opacity="0.34"/>
+                                        <stop offset="100%" stop-color="#F97316" stop-opacity="0.02"/>
+                                    </linearGradient>
+                                </defs>
+                                <t t-foreach="chart.yTicks" t-as="tk" t-key="tk.label">
+                                    <line t-att-x1="chart.padL" t-att-y1="tk.y" t-att-x2="chart.padR" t-att-y2="tk.y"
+                                          stroke="#F2E2D0" stroke-width="1"/>
+                                    <text t-att-x="chart.padL - 8" t-att-y="tk.y + 3"
+                                          text-anchor="end" fill="#8A7B6E" font-size="10" font-weight="600">
+                                        <t t-esc="tk.label"/>
+                                    </text>
+                                </t>
+                                <path t-if="chart.areaPath" t-att-d="chart.areaPath" fill="url(#pcRevGrad)"/>
+                                <path t-if="chart.linePath" t-att-d="chart.linePath" fill="none" stroke="#F97316" stroke-width="2.6" stroke-linecap="round"/>
+                                <t t-foreach="chart.pts" t-as="pt" t-key="pt.label">
+                                    <circle t-att-cx="pt.x" t-att-cy="pt.y" r="4" fill="#F97316" stroke="#FFFFFF" stroke-width="1.5"/>
+                                    <text t-att-x="pt.x" t-att-y="chart.H - 6" text-anchor="middle" fill="#6E6259" font-size="9.5" font-weight="600">
+                                        <t t-esc="pt.label"/>
+                                    </text>
+                                </t>
+                            </svg>
+                        </div>
+
+                        <!-- Today's Appointments -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-calendar-check-o"/><span>Today's Appointments</span></div>
+                                <button class="pc-link-btn" t-on-click="() => this.openAction('pawcare.appointment', 'Appointments')">View All →</button>
+                            </div>
+                            <div class="pc-appt-list" t-if="state.data.todays_appointments.length">
+                                <t t-foreach="state.data.todays_appointments" t-as="a" t-key="a.id">
+                                    <div class="pc-appt-row" t-on-click="() => this.openRecord('pawcare.appointment', a.id)">
+                                        <img class="pc-pet-avatar" t-att-src="getPetAvatar(a)" t-att-alt="a.pet_name"/>
+                                        <div class="pc-appt-pet">
+                                            <strong><t t-esc="a.pet_name"/></strong>
+                                            <span><t t-esc="a.breed"/></span>
+                                        </div>
+                                        <div class="pc-appt-doc">
+                                            <strong><t t-esc="a.doctor_name"/></strong>
+                                            <span><t t-esc="a.service_label"/></span>
+                                        </div>
+                                        <div class="pc-time-pill"><t t-esc="a.time_label"/></div>
+                                    </div>
+                                </t>
+                            </div>
+                            <p t-else="" class="text-muted small my-auto text-center">No upcoming appointments scheduled.</p>
+                        </div>
+
+                        <!-- Kennel Overview -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-home"/><span>Kennel Overview</span></div>
+                                <button class="pc-link-btn" t-on-click="() => this.openAction('pawcare.kennel', 'Kennels', [], [[false, 'kanban'], [false, 'list'], [false, 'form']])">View Details →</button>
+                            </div>
+
+                            <div class="pc-kennel-top">
+                                <div class="pc-donut-wrap">
+                                    <svg viewBox="0 0 100 100" width="112" height="112" style="transform: rotate(-90deg);">
+                                        <circle cx="50" cy="50" r="42" fill="none" stroke="#F6E5D4" stroke-width="13"/>
+                                        <circle cx="50" cy="50" r="42" fill="none" stroke="#F97316" stroke-width="13" t-att-style="kennelDonut.occupiedStyle"/>
+                                        <circle cx="50" cy="50" r="42" fill="none" stroke="#4ADE80" stroke-width="13" t-att-style="kennelDonut.availStyle"/>
+                                    </svg>
+                                    <div class="pc-donut-center">
+                                        <strong><t t-esc="state.data.kennel_overview.occupancy_pct"/>%</strong>
+                                        <span>Occupied</span>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="pc-legend-item">
+                                        <span><span class="pc-dot" style="background:#F97316;"/>Occupied</span>
+                                        <strong><t t-esc="state.data.kennel_overview.occupied"/></strong>
+                                    </div>
+                                    <div class="pc-legend-item">
+                                        <span><span class="pc-dot" style="background:#4ADE80;"/>Available</span>
+                                        <strong><t t-esc="state.data.kennel_overview.available"/></strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pc-kennel-badges">
+                                <div class="pc-kb">
+                                    <img t-attf-src="#{imgBase}/icon_dog_kennel.jpg" alt="Dog Kennels"/>
+                                    <div>
+                                        <strong><t t-esc="state.data.kennel_overview.dog_total"/></strong>
+                                        <span>Dog Kennels</span>
+                                    </div>
+                                </div>
+                                <div class="pc-kb">
+                                    <img t-attf-src="#{imgBase}/icon_cat_kennel.jpg" alt="Cat Kennels"/>
+                                    <div>
+                                        <strong><t t-esc="state.data.kennel_overview.cat_total"/></strong>
+                                        <span>Cat Kennels</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ==================== ROW 3: SERVICE | ACTIVITIES | ALERTS | QUICK ACTIONS ==================== -->
+                    <section class="pc-row3-grid">
+                        <!-- Service Performance -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-pie-chart"/><span>Service Performance</span></div>
+                            </div>
+                            <div class="d-flex align-items-center gap-3 my-auto">
+                                <svg viewBox="0 0 100 100" width="104" height="104" style="transform: rotate(-90deg); min-width:104px;">
+                                    <circle cx="50" cy="50" r="40" fill="none" stroke="#F6E5D4" stroke-width="18"/>
+                                    <t t-foreach="serviceDonutSegments" t-as="seg" t-key="seg.label">
+                                        <circle cx="50" cy="50" r="40" fill="none"
+                                                t-att-stroke="seg.color"
+                                                stroke-width="18"
+                                                t-att-stroke-dasharray="seg.dashArray"
+                                                t-att-stroke-dashoffset="seg.dashOffset"/>
+                                    </t>
+                                </svg>
+                                <div class="flex-grow-1">
+                                    <div class="pc-legend-item" t-foreach="state.data.service_performance" t-as="s" t-key="s.label">
+                                        <span><span class="pc-dot" t-attf-style="background:#{s.color};"/><t t-esc="s.label"/></span>
+                                        <strong><t t-esc="s.pct"/>%</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Activities -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-heartbeat"/><span>Recent Activities</span></div>
+                                <button class="pc-link-btn" t-on-click="() => this.openAction('pawcare.appointment', 'Activities')">View All →</button>
+                            </div>
+                            <div class="pc-feed-list">
+                                <div class="pc-feed-row" t-foreach="state.data.recent_activities" t-as="act" t-key="act.text"
+                                     t-on-click="() => this.openRecord(act.model, act.res_id)">
+                                    <div t-attf-class="pc-feed-icon #{act.tone}"><i t-attf-class="fa #{act.icon}"/></div>
+                                    <div class="pc-feed-text"><t t-esc="act.text"/></div>
+                                    <div class="pc-feed-time"><t t-esc="act.time_ago"/></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Important Alerts -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-bell"/><span>Important Alerts</span></div>
+                                <button class="pc-link-btn" t-on-click="() => this.openAction('pawcare.vaccination', 'Alerts', [['state', 'in', ['overdue', 'due_today']]])">View All →</button>
+                            </div>
+                            <div class="pc-feed-list" t-if="state.data.important_alerts.length">
+                                <div class="pc-feed-row" t-foreach="state.data.important_alerts" t-as="al" t-key="al.text"
+                                     t-on-click="() => this.openAction(al.model, 'Alerts', al.domain)">
+                                    <div t-attf-class="pc-feed-icon #{al.severity}"><i t-attf-class="fa #{al.icon}"/></div>
+                                    <div class="pc-feed-text"><t t-esc="al.text"/></div>
+                                </div>
+                            </div>
+                            <p t-else="" class="text-muted small my-auto text-center">All clear — no urgent alerts right now.</p>
+                        </div>
+
+                        <!-- Quick Actions -->
+                        <div class="pc-card">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-bolt"/><span>Quick Actions</span></div>
+                            </div>
+                            <div class="pc-quick-grid">
+                                <button class="pc-quick-btn" t-on-click="() => this.openCreate('pawcare.appointment', 'Book Appointment')">
+                                    <i class="fa fa-calendar-plus-o"/>
+                                    <span>Book Appointment</span>
+                                </button>
+                                <button class="pc-quick-btn" t-on-click="() => this.openCreate('pawcare.pet', 'Add Pet')">
+                                    <i class="fa fa-paw"/>
+                                    <span>Add Pet</span>
+                                </button>
+                                <button class="pc-quick-btn" t-on-click="() => this.openCreate('sale.order', 'Sell Product')">
+                                    <i class="fa fa-shopping-cart"/>
+                                    <span>Sell Product</span>
+                                </button>
+                                <button class="pc-quick-btn" t-on-click="() => this.openCreate('account.move', 'Generate Invoice', { default_move_type: 'out_invoice' })">
+                                    <i class="fa fa-file-text-o"/>
+                                    <span>Generate Invoice</span>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>

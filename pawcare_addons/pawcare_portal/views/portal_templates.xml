@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Add PawCare Portal entry to /my -->
+    <template id="portal_my_home_pawcare" name="PawCare Family Portal" inherit_id="portal.portal_my_home" priority="20">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">PawCare Family Dashboard</t>
+                <t t-set="url" t-value="'/my/pawcare'"/>
+                <t t-set="placeholder_count" t-value="'pet_count'"/>
+                <t t-set="text">View pets, health cards, appointments, vaccinations &amp; boarding updates</t>
+            </t>
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">Pet Appointments</t>
+                <t t-set="url" t-value="'/my/pawcare/appointments'"/>
+                <t t-set="placeholder_count" t-value="'pawcare_appt_count'"/>
+                <t t-set="text">Book, view, or cancel clinic visits</t>
+            </t>
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">Vaccinations</t>
+                <t t-set="url" t-value="'/my/pawcare/vaccinations'"/>
+                <t t-set="placeholder_count" t-value="'pawcare_vac_count'"/>
+                <t t-set="text">Track completed and upcoming vaccines</t>
+            </t>
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">Boarding Updates</t>
+                <t t-set="url" t-value="'/my/pawcare/boarding'"/>
+                <t t-set="placeholder_count" t-value="'pawcare_boarding_count'"/>
+                <t t-set="text">Daily care checklists and kennel stays</t>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Family Dashboard -->
+    <template id="portal_pawcare_dashboard" name="PawCare Family Dashboard">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <div class="p-4 rounded-4 text-white mb-4" style="background: linear-gradient(135deg, #4338CA 0%, #312E81 100%);">
+                    <h2 class="mb-1">Welcome, <t t-esc="partner.name"/></h2>
+                    <p class="mb-0 opacity-75">PashuMitra Pet Care — Your Family Health Portal</p>
+                </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3"><a href="/my/pawcare/pets" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">My Pets</div><div class="fs-3 fw-bold" style="color:#4338CA;"><t t-esc="len(pets)"/></div></a></div>
+                    <div class="col-6 col-md-3"><a href="/my/pawcare/appointments" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">Appointments</div><div class="fs-3 fw-bold" style="color:#0D9488;"><t t-esc="len(appointments)"/></div></a></div>
+                    <div class="col-6 col-md-3"><a href="/my/pawcare/vaccinations" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">Due Vaccines</div><div class="fs-3 fw-bold" style="color:#F97066;"><t t-esc="len(vaccinations)"/></div></a></div>
+                    <div class="col-6 col-md-3"><a href="/my/pawcare/boarding" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">Active Boarding</div><div class="fs-3 fw-bold" style="color:#4338CA;"><t t-esc="len(boardings)"/></div></a></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <a href="/my/pawcare/pets" class="btn btn-outline-primary">My Pets</a>
+                    <a href="/my/pawcare/appointments" class="btn btn-primary">Book Appointment</a>
+                    <a href="/my/pawcare/vaccinations" class="btn btn-outline-secondary">Vaccinations</a>
+                    <a href="/my/pawcare/prescriptions" class="btn btn-outline-secondary">Prescriptions</a>
+                    <a href="/my/pawcare/boarding" class="btn btn-outline-secondary">Boarding</a>
+                    <a href="/my/invoices" class="btn btn-outline-secondary">Billing &amp; Invoices</a>
+                </div>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="card p-3 shadow-sm h-100">
+                            <h5 class="mb-3">My Pets</h5>
+                            <t t-if="not pets"><p class="text-muted mb-0">No pets registered yet.</p></t>
+                            <ul class="list-group list-group-flush">
+                                <li t-foreach="pets" t-as="p" class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    <div>
+                                        <strong><t t-esc="p.name"/></strong>
+                                        <div class="small text-muted"><t t-esc="p.breed or p.species"/> · <t t-esc="p.age_display"/></div>
+                                    </div>
+                                    <a t-attf-href="/my/pawcare/pets/#{p.id}" class="btn btn-sm btn-outline-primary">Health Card</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card p-3 shadow-sm h-100">
+                            <h5 class="mb-3">Recent Invoices</h5>
+                            <t t-if="not invoices"><p class="text-muted mb-0">No posted invoices yet.</p></t>
+                            <ul class="list-group list-group-flush">
+                                <li t-foreach="invoices" t-as="inv" class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    <div>
+                                        <strong><t t-esc="inv.name"/></strong>
+                                        <div class="small text-muted"><t t-esc="inv.invoice_date"/></div>
+                                    </div>
+                                    <span class="fw-semibold">₹<t t-esc="'%.2f' % inv.amount_total"/></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_my_pets" name="My Pets">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3 class="mb-3">My Pets</h3>
+                <div class="row g-3">
+                    <div t-foreach="pets" t-as="p" class="col-md-4">
+                        <div class="card p-3 shadow-sm h-100">
+                            <h5 class="mb-1"><t t-esc="p.name"/></h5>
+                            <div class="text-muted small mb-2"><t t-esc="p.code"/> · <t t-esc="p.species"/> · <t t-esc="p.breed"/></div>
+                            <p class="small mb-2"><strong>Age:</strong> <t t-esc="p.age_display"/> · <strong>Weight:</strong> <t t-esc="p.weight"/> kg</p>
+                            <p class="small mb-3" t-if="p.allergies"><strong>Allergies:</strong> <t t-esc="p.allergies"/></p>
+                            <a t-attf-href="/my/pawcare/pets/#{p.id}" class="btn btn-sm btn-primary mt-auto">Open Health Card</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_pet_health_card" name="Digital Pet Health Card">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <a href="/my/pawcare/pets" class="btn btn-sm btn-outline-secondary mb-3">← Back to My Pets</a>
+                <div class="card p-4 shadow-sm mb-4">
+                    <h3 style="color:#4338CA;"><t t-esc="pet.name"/> — Digital Health Card</h3>
+                    <div class="row mt-2">
+                        <div class="col-md-4"><strong>Pet ID:</strong> <t t-esc="pet.code"/></div>
+                        <div class="col-md-4"><strong>Species / Breed:</strong> <t t-esc="pet.species"/> / <t t-esc="pet.breed"/></div>
+                        <div class="col-md-4"><strong>Weight:</strong> <t t-esc="pet.weight"/> kg</div>
+                        <div class="col-md-4"><strong>Age:</strong> <t t-esc="pet.age_display"/></div>
+                        <div class="col-md-4"><strong>Microchip:</strong> <t t-esc="pet.microchip_number or 'N/A'"/></div>
+                        <div class="col-md-4"><strong>Allergies:</strong> <t t-esc="pet.allergies or 'None recorded'"/></div>
+                    </div>
+                </div>
+                <div class="card p-3 shadow-sm mb-3">
+                    <h5>Vaccinations</h5>
+                    <table class="table table-sm">
+                        <thead><tr><th>Vaccine</th><th>Batch</th><th>Administered</th><th>Next Due</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="vaccinations" t-as="v">
+                                <td><t t-esc="v.vaccine_name"/></td>
+                                <td><t t-esc="v.batch_number"/></td>
+                                <td><t t-esc="v.date_administered"/></td>
+                                <td><t t-esc="v.next_due_date"/></td>
+                                <td><span class="badge bg-secondary"><t t-esc="v.state"/></span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card p-3 shadow-sm mb-3">
+                    <h5>Medical Consultations</h5>
+                    <table class="table table-sm">
+                        <thead><tr><th>Ref</th><th>Date</th><th>Vet</th><th>Diagnosis</th><th>Follow-up</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="consultations" t-as="c">
+                                <td><t t-esc="c.name"/></td>
+                                <td><t t-esc="c.consultation_date"/></td>
+                                <td><t t-esc="c.vet_id.name"/></td>
+                                <td><t t-esc="c.diagnosis"/></td>
+                                <td><t t-esc="c.follow_up_date"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card p-3 shadow-sm">
+                    <h5>Prescriptions</h5>
+                    <ul class="list-group list-group-flush">
+                        <li t-foreach="prescriptions" t-as="rx" class="list-group-item px-0">
+                            <strong><t t-esc="rx.name"/></strong> (<t t-esc="rx.prescription_date"/>) — Dr. <t t-esc="rx.vet_id.name"/>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_my_appointments" name="My Appointments">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3 class="mb-3">Appointments</h3>
+                <div t-if="error" class="alert alert-danger"><t t-esc="error"/></div>
+                <div t-if="success" class="alert alert-success"><t t-esc="success"/></div>
+                <div class="card p-3 shadow-sm mb-4">
+                    <h5>Book New Appointment</h5>
+                    <form action="/my/pawcare/appointments/book" method="post" class="row g-3">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div class="col-md-3">
+                            <label class="form-label">Pet</label>
+                            <select name="pet_id" class="form-select" required="required">
+                                <option t-foreach="pets" t-as="p" t-att-value="p.id"><t t-esc="p.name"/></option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Service</label>
+                            <select name="service_type" class="form-select">
+                                <option value="consultation">Veterinary Consultation</option>
+                                <option value="vaccination">Vaccination</option>
+                                <option value="grooming">Grooming Session</option>
+                                <option value="follow_up">Follow-up Check</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Date &amp; Time (IST)</label>
+                            <input type="datetime-local" name="start_datetime" class="form-control" required="required"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Staff Preference</label>
+                            <select name="staff_id" class="form-select">
+                                <option value="">Any Available</option>
+                                <option t-foreach="staff_list" t-as="s" t-att-value="s.id"><t t-esc="s.name"/> (<t t-esc="s.role"/>)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-9">
+                            <input type="text" name="reason" class="form-control" placeholder="Reason for visit..."/>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary w-100">Confirm Booking</button>
+                        </div>
+                    </form>
+                </div>
+                <table class="table table-hover shadow-sm bg-white rounded">
+                    <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Start</th><th>Staff</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="appointments" t-as="a">
+                            <td><t t-esc="a.name"/></td>
+                            <td><t t-esc="a.pet_id.name"/></td>
+                            <td><t t-esc="a.service_type"/></td>
+                            <td><t t-esc="a.start_datetime"/></td>
+                            <td><t t-esc="a.staff_id.name"/></td>
+                            <td><span class="badge bg-primary"><t t-esc="a.state"/></span></td>
+                            <td>
+                                <form t-if="a.state == 'confirmed'" t-attf-action="/my/pawcare/appointments/#{a.id}/cancel" method="post">
+                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_my_vaccinations" name="My Vaccinations">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3 class="mb-3">Vaccinations</h3>
+                <table class="table table-hover shadow-sm bg-white rounded">
+                    <thead><tr><th>Pet</th><th>Vaccine</th><th>Batch</th><th>Administered</th><th>Next Due</th><th>Status</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="vaccinations" t-as="v">
+                            <td><t t-esc="v.pet_id.name"/></td>
+                            <td><t t-esc="v.vaccine_name"/></td>
+                            <td><t t-esc="v.batch_number"/></td>
+                            <td><t t-esc="v.date_administered"/></td>
+                            <td><t t-esc="v.next_due_date"/></td>
+                            <td><span class="badge bg-info text-dark"><t t-esc="v.state"/></span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_my_boarding" name="My Boarding Stays">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3 class="mb-3">Boarding Reservations &amp; Daily Updates</h3>
+                <div t-foreach="boardings" t-as="b" class="card p-3 shadow-sm mb-3">
+                    <div class="d-flex justify-content-between">
+                        <h5><t t-esc="b.name"/> — <t t-esc="b.pet_id.name"/> (<t t-esc="b.kennel_id.name"/>)</h5>
+                        <span class="badge bg-primary align-self-start"><t t-esc="b.state"/></span>
+                    </div>
+                    <p class="small text-muted mb-2"><t t-esc="b.check_in_date"/> to <t t-esc="b.check_out_date"/> · <t t-esc="b.nights"/> nights · Total: ₹<t t-esc="'%.2f' % b.total_amount"/> · Outstanding: ₹<t t-esc="'%.2f' % b.outstanding_amount"/></p>
+                    <table class="table table-sm mb-0" t-if="b.task_ids">
+                        <thead><tr><th>Date</th><th>AM Feed</th><th>PM Feed</th><th>Walk</th><th>Meds</th><th>Water</th><th>Notes</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="b.task_ids" t-as="t">
+                                <td><t t-esc="t.task_date"/></td>
+                                <td><t t-esc="'✓' if t.morning_feeding else '—'"/></td>
+                                <td><t t-esc="'✓' if t.evening_feeding else '—'"/></td>
+                                <td><t t-esc="'✓' if t.morning_walk else '—'"/></td>
+                                <td><t t-esc="'✓' if t.medication_given else '—'"/></td>
+                                <td><t t-esc="'✓' if t.water_check else '—'"/></td>
+                                <td><t t-esc="t.health_observation or ''"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_my_prescriptions" name="My Prescriptions">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3 class="mb-3">Prescriptions</h3>
+                <div t-foreach="prescriptions" t-as="rx" class="card p-3 shadow-sm mb-3">
+                    <h5><t t-esc="rx.name"/> — <t t-esc="rx.pet_id.name"/> (<t t-esc="rx.prescription_date"/>)</h5>
+                    <p class="small text-muted">Prescribed by <t t-esc="rx.vet_id.name"/></p>
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="rx.line_ids" t-as="line">
+                                <td><t t-esc="line.product_id.name"/></td>
+                                <td><t t-esc="line.dosage"/></td>
+                                <td><t t-esc="line.frequency"/></td>
+                                <td><t t-esc="line.duration"/></td>
+                                <td><t t-esc="line.instructions or ''"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

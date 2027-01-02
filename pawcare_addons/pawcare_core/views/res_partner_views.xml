@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_pawcare" model="ir.ui.view">
+        <field name="name">res.partner.form.pawcare</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_pets"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-paw"
+                        invisible="not is_pet_parent">
+                    <field name="pet_count" widget="statinfo" string="Pets"/>
+                </button>
+                <button name="action_view_enquiries"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-comments"
+                        invisible="not is_pet_parent">
+                    <field name="enquiry_count" widget="statinfo" string="Enquiries"/>
+                </button>
+                <button name="action_view_pawcare_invoices"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-file-text-o"
+                        invisible="not is_pet_parent">
+                    <field name="pawcare_invoice_count" widget="statinfo" string="Invoices"/>
+                </button>
+            </div>
+            <notebook position="inside">
+                <page string="PawCare Family" name="pawcare_family">
+                    <group>
+                        <group string="Pet Parent Registration">
+                            <field name="is_pet_parent"/>
+                            <field name="pawcare_code" invisible="not is_pet_parent"/>
+                            <field name="registration_date" invisible="not is_pet_parent"/>
+                            <field name="pawcare_outstanding_amount" invisible="not is_pet_parent"/>
+                        </group>
+                        <group string="Emergency Contact" invisible="not is_pet_parent">
+                            <field name="emergency_contact_name"/>
+                            <field name="emergency_contact_phone"/>
+                        </group>
+                    </group>
+                    <group invisible="not is_pet_parent">
+                        <field name="pet_parent_notes" placeholder="Family preferences, communication notes..."/>
+                    </group>
+                    <field name="pet_ids" invisible="not is_pet_parent">
+                        <list>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="species"/>
+                            <field name="breed"/>
+                            <field name="age_display"/>
+                            <field name="weight"/>
+                            <field name="temperament" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </notebook>
+        </field>
+    </record>
+
+    <record id="view_partner_list_pawcare_parents" model="ir.ui.view">
+        <field name="name">res.partner.list.pawcare.parents</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list string="Pet Parents">
+                <field name="pawcare_code"/>
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="email"/>
+                <field name="city"/>
+                <field name="pet_count"/>
+                <field name="pawcare_outstanding_amount" widget="monetary" optional="show"/>
+                <field name="registration_date" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_partner_search_pawcare_parents" model="ir.ui.view">
+        <field name="name">res.partner.search.pawcare.parents</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <search string="Search Pet Parents">
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="email"/>
+                <field name="pawcare_code"/>
+                <field name="city"/>
+                <filter string="Pet Parents" name="filter_pet_parents" domain="[('is_pet_parent', '=', True)]"/>
+                <filter string="With Outstanding Balance" name="filter_outstanding" domain="[('pawcare_outstanding_amount', '&gt;', 0)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pawcare_pet_parents" model="ir.actions.act_window">
+        <field name="name">Pet Parents</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('is_pet_parent', '=', True)]</field>
+        <field name="context">{'default_is_pet_parent': True, 'default_customer_rank': 1}</field>
+        <field name="search_view_id" ref="view_partner_search_pawcare_parents"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_partner_list_pawcare_parents')}),
+            (0, 0, {'view_mode': 'kanban'}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('base.view_partner_form')}),
+        ]"/>
+    </record>
+
+    <menuitem id="menu_pawcare_pet_parents"
+              name="Pet Parents"
+              parent="menu_pawcare_clients_root"
+              action="action_pawcare_pet_parents"
+              sequence="10"/>
+</odoo>

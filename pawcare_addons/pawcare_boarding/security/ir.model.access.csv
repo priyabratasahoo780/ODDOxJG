@@ -1,0 +1,13 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pawcare_kennel_internal,pawcare.kennel internal,model_pawcare_kennel,base.group_user,1,0,0,0
+access_pawcare_kennel_caretaker,pawcare.kennel caretaker,model_pawcare_kennel,pawcare_core.group_pawcare_caretaker,1,1,0,0
+access_pawcare_kennel_front_desk,pawcare.kennel front desk,model_pawcare_kennel,pawcare_core.group_pawcare_front_desk,1,1,0,0
+access_pawcare_kennel_manager,pawcare.kennel manager,model_pawcare_kennel,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_boarding_booking_caretaker,pawcare.boarding.booking caretaker,model_pawcare_boarding_booking,pawcare_core.group_pawcare_caretaker,1,1,0,0
+access_pawcare_boarding_booking_front_desk,pawcare.boarding.booking front desk,model_pawcare_boarding_booking,pawcare_core.group_pawcare_front_desk,1,1,1,0
+access_pawcare_boarding_booking_manager,pawcare.boarding.booking manager,model_pawcare_boarding_booking,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_boarding_booking_portal,pawcare.boarding.booking portal,model_pawcare_boarding_booking,base.group_portal,1,0,0,0
+access_pawcare_boarding_task_caretaker,pawcare.boarding.task caretaker,model_pawcare_boarding_task,pawcare_core.group_pawcare_caretaker,1,1,1,0
+access_pawcare_boarding_task_front_desk,pawcare.boarding.task front desk,model_pawcare_boarding_task,pawcare_core.group_pawcare_front_desk,1,0,0,0
+access_pawcare_boarding_task_manager,pawcare.boarding.task manager,model_pawcare_boarding_task,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_boarding_task_portal,pawcare.boarding.task portal,model_pawcare_boarding_task,base.group_portal,1,0,0,0

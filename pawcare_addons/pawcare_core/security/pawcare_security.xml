@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- 1. Module Category -->
+        <record id="module_category_pawcare" model="ir.module.category">
+            <field name="name">PawCare ERP</field>
+            <field name="description">Pet Clinic, Grooming, Boarding &amp; Pharmacy Management</field>
+            <field name="sequence">15</field>
+        </record>
+
+        <!-- 2. Privileges (Odoo 19 3-tier security architecture) -->
+        <record id="privilege_pawcare_admin" model="res.groups.privilege">
+            <field name="name">Clinic Role</field>
+            <field name="sequence">10</field>
+            <field name="category_id" ref="module_category_pawcare"/>
+        </record>
+
+        <record id="privilege_pawcare_vet" model="res.groups.privilege">
+            <field name="name">Veterinary Access</field>
+            <field name="sequence">20</field>
+            <field name="category_id" ref="module_category_pawcare"/>
+        </record>
+
+        <record id="privilege_pawcare_grooming" model="res.groups.privilege">
+            <field name="name">Grooming Access</field>
+            <field name="sequence">30</field>
+            <field name="category_id" ref="module_category_pawcare"/>
+        </record>
+
+        <record id="privilege_pawcare_boarding" model="res.groups.privilege">
+            <field name="name">Boarding Access</field>
+            <field name="sequence">40</field>
+            <field name="category_id" ref="module_category_pawcare"/>
+        </record>
+
+        <record id="privilege_pawcare_pharmacy" model="res.groups.privilege">
+            <field name="name">Pharmacy Access</field>
+            <field name="sequence">50</field>
+            <field name="category_id" ref="module_category_pawcare"/>
+        </record>
+
+        <record id="privilege_pawcare_portal" model="res.groups.privilege">
+            <field name="name">Pet Parent Portal</field>
+            <field name="sequence">60</field>
+            <field name="category_id" ref="module_category_pawcare"/>
+        </record>
+
+        <!-- 3. Security Groups -->
+        <record id="group_pawcare_pet_parent" model="res.groups">
+            <field name="name">Pet Parent (Portal)</field>
+            <field name="sequence">10</field>
+            <field name="privilege_id" ref="privilege_pawcare_portal"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+
+        <record id="group_pawcare_front_desk" model="res.groups">
+            <field name="name">Front Desk Staff</field>
+            <field name="sequence">10</field>
+            <field name="privilege_id" ref="privilege_pawcare_admin"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+
+        <record id="group_pawcare_vet" model="res.groups">
+            <field name="name">Veterinarian</field>
+            <field name="sequence">10</field>
+            <field name="privilege_id" ref="privilege_pawcare_vet"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+
+        <record id="group_pawcare_groomer" model="res.groups">
+            <field name="name">Groomer</field>
+            <field name="sequence">10</field>
+            <field name="privilege_id" ref="privilege_pawcare_grooming"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+
+        <record id="group_pawcare_caretaker" model="res.groups">
+            <field name="name">Boarding Caretaker</field>
+            <field name="sequence">10</field>
+            <field name="privilege_id" ref="privilege_pawcare_boarding"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+
+        <record id="group_pawcare_pharmacy" model="res.groups">
+            <field name="name">Pharmacy Staff</field>
+            <field name="sequence">10</field>
+            <field name="privilege_id" ref="privilege_pawcare_pharmacy"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('stock.group_stock_user'))]"/>
+        </record>
+
+        <record id="group_pawcare_manager" model="res.groups">
+            <field name="name">Clinic Manager</field>
+            <field name="sequence">20</field>
+            <field name="privilege_id" ref="privilege_pawcare_admin"/>
+            <field name="implied_ids" eval="[
+                (4, ref('group_pawcare_front_desk')),
+                (4, ref('group_pawcare_vet')),
+                (4, ref('group_pawcare_groomer')),
+                (4, ref('group_pawcare_caretaker')),
+                (4, ref('group_pawcare_pharmacy')),
+                (4, ref('account.group_account_invoice')),
+                (4, ref('sales_team.group_sale_salesman_all_leads')),
+            ]"/>
+        </record>
+
+        <record id="group_pawcare_admin" model="res.groups">
+            <field name="name">System Administrator</field>
+            <field name="sequence">30</field>
+            <field name="privilege_id" ref="privilege_pawcare_admin"/>
+            <field name="implied_ids" eval="[
+                (4, ref('group_pawcare_manager')),
+                (4, ref('base.group_system')),
+            ]"/>
+            <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+        </record>
+    </data>
+</odoo>

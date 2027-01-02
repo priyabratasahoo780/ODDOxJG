@@ -1,0 +1,45 @@
+# -*- coding: utf-8 -*-
+from odoo import fields, models, _
+from odoo.exceptions import UserError
+
+
+class SaleOrderLine(models.Model):
+    _inherit = 'sale.order.line'
+
+    pawcare_lot_id = fields.Many2one(
+        'stock.lot',
+        string='Batch / Lot',
+        domain="[('product_id', '=', product_id)]",
+    )
+
+
+class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def action_confirm(self):
+        now = fields.Datetime.now()
+        for order in self:
+            for line in order.order_line:
+                if line.pawcare_lot_id and line.pawcare_lot_id.expiration_date and line.pawcare_lot_id.expiration_date <= now:
+                    raise UserError(_(
+                        'Cannot sell expired product batch "%(lot)s" for %(product)s (expired on %(date)s).',
+                        lot=line.pawcare_lot_id.name,
+                        product=line.product_id.display_name,
+                        date=line.pawcare_lot_id.expiration_date.date(),
+                    ))
+                # If pharmacy product uses expiration tracking and has NO non-expired stock in lots
+                if (
+                    line.product_id.is_pharmacy_product
+                    and line.product_id.use_expiration_date
+                    and not line.pawcare_lot_id
+                ):
+                    lots = self.env['stock.lot'].search([
+                        ('product_id', '=', line.product_id.id),
+                        ('expiration_date', '!=', False),
+                    ])
+                    if lots and not lots.filtered(lambda l: l.expiration_date > now):
+                        raise UserError(_(
+                            'All available batches of pharmacy product "%s" are expired. Sale blocked.',
+                            line.product_id.display_name,
+                        ))
+        return super().action_confirm()

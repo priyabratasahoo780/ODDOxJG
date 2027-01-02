@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_product_template_form_pawcare" model="ir.ui.view">
+        <field name="name">product.template.form.pawcare</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="PawCare Pharmacy" name="pawcare_pharmacy">
+                    <group>
+                        <group>
+                            <field name="is_pharmacy_product"/>
+                            <field name="pharmacy_category" invisible="not is_pharmacy_product"/>
+                            <field name="requires_prescription" invisible="not is_pharmacy_product"/>
+                        </group>
+                        <group invisible="not is_pharmacy_product">
+                            <field name="low_stock_threshold"/>
+                            <field name="is_low_stock" widget="boolean"/>
+                        </group>
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+
+    <record id="view_sale_order_form_pawcare_pharmacy" model="ir.ui.view">
+        <field name="name">sale.order.form.pawcare.pharmacy</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_id']" position="after">
+                <field name="pawcare_lot_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_product_template_list_pharmacy" model="ir.ui.view">
+        <field name="name">product.template.list.pawcare.pharmacy</field>
+        <field name="model">product.template</field>
+        <field name="arch" type="xml">
+            <list string="Pharmacy Products">
+                <field name="default_code"/>
+                <field name="name"/>
+                <field name="pharmacy_category" widget="badge"/>
+                <field name="list_price"/>
+                <field name="qty_available"/>
+                <field name="low_stock_threshold"/>
+                <field name="requires_prescription" optional="show"/>
+                <field name="is_low_stock" widget="boolean"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_pawcare_pharmacy_products" model="ir.actions.act_window">
+        <field name="name">Pharmacy Products</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('is_pharmacy_product', '=', True)]</field>
+        <field name="context">{'default_is_pharmacy_product': True, 'default_type': 'consu', 'default_is_storable': True}</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_product_template_list_pharmacy')}),
+            (0, 0, {'view_mode': 'kanban'}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('product.product_template_only_form_view')}),
+        ]"/>
+    </record>
+
+    <record id="action_pawcare_pharmacy_lots" model="ir.actions.act_window">
+        <field name="name">Batches &amp; Expiry</field>
+        <field name="res_model">stock.lot</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('product_id.is_pharmacy_product', '=', True)]</field>
+    </record>
+
+    <menuitem id="menu_pawcare_pharmacy_products"
+              name="Pharmacy Products"
+              parent="pawcare_core.menu_pawcare_commerce_root"
+              action="action_pawcare_pharmacy_products"
+              sequence="10"/>
+
+    <menuitem id="menu_pawcare_pharmacy_lots"
+              name="Batches &amp; Expiry"
+              parent="pawcare_core.menu_pawcare_commerce_root"
+              action="action_pawcare_pharmacy_lots"
+              sequence="20"/>
+
+    <menuitem id="menu_pawcare_pharmacy_orders"
+              name="Sales / Pharmacy Orders"
+              parent="pawcare_core.menu_pawcare_commerce_root"
+              action="sale.action_orders"
+              sequence="30"/>
+
+    <menuitem id="menu_pawcare_purchase_orders"
+              name="Purchase Orders"
+              parent="pawcare_core.menu_pawcare_commerce_root"
+              action="purchase.purchase_rfq"
+              sequence="60"
+              groups="pawcare_core.group_pawcare_pharmacy,pawcare_core.group_pawcare_manager"/>
+</odoo>

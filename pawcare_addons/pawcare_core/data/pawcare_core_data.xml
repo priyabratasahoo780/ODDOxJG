@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Default Clinic Rooms (2 Consultation Rooms + 1 Grooming Bay) -->
+        <record id="room_consult_1" model="pawcare.room">
+            <field name="name">Consultation Room 1</field>
+            <field name="code">CR-01</field>
+            <field name="room_type">consultation</field>
+        </record>
+        <record id="room_consult_2" model="pawcare.room">
+            <field name="name">Consultation Room 2</field>
+            <field name="code">CR-02</field>
+            <field name="room_type">consultation</field>
+        </record>
+        <record id="room_grooming_1" model="pawcare.room">
+            <field name="name">Grooming Bay 1</field>
+            <field name="code">GB-01</field>
+            <field name="room_type">grooming</field>
+        </record>
+
+        <!-- Core Service Products -->
+        <record id="product_service_consultation" model="product.product">
+            <field name="name">Veterinary Consultation</field>
+            <field name="default_code">SRV-CONSULT</field>
+            <field name="type">service</field>
+            <field name="list_price">600.0</field>
+            <field name="sale_ok" eval="True"/>
+            <field name="purchase_ok" eval="False"/>
+        </record>
+
+        <record id="product_service_grooming" model="product.product">
+            <field name="name">Full Grooming Session</field>
+            <field name="default_code">SRV-GROOM</field>
+            <field name="type">service</field>
+            <field name="list_price">1500.0</field>
+            <field name="description_sale">Bath, haircut, nail trim and ear cleaning (60 mins).</field>
+            <field name="sale_ok" eval="True"/>
+            <field name="purchase_ok" eval="False"/>
+        </record>
+
+        <record id="product_service_boarding" model="product.product">
+            <field name="name">Pet Boarding (Per Night)</field>
+            <field name="default_code">SRV-BOARD</field>
+            <field name="type">service</field>
+            <field name="list_price">900.0</field>
+            <field name="description_sale">Overnight stay, 2 meals, walks and daily photo updates.</field>
+            <field name="sale_ok" eval="True"/>
+            <field name="purchase_ok" eval="False"/>
+        </record>
+
+        <record id="product_service_puppy_pack" model="product.product">
+            <field name="name">Puppy Starter Pack</field>
+            <field name="default_code">PKG-PUPPY</field>
+            <field name="type">service</field>
+            <field name="list_price">4500.0</field>
+            <field name="description_sale">3 core vaccinations, deworming, 2 check-ups and 1 beginner bath.</field>
+            <field name="sale_ok" eval="True"/>
+            <field name="purchase_ok" eval="False"/>
+        </record>
+
+        <record id="product_service_wellness_plan" model="product.product">
+            <field name="name">Annual Wellness Plan</field>
+            <field name="default_code">PKG-WELLNESS</field>
+            <field name="type">service</field>
+            <field name="list_price">8000.0</field>
+            <field name="description_sale">Unlimited general consultations, annual booster shots and 10% pharmacy discount.</field>
+            <field name="sale_ok" eval="True"/>
+            <field name="purchase_ok" eval="False"/>
+        </record>
+    </data>
+</odoo>

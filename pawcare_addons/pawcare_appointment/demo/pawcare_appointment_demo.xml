@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- 15 Non-overlapping Appointments (times are UTC; 04:00 UTC = 09:30 IST) -->
+        <record id="appt_01" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_01"/><field name="partner_id" ref="pawcare_core.parent_01"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_1"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 04:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">confirmed</field><field name="reason">Annual health check</field>
+        </record>
+        <record id="appt_02" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_02"/><field name="partner_id" ref="pawcare_core.parent_01"/>
+            <field name="service_type">vaccination</field><field name="staff_id" ref="pawcare_core.staff_vet_1"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 04:30:00')"/>
+            <field name="duration_minutes">20</field><field name="state">confirmed</field><field name="reason">FVRCP booster</field>
+        </record>
+        <record id="appt_03" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_03"/><field name="partner_id" ref="pawcare_core.parent_02"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_2"/>
+            <field name="room_id" ref="pawcare_core.room_consult_2"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 04:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">checked_in</field><field name="reason">Ear itching</field>
+        </record>
+        <record id="appt_04" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_04"/><field name="partner_id" ref="pawcare_core.parent_03"/>
+            <field name="service_type">grooming</field><field name="staff_id" ref="pawcare_core.staff_groomer_1"/>
+            <field name="room_id" ref="pawcare_core.room_grooming_1"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 05:00:00')"/>
+            <field name="duration_minutes">60</field><field name="state">confirmed</field><field name="reason">Full grooming session</field>
+        </record>
+        <record id="appt_05" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_05"/><field name="partner_id" ref="pawcare_core.parent_04"/>
+            <field name="service_type">grooming</field><field name="staff_id" ref="pawcare_core.staff_groomer_2"/>
+            <field name="room_id" ref="pawcare_core.room_grooming_1"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 06:30:00')"/>
+            <field name="duration_minutes">60</field><field name="state">confirmed</field><field name="reason">Bath &amp; nail trim</field>
+        </record>
+        <record id="appt_06" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_06"/><field name="partner_id" ref="pawcare_core.parent_05"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_3"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=1)).strftime('%Y-%m-%d 05:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">completed</field><field name="reason">Skin allergy check</field>
+        </record>
+        <record id="appt_07" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_07"/><field name="partner_id" ref="pawcare_core.parent_06"/>
+            <field name="service_type">vaccination</field><field name="staff_id" ref="pawcare_core.staff_vet_1"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=2)).strftime('%Y-%m-%d 05:30:00')"/>
+            <field name="duration_minutes">20</field><field name="state">completed</field><field name="reason">Anti-Rabies booster</field>
+        </record>
+        <record id="appt_08" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_08"/><field name="partner_id" ref="pawcare_core.parent_06"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_2"/>
+            <field name="room_id" ref="pawcare_core.room_consult_2"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=3)).strftime('%Y-%m-%d 06:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">completed</field><field name="reason">Weight &amp; diet review</field>
+        </record>
+        <record id="appt_09" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_09"/><field name="partner_id" ref="pawcare_core.parent_07"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_3"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=4)).strftime('%Y-%m-%d 07:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">completed</field><field name="reason">Dental check-up</field>
+        </record>
+        <record id="appt_10" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_10"/><field name="partner_id" ref="pawcare_core.parent_08"/>
+            <field name="service_type">grooming</field><field name="staff_id" ref="pawcare_core.staff_groomer_3"/>
+            <field name="room_id" ref="pawcare_core.room_grooming_1"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=2)).strftime('%Y-%m-%d 08:00:00')"/>
+            <field name="duration_minutes">60</field><field name="state">completed</field><field name="reason">Full grooming</field>
+        </record>
+        <record id="appt_11" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_11"/><field name="partner_id" ref="pawcare_core.parent_09"/>
+            <field name="service_type">vaccination</field><field name="staff_id" ref="pawcare_core.staff_vet_1"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=2)).strftime('%Y-%m-%d 04:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">confirmed</field><field name="reason">DHPPi core vaccine</field>
+        </record>
+        <record id="appt_12" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_12"/><field name="partner_id" ref="pawcare_core.parent_10"/>
+            <field name="service_type">follow_up</field><field name="staff_id" ref="pawcare_core.staff_vet_2"/>
+            <field name="room_id" ref="pawcare_core.room_consult_2"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=2)).strftime('%Y-%m-%d 05:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">confirmed</field><field name="reason">Post-medication review</field>
+        </record>
+        <record id="appt_13" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_13"/><field name="partner_id" ref="pawcare_core.parent_11"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_1"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=5)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">no_show</field><field name="reason">General consultation</field>
+        </record>
+        <record id="appt_14" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_14"/><field name="partner_id" ref="pawcare_core.parent_11"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_2"/>
+            <field name="room_id" ref="pawcare_core.room_consult_2"/>
+            <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=3)).strftime('%Y-%m-%d 04:30:00')"/>
+            <field name="duration_minutes">20</field><field name="state">confirmed</field><field name="reason">Eye discharge check</field>
+        </record>
+        <record id="appt_15" model="pawcare.appointment">
+            <field name="pet_id" ref="pawcare_core.pet_15"/><field name="partner_id" ref="pawcare_core.parent_12"/>
+            <field name="service_type">consultation</field><field name="staff_id" ref="pawcare_core.staff_vet_3"/>
+            <field name="room_id" ref="pawcare_core.room_consult_1"/>
+            <field name="start_datetime" eval="(DateTime.today() - relativedelta(days=6)).strftime('%Y-%m-%d 10:00:00')"/>
+            <field name="duration_minutes">20</field><field name="state">cancelled</field><field name="reason">Rescheduled by parent</field>
+        </record>
+    </data>
+</odoo>

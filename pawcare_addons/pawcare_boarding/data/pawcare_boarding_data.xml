@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_pawcare_boarding" model="ir.sequence">
+            <field name="name">PawCare Boarding Ref</field>
+            <field name="code">pawcare.boarding.booking</field>
+            <field name="prefix">BRD-</field>
+            <field name="padding">5</field>
+        </record>
+
+        <!-- 8 Dog Kennels -->
+        <record id="kennel_dog_1" model="pawcare.kennel"><field name="name">Dog Kennel 1</field><field name="code">DK-01</field><field name="kennel_type">dog</field><field name="size">standard</field></record>
+        <record id="kennel_dog_2" model="pawcare.kennel"><field name="name">Dog Kennel 2</field><field name="code">DK-02</field><field name="kennel_type">dog</field><field name="size">standard</field></record>
+        <record id="kennel_dog_3" model="pawcare.kennel"><field name="name">Dog Kennel 3</field><field name="code">DK-03</field><field name="kennel_type">dog</field><field name="size">standard</field></record>
+        <record id="kennel_dog_4" model="pawcare.kennel"><field name="name">Dog Kennel 4</field><field name="code">DK-04</field><field name="kennel_type">dog</field><field name="size">large</field></record>
+        <record id="kennel_dog_5" model="pawcare.kennel"><field name="name">Dog Kennel 5</field><field name="code">DK-05</field><field name="kennel_type">dog</field><field name="size">large</field></record>
+        <record id="kennel_dog_6" model="pawcare.kennel"><field name="name">Dog Kennel 6</field><field name="code">DK-06</field><field name="kennel_type">dog</field><field name="size">large</field></record>
+        <record id="kennel_dog_7" model="pawcare.kennel"><field name="name">Dog Kennel 7 (Deluxe)</field><field name="code">DK-07</field><field name="kennel_type">dog</field><field name="size">deluxe</field></record>
+        <record id="kennel_dog_8" model="pawcare.kennel"><field name="name">Dog Kennel 8 (Deluxe)</field><field name="code">DK-08</field><field name="kennel_type">dog</field><field name="size">deluxe</field></record>
+
+        <!-- 4 Cat Kennels -->
+        <record id="kennel_cat_1" model="pawcare.kennel"><field name="name">Cat Suite 1</field><field name="code">CK-01</field><field name="kennel_type">cat</field><field name="size">standard</field></record>
+        <record id="kennel_cat_2" model="pawcare.kennel"><field name="name">Cat Suite 2</field><field name="code">CK-02</field><field name="kennel_type">cat</field><field name="size">standard</field></record>
+        <record id="kennel_cat_3" model="pawcare.kennel"><field name="name">Cat Suite 3 (Deluxe)</field><field name="code">CK-03</field><field name="kennel_type">cat</field><field name="size">deluxe</field></record>
+        <record id="kennel_cat_4" model="pawcare.kennel"><field name="name">Cat Suite 4 (Deluxe)</field><field name="code">CK-04</field><field name="kennel_type">cat</field><field name="size">deluxe</field></record>
+
+        <record id="ir_cron_pawcare_boarding_reminders" model="ir.cron">
+            <field name="name">PawCare: Boarding Check-In &amp; Check-Out Reminders</field>
+            <field name="model_id" ref="model_pawcare_boarding_booking"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_send_boarding_reminders()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

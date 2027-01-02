@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pawcare_service_package_list" model="ir.ui.view">
+        <field name="name">pawcare.service.package.list</field>
+        <field name="model">pawcare.service.package</field>
+        <field name="arch" type="xml">
+            <list string="Service Packages">
+                <field name="name"/>
+                <field name="price"/>
+                <field name="duration_days"/>
+                <field name="included_consultations"/>
+                <field name="included_vaccinations"/>
+                <field name="included_grooming"/>
+                <field name="pharmacy_discount_pct"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_membership_list" model="ir.ui.view">
+        <field name="name">pawcare.membership.list</field>
+        <field name="model">pawcare.membership</field>
+        <field name="arch" type="xml">
+            <list string="Memberships">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="pet_id"/>
+                <field name="package_id"/>
+                <field name="start_date"/>
+                <field name="expiry_date"/>
+                <field name="pharmacy_discount_pct"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'active'"
+                       decoration-info="state == 'draft'"
+                       decoration-warning="state == 'expired'"
+                       decoration-danger="state == 'cancelled'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_membership_form" model="ir.ui.view">
+        <field name="name">pawcare.membership.form</field>
+        <field name="model">pawcare.membership</field>
+        <field name="arch" type="xml">
+            <form string="Membership">
+                <header>
+                    <button name="action_activate" string="Activate" type="object"
+                            invisible="state != 'draft'" class="btn-primary"/>
+                    <button name="action_create_invoice" string="Create Invoice" type="object"
+                            invisible="state == 'cancelled'" class="btn-secondary"/>
+                    <button name="action_cancel" string="Cancel" type="object"
+                            invisible="state in ('expired', 'cancelled')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,active,expired"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Subscriber">
+                            <field name="partner_id"/>
+                            <field name="pet_id"/>
+                            <field name="package_id"/>
+                            <field name="invoice_id" readonly="1" invisible="not invoice_id"/>
+                        </group>
+                        <group string="Validity">
+                            <field name="start_date"/>
+                            <field name="expiry_date"/>
+                            <field name="pharmacy_discount_pct"/>
+                        </group>
+                    </group>
+                    <group string="Benefit Usage">
+                        <group>
+                            <field name="consultations_used"/>
+                            <button name="action_use_consultation" string="Redeem 1 Consultation" type="object" class="btn-sm btn-outline-primary" invisible="state != 'active'"/>
+                            <field name="vaccinations_used"/>
+                            <button name="action_use_vaccination" string="Redeem 1 Vaccination" type="object" class="btn-sm btn-outline-primary" invisible="state != 'active'"/>
+                        </group>
+                        <group>
+                            <field name="deworming_used"/>
+                            <button name="action_use_deworming" string="Redeem 1 Deworming" type="object" class="btn-sm btn-outline-primary" invisible="state != 'active'"/>
+                            <field name="grooming_used"/>
+                            <button name="action_use_grooming" string="Redeem 1 Bath/Grooming" type="object" class="btn-sm btn-outline-primary" invisible="state != 'active'"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_sale_order_form_pawcare_membership" model="ir.ui.view">
+        <field name="name">sale.order.form.pawcare.membership</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <button name="action_apply_membership_discount"
+                        string="Apply Wellness Discount"
+                        type="object"
+                        class="btn-secondary"
+                        invisible="state not in ('draft', 'sent')"/>
+            </header>
+            <field name="payment_term_id" position="after">
+                <field name="pawcare_membership_id" invisible="not pawcare_membership_id"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="action_pawcare_memberships" model="ir.actions.act_window">
+        <field name="name">Memberships</field>
+        <field name="res_model">pawcare.membership</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="action_pawcare_service_packages" model="ir.actions.act_window">
+        <field name="name">Service Packages</field>
+        <field name="res_model">pawcare.service.package</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_pawcare_memberships"
+              name="Memberships"
+              parent="pawcare_core.menu_pawcare_commerce_root"
+              action="action_pawcare_memberships"
+              sequence="35"/>
+
+    <menuitem id="menu_pawcare_service_packages"
+              name="Service Packages"
+              parent="pawcare_core.menu_pawcare_config_root"
+              action="action_pawcare_service_packages"
+              sequence="40"/>
+</odoo>

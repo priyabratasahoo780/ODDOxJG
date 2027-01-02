@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_pawcare" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.pawcare</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="PawCare" string="PawCare" name="pawcare_core">
+                    <block title="Clinic Schedule" name="pawcare_schedule_settings">
+                        <setting string="Working Hours" help="Standard clinic opening and closing hours (24h format).">
+                            <div class="d-flex gap-2 align-items-center">
+                                <field name="pawcare_open_hour" widget="float_time" class="w-auto"/>
+                                <span>to</span>
+                                <field name="pawcare_close_hour" widget="float_time" class="w-auto"/>
+                            </div>
+                        </setting>
+                        <setting string="Default Durations" help="Default slot durations in minutes.">
+                            <div class="d-flex flex-column gap-1">
+                                <div>Consultation: <field name="pawcare_consultation_duration" class="oe_inline"/> min</div>
+                                <div>Grooming: <field name="pawcare_grooming_duration" class="oe_inline"/> min</div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Boarding &amp; Pharmacy Policies" name="pawcare_policy_settings">
+                        <setting string="Boarding Pricing" help="Default nightly rate and advance deposit percentage.">
+                            <div class="d-flex flex-column gap-1">
+                                <div>Nightly Rate (INR): <field name="pawcare_boarding_nightly_rate" class="oe_inline"/></div>
+                                <div>Advance (%): <field name="pawcare_boarding_advance_pct" class="oe_inline"/></div>
+                            </div>
+                        </setting>
+                        <setting string="Pharmacy Expiry Alert" help="Days before expiry to flag medicine lots.">
+                            <field name="pawcare_expiry_alert_days" class="oe_inline"/> days
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_pawcare_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'pawcare_core'}</field>
+    </record>
+
+    <menuitem id="menu_pawcare_settings"
+              name="Settings"
+              parent="menu_pawcare_config_root"
+              action="action_pawcare_settings"
+              sequence="99"/>
+</odoo>

@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pawcare_vaccination_list" model="ir.ui.view">
+        <field name="name">pawcare.vaccination.list</field>
+        <field name="model">pawcare.vaccination</field>
+        <field name="arch" type="xml">
+            <list string="Vaccinations">
+                <field name="name"/>
+                <field name="pet_id"/>
+                <field name="partner_id"/>
+                <field name="vaccine_name"/>
+                <field name="batch_number"/>
+                <field name="date_administered"/>
+                <field name="next_due_date"/>
+                <field name="vaccine_expiry_date" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'completed'"
+                       decoration-info="state == 'upcoming'"
+                       decoration-warning="state == 'due_today'"
+                       decoration-danger="state == 'overdue'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_vaccination_form" model="ir.ui.view">
+        <field name="name">pawcare.vaccination.form</field>
+        <field name="model">pawcare.vaccination</field>
+        <field name="arch" type="xml">
+            <form string="Vaccination Record">
+                <header>
+                    <button name="action_mark_completed" string="Mark Administered" type="object"
+                            invisible="is_completed" class="btn-primary"/>
+                    <field name="state" widget="statusbar" statusbar_visible="upcoming,due_today,overdue,completed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Pet &amp; Parent">
+                            <field name="pet_id"/>
+                            <field name="partner_id"/>
+                            <field name="vet_id"/>
+                            <field name="is_completed"/>
+                        </group>
+                        <group string="Vaccine &amp; Batch">
+                            <field name="schedule_id"/>
+                            <field name="vaccine_name"/>
+                            <field name="product_id"/>
+                            <field name="lot_id"/>
+                            <field name="batch_number"/>
+                            <field name="vaccine_expiry_date"/>
+                        </group>
+                    </group>
+                    <group string="Schedule">
+                        <field name="date_administered"/>
+                        <field name="next_due_date"/>
+                        <field name="reminder_sent" readonly="1"/>
+                    </group>
+                    <group><field name="notes"/></group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pawcare_vaccination_search" model="ir.ui.view">
+        <field name="name">pawcare.vaccination.search</field>
+        <field name="model">pawcare.vaccination</field>
+        <field name="arch" type="xml">
+            <search string="Search Vaccinations">
+                <field name="pet_id"/>
+                <field name="partner_id"/>
+                <field name="vaccine_name"/>
+                <field name="batch_number"/>
+                <filter string="Overdue" name="filter_overdue" domain="[('state', '=', 'overdue')]"/>
+                <filter string="Due Today" name="filter_due_today" domain="[('state', '=', 'due_today')]"/>
+                <filter string="Upcoming" name="filter_upcoming" domain="[('state', '=', 'upcoming')]"/>
+                <group>
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Vaccine" name="group_vaccine" context="{'group_by': 'vaccine_name'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_pawcare_vaccine_schedule_list" model="ir.ui.view">
+        <field name="name">pawcare.vaccine.schedule.list</field>
+        <field name="model">pawcare.vaccine.schedule</field>
+        <field name="arch" type="xml">
+            <list string="Vaccine Schedules" editable="bottom">
+                <field name="name"/>
+                <field name="species"/>
+                <field name="booster_interval_days"/>
+                <field name="reminder_days_before"/>
+                <field name="is_core"/>
+                <field name="product_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_pawcare_vaccinations" model="ir.actions.act_window">
+        <field name="name">Vaccinations</field>
+        <field name="res_model">pawcare.vaccination</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pawcare_vaccination_search"/>
+    </record>
+
+    <record id="action_pawcare_vaccine_schedules" model="ir.actions.act_window">
+        <field name="name">Vaccine Schedules</field>
+        <field name="res_model">pawcare.vaccine.schedule</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_pawcare_vaccinations"
+              name="Vaccinations"
+              parent="pawcare_core.menu_pawcare_clinic_root"
+              action="action_pawcare_vaccinations"
+              sequence="30"/>
+
+    <menuitem id="menu_pawcare_vaccine_schedules"
+              name="Vaccine Schedules"
+              parent="pawcare_core.menu_pawcare_config_root"
+              action="action_pawcare_vaccine_schedules"
+              sequence="30"/>
+
+    <!-- Inject Vaccinations tab into Pet Profile -->
+    <record id="view_pawcare_pet_form_vaccination" model="ir.ui.view">
+        <field name="name">pawcare.pet.form.vaccination</field>
+        <field name="model">pawcare.pet</field>
+        <field name="inherit_id" ref="pawcare_core.view_pawcare_pet_form"/>
+        <field name="arch" type="xml">
+            <page name="vaccinations" position="replace">
+                <page string="Vaccinations" name="vaccinations">
+                    <field name="vaccination_ids">
+                        <list>
+                            <field name="name"/>
+                            <field name="vaccine_name"/>
+                            <field name="batch_number"/>
+                            <field name="date_administered"/>
+                            <field name="next_due_date"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_pawcare_membership" model="ir.sequence">
+            <field name="name">PawCare Membership Ref</field>
+            <field name="code">pawcare.membership</field>
+            <field name="prefix">MEM-</field>
+            <field name="padding">5</field>
+        </record>
+
+        <record id="package_puppy_starter" model="pawcare.service.package">
+            <field name="name">Puppy Starter Pack</field>
+            <field name="product_id" ref="pawcare_core.product_service_puppy_pack"/>
+            <field name="price">4500.0</field>
+            <field name="duration_days">180</field>
+            <field name="included_consultations">2</field>
+            <field name="included_vaccinations">3</field>
+            <field name="included_deworming">1</field>
+            <field name="included_grooming">1</field>
+            <field name="pharmacy_discount_pct">0.0</field>
+            <field name="description">3 core vaccinations, deworming, 2 veterinary check-ups and 1 beginner bath.</field>
+        </record>
+
+        <record id="package_annual_wellness" model="pawcare.service.package">
+            <field name="name">Annual Wellness Plan</field>
+            <field name="product_id" ref="pawcare_core.product_service_wellness_plan"/>
+            <field name="price">8000.0</field>
+            <field name="duration_days">365</field>
+            <field name="included_consultations">-1</field>
+            <field name="included_vaccinations">2</field>
+            <field name="included_deworming">2</field>
+            <field name="included_grooming">0</field>
+            <field name="pharmacy_discount_pct">10.0</field>
+            <field name="description">Unlimited general consultations, annual booster shots and 10% pharmacy discount.</field>
+        </record>
+
+        <record id="ir_cron_pawcare_membership_renewal" model="ir.cron">
+            <field name="name">PawCare: Membership Expiry &amp; Renewal Reminders</field>
+            <field name="model_id" ref="model_pawcare_membership"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_check_membership_renewals()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- 3 Veterinarians -->
+        <record id="staff_vet_1" model="pawcare.staff">
+            <field name="name">Dr. Aarav Mehta</field>
+            <field name="role">vet</field>
+            <field name="is_senior" eval="True"/>
+            <field name="specialization">Small Animal Medicine (MVSc)</field>
+            <field name="phone">+91-98250-10001</field>
+            <field name="email">aarav.mehta@pashumitra.in</field>
+        </record>
+        <record id="staff_vet_2" model="pawcare.staff">
+            <field name="name">Dr. Priya Nair</field>
+            <field name="role">vet</field>
+            <field name="is_senior" eval="True"/>
+            <field name="specialization">Veterinary Surgery &amp; Diagnostics</field>
+            <field name="phone">+91-98250-10002</field>
+            <field name="email">priya.nair@pashumitra.in</field>
+        </record>
+        <record id="staff_vet_3" model="pawcare.staff">
+            <field name="name">Dr. Rohan Deshmukh</field>
+            <field name="role">vet</field>
+            <field name="is_senior" eval="False"/>
+            <field name="specialization">Preventive Care &amp; Vaccination</field>
+            <field name="phone">+91-98250-10003</field>
+            <field name="email">rohan.deshmukh@pashumitra.in</field>
+        </record>
+
+        <!-- 4 Groomers -->
+        <record id="staff_groomer_1" model="pawcare.staff">
+            <field name="name">Kavita Joshi</field>
+            <field name="role">groomer</field>
+            <field name="is_senior" eval="True"/>
+            <field name="specialization">Senior Groomer - Reactive Pets</field>
+            <field name="phone">+91-98250-20001</field>
+        </record>
+        <record id="staff_groomer_2" model="pawcare.staff">
+            <field name="name">Vikram Solanki</field>
+            <field name="role">groomer</field>
+            <field name="is_senior" eval="True"/>
+            <field name="specialization">Senior Breed Styling Specialist</field>
+            <field name="phone">+91-98250-20002</field>
+        </record>
+        <record id="staff_groomer_3" model="pawcare.staff">
+            <field name="name">Neha Patel</field>
+            <field name="role">groomer</field>
+            <field name="is_senior" eval="False"/>
+            <field name="specialization">Bath &amp; Cat Grooming</field>
+            <field name="phone">+91-98250-20003</field>
+        </record>
+        <record id="staff_groomer_4" model="pawcare.staff">
+            <field name="name">Sanjay Parmar</field>
+            <field name="role">groomer</field>
+            <field name="is_senior" eval="False"/>
+            <field name="specialization">Junior Groomer</field>
+            <field name="phone">+91-98250-20004</field>
+        </record>
+
+        <!-- Caretakers -->
+        <record id="staff_caretaker_1" model="pawcare.staff">
+            <field name="name">Mahesh Rathod</field>
+            <field name="role">caretaker</field>
+            <field name="is_senior" eval="True"/>
+            <field name="phone">+91-98250-30001</field>
+        </record>
+        <record id="staff_caretaker_2" model="pawcare.staff">
+            <field name="name">Sunita Vaghela</field>
+            <field name="role">caretaker</field>
+            <field name="is_senior" eval="False"/>
+            <field name="phone">+91-98250-30002</field>
+        </record>
+
+        <!-- 20 Pet Parents (Ahmedabad) -->
+        <record id="parent_01" model="res.partner"><field name="name">Ananya Shah</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00001</field><field name="email">ananya.shah@example.in</field><field name="city">Ahmedabad</field><field name="street">14 Satellite Road</field><field name="emergency_contact_name">Rahul Shah</field><field name="emergency_contact_phone">+91-98791-10001</field></record>
+        <record id="parent_02" model="res.partner"><field name="name">Karan Patel</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00002</field><field name="email">karan.patel@example.in</field><field name="city">Ahmedabad</field><field name="street">22 Bodakdev Enclave</field></record>
+        <record id="parent_03" model="res.partner"><field name="name">Meera Trivedi</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00003</field><field name="email">meera.trivedi@example.in</field><field name="city">Ahmedabad</field><field name="street">8 Navrangpura Society</field></record>
+        <record id="parent_04" model="res.partner"><field name="name">Siddharth Dave</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00004</field><field name="email">siddharth.dave@example.in</field><field name="city">Ahmedabad</field><field name="street">31 Prahlad Nagar</field></record>
+        <record id="parent_05" model="res.partner"><field name="name">Ritu Sharma</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00005</field><field name="email">ritu.sharma@example.in</field><field name="city">Ahmedabad</field><field name="street">5 SG Highway</field></record>
+        <record id="parent_06" model="res.partner"><field name="name">Devansh Bhatt</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00006</field><field name="email">devansh.bhatt@example.in</field><field name="city">Ahmedabad</field><field name="street">19 Vastrapur Lake View</field></record>
+        <record id="parent_07" model="res.partner"><field name="name">Ishita Desai</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00007</field><field name="email">ishita.desai@example.in</field><field name="city">Ahmedabad</field><field name="street">42 CG Road</field></record>
+        <record id="parent_08" model="res.partner"><field name="name">Arjun Verma</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00008</field><field name="email">arjun.verma@example.in</field><field name="city">Ahmedabad</field><field name="street">11 Thaltej Cross Road</field></record>
+        <record id="parent_09" model="res.partner"><field name="name">Pooja Iyer</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00009</field><field name="email">pooja.iyer@example.in</field><field name="city">Ahmedabad</field><field name="street">7 Bopal Main Road</field></record>
+        <record id="parent_10" model="res.partner"><field name="name">Nikhil Modi</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00010</field><field name="email">nikhil.modi@example.in</field><field name="city">Ahmedabad</field><field name="street">16 Maninagar East</field></record>
+        <record id="parent_11" model="res.partner"><field name="name">Shreya Kulkarni</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00011</field><field name="email">shreya.k@example.in</field><field name="city">Ahmedabad</field><field name="street">28 Science City Road</field></record>
+        <record id="parent_12" model="res.partner"><field name="name">Harsh Parikh</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00012</field><field name="email">harsh.parikh@example.in</field><field name="city">Ahmedabad</field><field name="street">3 Paldi Garden</field></record>
+        <record id="parent_13" model="res.partner"><field name="name">Divya Menon</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00013</field><field name="email">divya.menon@example.in</field><field name="city">Ahmedabad</field><field name="street">90 Ambawadi</field></record>
+        <record id="parent_14" model="res.partner"><field name="name">Vivek Malhotra</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00014</field><field name="email">vivek.m@example.in</field><field name="city">Ahmedabad</field><field name="street">18 Sindhu Bhavan Road</field></record>
+        <record id="parent_15" model="res.partner"><field name="name">Tanvi Gandhi</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00015</field><field name="email">tanvi.gandhi@example.in</field><field name="city">Ahmedabad</field><field name="street">45 South Bopal</field></record>
+        <record id="parent_16" model="res.partner"><field name="name">Manish Jadeja</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00016</field><field name="email">manish.j@example.in</field><field name="city">Ahmedabad</field><field name="street">12 Gota Township</field></record>
+        <record id="parent_17" model="res.partner"><field name="name">Kavya Rajput</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00017</field><field name="email">kavya.r@example.in</field><field name="city">Ahmedabad</field><field name="street">37 Chandkheda</field></record>
+        <record id="parent_18" model="res.partner"><field name="name">Raghav Seth</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00018</field><field name="email">raghav.s@example.in</field><field name="city">Ahmedabad</field><field name="street">64 Ellisbridge</field></record>
+        <record id="parent_19" model="res.partner"><field name="name">Nidhi Agarwal</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00019</field><field name="email">nidhi.a@example.in</field><field name="city">Ahmedabad</field><field name="street">23 Naranpura</field></record>
+        <record id="parent_20" model="res.partner"><field name="name">Pranav Zaveri</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00020</field><field name="email">pranav.z@example.in</field><field name="city">Ahmedabad</field><field name="street">9 Drive-In Road</field></record>
+
+        <!-- 30 Pets -->
+        <record id="pet_01" model="pawcare.pet"><field name="name">Bruno</field><field name="partner_id" ref="parent_01"/><field name="species">dog</field><field name="breed">Golden Retriever</field><field name="date_of_birth">2024-03-10</field><field name="gender">male</field><field name="weight">28.5</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10001</field></record>
+        <record id="pet_02" model="pawcare.pet"><field name="name">Milo</field><field name="partner_id" ref="parent_01"/><field name="species">cat</field><field name="breed">Persian</field><field name="date_of_birth">2025-01-15</field><field name="gender">male</field><field name="weight">4.2</field><field name="temperament">shy</field><field name="microchip_number">IN-AHM-10002</field></record>
+        <record id="pet_03" model="pawcare.pet"><field name="name">Buddy</field><field name="partner_id" ref="parent_02"/><field name="species">dog</field><field name="breed">Beagle</field><field name="date_of_birth">2023-08-20</field><field name="gender">male</field><field name="weight">12.0</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10003</field></record>
+        <record id="pet_04" model="pawcare.pet"><field name="name">Luna</field><field name="partner_id" ref="parent_03"/><field name="species">cat</field><field name="breed">British Shorthair</field><field name="date_of_birth">2024-05-05</field><field name="gender">female</field><field name="weight">3.9</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10004</field></record>
+        <record id="pet_05" model="pawcare.pet"><field name="name">Rocky</field><field name="partner_id" ref="parent_04"/><field name="species">dog</field><field name="breed">German Shepherd</field><field name="date_of_birth">2022-11-12</field><field name="gender">male</field><field name="weight">34.0</field><field name="temperament">reactive</field><field name="allergies">Chicken protein</field><field name="microchip_number">IN-AHM-10005</field></record>
+        <record id="pet_06" model="pawcare.pet"><field name="name">Coco</field><field name="partner_id" ref="parent_05"/><field name="species">dog</field><field name="breed">Shih Tzu</field><field name="date_of_birth">2024-09-01</field><field name="gender">female</field><field name="weight">5.8</field><field name="temperament">anxious</field><field name="microchip_number">IN-AHM-10006</field></record>
+        <record id="pet_07" model="pawcare.pet"><field name="name">Max</field><field name="partner_id" ref="parent_06"/><field name="species">dog</field><field name="breed">Labrador Retriever</field><field name="date_of_birth">2023-02-14</field><field name="gender">male</field><field name="weight">31.2</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10007</field></record>
+        <record id="pet_08" model="pawcare.pet"><field name="name">Bella</field><field name="partner_id" ref="parent_06"/><field name="species">dog</field><field name="breed">Pug</field><field name="date_of_birth">2025-04-22</field><field name="gender">female</field><field name="weight">6.5</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10008</field></record>
+        <record id="pet_09" model="pawcare.pet"><field name="name">Simba</field><field name="partner_id" ref="parent_07"/><field name="species">cat</field><field name="breed">Maine Coon</field><field name="date_of_birth">2023-12-08</field><field name="gender">male</field><field name="weight">6.8</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10009</field></record>
+        <record id="pet_10" model="pawcare.pet"><field name="name">Charlie</field><field name="partner_id" ref="parent_08"/><field name="species">dog</field><field name="breed">Cocker Spaniel</field><field name="date_of_birth">2024-07-17</field><field name="gender">male</field><field name="weight">13.4</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10010</field></record>
+        <record id="pet_11" model="pawcare.pet"><field name="name">Daisy</field><field name="partner_id" ref="parent_09"/><field name="species">dog</field><field name="breed">Indian Pariah (Indie)</field><field name="date_of_birth">2026-08-01</field><field name="gender">female</field><field name="weight">5.2</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10011</field></record>
+        <record id="pet_12" model="pawcare.pet"><field name="name">Oliver</field><field name="partner_id" ref="parent_10"/><field name="species">cat</field><field name="breed">Siamese</field><field name="date_of_birth">2024-01-30</field><field name="gender">male</field><field name="weight">4.5</field><field name="temperament">shy</field><field name="microchip_number">IN-AHM-10012</field></record>
+        <record id="pet_13" model="pawcare.pet"><field name="name">Toby</field><field name="partner_id" ref="parent_11"/><field name="species">dog</field><field name="breed">Pomeranian</field><field name="date_of_birth">2023-06-11</field><field name="gender">male</field><field name="weight">3.6</field><field name="temperament">anxious</field><field name="microchip_number">IN-AHM-10013</field></record>
+        <record id="pet_14" model="pawcare.pet"><field name="name">Nala</field><field name="partner_id" ref="parent_11"/><field name="species">cat</field><field name="breed">Ragdoll</field><field name="date_of_birth">2025-02-09</field><field name="gender">female</field><field name="weight">4.0</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10014</field></record>
+        <record id="pet_15" model="pawcare.pet"><field name="name">Leo</field><field name="partner_id" ref="parent_12"/><field name="species">dog</field><field name="breed">Rottweiler</field><field name="date_of_birth">2022-04-04</field><field name="gender">male</field><field name="weight">42.0</field><field name="temperament">reactive</field><field name="microchip_number">IN-AHM-10015</field></record>
+        <record id="pet_16" model="pawcare.pet"><field name="name">Zoe</field><field name="partner_id" ref="parent_13"/><field name="species">cat</field><field name="breed">Domestic Shorthair</field><field name="date_of_birth">2024-10-10</field><field name="gender">female</field><field name="weight">3.5</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10016</field></record>
+        <record id="pet_17" model="pawcare.pet"><field name="name">Duke</field><field name="partner_id" ref="parent_14"/><field name="species">dog</field><field name="breed">Siberian Husky</field><field name="date_of_birth">2023-09-19</field><field name="gender">male</field><field name="weight">25.0</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10017</field></record>
+        <record id="pet_18" model="pawcare.pet"><field name="name">Rosie</field><field name="partner_id" ref="parent_14"/><field name="species">dog</field><field name="breed">Lhasa Apso</field><field name="date_of_birth">2024-06-25</field><field name="gender">female</field><field name="weight">6.1</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10018</field></record>
+        <record id="pet_19" model="pawcare.pet"><field name="name">Ginger</field><field name="partner_id" ref="parent_15"/><field name="species">cat</field><field name="breed">Persian</field><field name="date_of_birth">2023-11-29</field><field name="gender">female</field><field name="weight">4.1</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10019</field></record>
+        <record id="pet_20" model="pawcare.pet"><field name="name">Oreo</field><field name="partner_id" ref="parent_16"/><field name="species">dog</field><field name="breed">Dalmatian</field><field name="date_of_birth">2024-02-02</field><field name="gender">male</field><field name="weight">22.5</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10020</field></record>
+        <record id="pet_21" model="pawcare.pet"><field name="name">Chloe</field><field name="partner_id" ref="parent_16"/><field name="species">cat</field><field name="breed">Bengal</field><field name="date_of_birth">2025-05-12</field><field name="gender">female</field><field name="weight">3.8</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10021</field></record>
+        <record id="pet_22" model="pawcare.pet"><field name="name">Shadow</field><field name="partner_id" ref="parent_17"/><field name="species">dog</field><field name="breed">Doberman</field><field name="date_of_birth">2022-07-07</field><field name="gender">male</field><field name="weight">36.0</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10022</field></record>
+        <record id="pet_23" model="pawcare.pet"><field name="name">Snowy</field><field name="partner_id" ref="parent_18"/><field name="species">dog</field><field name="breed">Samoyed</field><field name="date_of_birth">2024-04-14</field><field name="gender">female</field><field name="weight">19.5</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10023</field></record>
+        <record id="pet_24" model="pawcare.pet"><field name="name">Mittens</field><field name="partner_id" ref="parent_18"/><field name="species">cat</field><field name="breed">Scottish Fold</field><field name="date_of_birth">2025-06-18</field><field name="gender">female</field><field name="weight">3.2</field><field name="temperament">shy</field><field name="microchip_number">IN-AHM-10024</field></record>
+        <record id="pet_25" model="pawcare.pet"><field name="name">Teddy</field><field name="partner_id" ref="parent_19"/><field name="species">dog</field><field name="breed">Toy Poodle</field><field name="date_of_birth">2024-12-03</field><field name="gender">male</field><field name="weight">4.4</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10025</field></record>
+        <record id="pet_26" model="pawcare.pet"><field name="name">Peanut</field><field name="partner_id" ref="parent_20"/><field name="species">dog</field><field name="breed">Dachshund</field><field name="date_of_birth">2023-03-27</field><field name="gender">male</field><field name="weight">7.8</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10026</field></record>
+        <record id="pet_27" model="pawcare.pet"><field name="name">Pepper</field><field name="partner_id" ref="parent_20"/><field name="species">cat</field><field name="breed">Indie Cat</field><field name="date_of_birth">2025-03-11</field><field name="gender">female</field><field name="weight">3.4</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10027</field></record>
+        <record id="pet_28" model="pawcare.pet"><field name="name">Oscar</field><field name="partner_id" ref="parent_02"/><field name="species">dog</field><field name="breed">Boxer</field><field name="date_of_birth">2023-10-05</field><field name="gender">male</field><field name="weight">29.0</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10028</field></record>
+        <record id="pet_29" model="pawcare.pet"><field name="name">Molly</field><field name="partner_id" ref="parent_03"/><field name="species">dog</field><field name="breed">Maltese</field><field name="date_of_birth">2026-07-15</field><field name="gender">female</field><field name="weight">2.8</field><field name="temperament">anxious</field><field name="microchip_number">IN-AHM-10029</field></record>
+        <record id="pet_30" model="pawcare.pet"><field name="name">Ruby</field><field name="partner_id" ref="parent_04"/><field name="species">cat</field><field name="breed">Himalayan</field><field name="date_of_birth">2024-08-24</field><field name="gender">female</field><field name="weight">4.3</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10030</field></record>
+
+        <!-- Sample Enquiries -->
+        <record id="enq_01" model="pawcare.enquiry"><field name="contact_name">Aarti Joshi</field><field name="phone">+91-99001-11101</field><field name="source">whatsapp</field><field name="interested_service">puppy_pack</field><field name="pet_name">Muffin</field><field name="pet_species">dog</field><field name="pet_breed">Golden Retriever</field><field name="state">new</field></record>
+        <record id="enq_02" model="pawcare.enquiry"><field name="contact_name">Rajesh Kumar</field><field name="phone">+91-99001-11102</field><field name="source">phone</field><field name="interested_service">boarding</field><field name="pet_name">Bolt</field><field name="pet_species">dog</field><field name="pet_breed">Beagle</field><field name="state">contacted</field></record>
+        <record id="enq_03" model="pawcare.enquiry"><field name="contact_name">Sneha Kapoor</field><field name="phone">+91-99001-11103</field><field name="source">website</field><field name="interested_service">grooming</field><field name="pet_name">Fluffy</field><field name="pet_species">cat</field><field name="pet_breed">Persian</field><field name="state">interested</field></record>
+        <record id="enq_04" model="pawcare.enquiry"><field name="contact_name">Ananya Shah</field><field name="partner_id" ref="parent_01"/><field name="pet_id" ref="pet_01"/><field name="phone">+91-98791-00001</field><field name="source">walk_in</field><field name="interested_service">wellness</field><field name="state">converted</field></record>
+        <record id="enq_05" model="pawcare.enquiry"><field name="contact_name">Karan Patel</field><field name="partner_id" ref="parent_02"/><field name="pet_id" ref="pet_03"/><field name="phone">+91-98791-00002</field><field name="source">referral</field><field name="interested_service">boarding</field><field name="state">converted</field></record>
+        <record id="enq_06" model="pawcare.enquiry"><field name="contact_name">Vimal Soni</field><field name="phone">+91-99001-11106</field><field name="source">phone</field><field name="interested_service">consultation</field><field name="state">lost</field><field name="notes">Moved out of Ahmedabad.</field></record>
+    </data>
+</odoo>

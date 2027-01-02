@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pawcare_package_internal,pawcare.service.package internal,model_pawcare_service_package,base.group_user,1,0,0,0
+access_pawcare_package_manager,pawcare.service.package manager,model_pawcare_service_package,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_membership_front_desk,pawcare.membership front desk,model_pawcare_membership,pawcare_core.group_pawcare_front_desk,1,1,1,0
+access_pawcare_membership_pharmacy,pawcare.membership pharmacy read,model_pawcare_membership,pawcare_core.group_pawcare_pharmacy,1,0,0,0
+access_pawcare_membership_manager,pawcare.membership manager,model_pawcare_membership,pawcare_core.group_pawcare_manager,1,1,1,1

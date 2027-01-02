@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_product_template_pharmacy,product.template pharmacy,product.model_product_template,pawcare_core.group_pawcare_pharmacy,1,1,1,0
+access_stock_lot_pharmacy,stock.lot pharmacy,stock.model_stock_lot,pawcare_core.group_pawcare_pharmacy,1,1,1,0

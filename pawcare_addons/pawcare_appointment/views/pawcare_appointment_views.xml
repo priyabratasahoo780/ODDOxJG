@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pawcare_appointment_list" model="ir.ui.view">
+        <field name="name">pawcare.appointment.list</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <list string="Appointments">
+                <field name="name"/>
+                <field name="start_datetime"/>
+                <field name="end_datetime" optional="hide"/>
+                <field name="pet_id"/>
+                <field name="partner_id"/>
+                <field name="service_type" widget="badge"/>
+                <field name="staff_id"/>
+                <field name="room_id"/>
+                <field name="duration_minutes" optional="show"/>
+                <field name="is_emergency" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'confirmed'"
+                       decoration-warning="state in ('checked_in', 'in_progress')"
+                       decoration-success="state == 'completed'"
+                       decoration-danger="state in ('cancelled', 'no_show')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_appointment_calendar" model="ir.ui.view">
+        <field name="name">pawcare.appointment.calendar</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <calendar string="Appointments" date_start="start_datetime" date_stop="end_datetime" color="staff_id" mode="week">
+                <field name="pet_id"/>
+                <field name="partner_id"/>
+                <field name="service_type"/>
+                <field name="room_id"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_pawcare_appointment_form" model="ir.ui.view">
+        <field name="name">pawcare.appointment.form</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <form string="Appointment">
+                <header>
+                    <button name="action_check_in" string="Check In" type="object"
+                            invisible="state != 'confirmed'" class="btn-primary"/>
+                    <button name="action_start" string="Start" type="object"
+                            invisible="state != 'checked_in'" class="btn-primary"/>
+                    <button name="action_complete" string="Complete" type="object"
+                            invisible="state not in ('checked_in', 'in_progress')" class="btn-success"/>
+                    <button name="action_no_show" string="No Show" type="object"
+                            invisible="state != 'confirmed'"/>
+                    <button name="action_cancel" string="Cancel" type="object"
+                            invisible="state in ('completed', 'cancelled', 'no_show')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="confirmed,checked_in,in_progress,completed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Pet &amp; Parent">
+                            <field name="pet_id"/>
+                            <field name="partner_id"/>
+                            <field name="service_type"/>
+                            <field name="is_emergency"/>
+                        </group>
+                        <group string="Schedule &amp; Resources">
+                            <field name="start_datetime"/>
+                            <field name="duration_minutes"/>
+                            <field name="end_datetime"/>
+                            <field name="staff_id"/>
+                            <field name="room_id"/>
+                            <field name="manager_override" groups="pawcare_core.group_pawcare_manager"/>
+                        </group>
+                    </group>
+                    <group string="Reason &amp; Notes">
+                        <field name="reason" placeholder="Symptoms, grooming request, vaccination due..."/>
+                        <field name="notes"/>
+                        <field name="reminder_sent" readonly="1"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pawcare_appointment_search" model="ir.ui.view">
+        <field name="name">pawcare.appointment.search</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <search string="Search Appointments">
+                <field name="name"/>
+                <field name="pet_id"/>
+                <field name="partner_id"/>
+                <field name="staff_id"/>
+                <field name="room_id"/>
+                <filter string="Confirmed" name="filter_confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <filter string="Emergency" name="filter_emergency" domain="[('is_emergency', '=', True)]"/>
+                <filter string="Today" name="filter_today"
+                        domain="[('start_datetime', '&gt;=', context_today().strftime('%Y-%m-%d 00:00:00')),
+                                 ('start_datetime', '&lt;=', context_today().strftime('%Y-%m-%d 23:59:59'))]"/>
+                <group>
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Service" name="group_service" context="{'group_by': 'service_type'}"/>
+                    <filter string="Staff" name="group_staff" context="{'group_by': 'staff_id'}"/>
+                    <filter string="Room / Bay" name="group_room" context="{'group_by': 'room_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pawcare_appointments" model="ir.actions.act_window">
+        <field name="name">Appointments</field>
+        <field name="res_model">pawcare.appointment</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="search_view_id" ref="view_pawcare_appointment_search"/>
+    </record>
+
+    <menuitem id="menu_pawcare_appointments"
+              name="Appointments"
+              parent="pawcare_core.menu_pawcare_clinic_root"
+              action="action_pawcare_appointments"
+              sequence="10"/>
+
+    <!-- Inject Appointment history into Pet profile -->
+    <record id="view_pawcare_pet_form_appointment" model="ir.ui.view">
+        <field name="name">pawcare.pet.form.appointment</field>
+        <field name="model">pawcare.pet</field>
+        <field name="inherit_id" ref="pawcare_core.view_pawcare_pet_form"/>
+        <field name="arch" type="xml">
+            <page name="appointments" position="replace">
+                <page string="Appointments" name="appointments">
+                    <field name="appointment_ids">
+                        <list>
+                            <field name="name"/>
+                            <field name="start_datetime"/>
+                            <field name="service_type"/>
+                            <field name="staff_id"/>
+                            <field name="room_id"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </page>
+        </field>
+    </record>
+</odoo>

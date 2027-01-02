@@ -1,0 +1,14 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pawcare_consultation_vet,pawcare.consultation vet,model_pawcare_consultation,pawcare_core.group_pawcare_vet,1,1,1,0
+access_pawcare_consultation_manager,pawcare.consultation manager,model_pawcare_consultation,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_consultation_front_desk,pawcare.consultation front desk read,model_pawcare_consultation,pawcare_core.group_pawcare_front_desk,1,0,0,0
+access_pawcare_consultation_portal,pawcare.consultation portal,model_pawcare_consultation,base.group_portal,1,0,0,0
+access_pawcare_medical_obs_vet,pawcare.medical.observation vet,model_pawcare_medical_observation,pawcare_core.group_pawcare_vet,1,1,1,1
+access_pawcare_medical_obs_manager,pawcare.medical.observation manager,model_pawcare_medical_observation,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_medical_obs_portal,pawcare.medical.observation portal,model_pawcare_medical_observation,base.group_portal,1,0,0,0
+access_pawcare_prescription_vet,pawcare.prescription vet,model_pawcare_prescription,pawcare_core.group_pawcare_vet,1,1,1,0
+access_pawcare_prescription_manager,pawcare.prescription manager,model_pawcare_prescription,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_prescription_portal,pawcare.prescription portal,model_pawcare_prescription,base.group_portal,1,0,0,0
+access_pawcare_prescription_line_vet,pawcare.prescription.line vet,model_pawcare_prescription_line,pawcare_core.group_pawcare_vet,1,1,1,1
+access_pawcare_prescription_line_manager,pawcare.prescription.line manager,model_pawcare_prescription_line,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_prescription_line_portal,pawcare.prescription.line portal,model_pawcare_prescription_line,base.group_portal,1,0,0,0

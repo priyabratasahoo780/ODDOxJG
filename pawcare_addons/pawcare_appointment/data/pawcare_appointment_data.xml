@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_pawcare_appointment" model="ir.sequence">
+            <field name="name">PawCare Appointment Ref</field>
+            <field name="code">pawcare.appointment</field>
+            <field name="prefix">APT-</field>
+            <field name="padding">5</field>
+        </record>
+
+        <record id="ir_cron_pawcare_appointment_reminders" model="ir.cron">
+            <field name="name">PawCare: Send 1-Day Appointment Reminders</field>
+            <field name="model_id" ref="model_pawcare_appointment"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_send_appointment_reminders()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pawcare_pet_list" model="ir.ui.view">
+        <field name="name">pawcare.pet.list</field>
+        <field name="model">pawcare.pet</field>
+        <field name="arch" type="xml">
+            <list string="Pets">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="partner_phone" optional="show"/>
+                <field name="species" widget="badge"/>
+                <field name="breed"/>
+                <field name="age_display"/>
+                <field name="gender"/>
+                <field name="weight"/>
+                <field name="temperament" widget="badge"
+                       decoration-success="temperament in ('calm', 'playful')"
+                       decoration-warning="temperament in ('shy', 'anxious')"
+                       decoration-danger="temperament == 'reactive'"/>
+                <field name="microchip_number" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_pet_kanban" model="ir.ui.view">
+        <field name="name">pawcare.pet.kanban</field>
+        <field name="model">pawcare.pet</field>
+        <field name="arch" type="xml">
+            <kanban class="o_pawcare_pet_kanban">
+                <field name="id"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="species"/>
+                <field name="breed"/>
+                <field name="partner_id"/>
+                <field name="age_display"/>
+                <field name="temperament"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex align-items-center gap-3 p-1">
+                            <field name="image_128" widget="image" options="{'size': [64, 64]}" class="rounded-circle overflow-hidden flex-shrink-0"/>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <strong class="fs-6 text-truncate"><field name="name"/></strong>
+                                    <span class="badge text-bg-primary ms-1"><field name="species"/></span>
+                                </div>
+                                <div class="text-muted small"><field name="code"/> · <field name="breed"/></div>
+                                <div class="small mt-1"><i class="fa fa-user me-1"/><field name="partner_id"/></div>
+                                <div class="d-flex gap-2 mt-1 small">
+                                    <span class="text-muted"><field name="age_display"/></span>
+                                    <field name="temperament" widget="badge"
+                                           decoration-success="temperament in ('calm', 'playful')"
+                                           decoration-warning="temperament in ('shy', 'anxious')"
+                                           decoration-danger="temperament == 'reactive'"/>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_pawcare_pet_form" model="ir.ui.view">
+        <field name="name">pawcare.pet.form</field>
+        <field name="model">pawcare.pet</field>
+        <field name="arch" type="xml">
+            <form string="Pet Profile">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_documents" type="object" class="oe_stat_button" icon="fa-folder-open">
+                            <field name="document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_partner_invoices" type="object" class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="billing_invoice_count" widget="statinfo" string="Billing"/>
+                        </button>
+                    </div>
+                    <field name="image_1920" widget="image" class="oe_avatar"/>
+                    <div class="oe_title">
+                        <label for="name" string="Pet Name"/>
+                        <h1><field name="name" placeholder="e.g. Bruno"/></h1>
+                        <div class="text-muted">
+                            <field name="code" readonly="1" class="oe_inline me-2"/>
+                            <field name="species" class="oe_inline"/>
+                        </div>
+                    </div>
+                    <group>
+                        <group string="Basic Information">
+                            <field name="partner_id" context="{'default_is_pet_parent': True}"/>
+                            <field name="partner_phone"/>
+                            <field name="partner_email"/>
+                            <field name="breed"/>
+                            <field name="gender"/>
+                            <field name="is_neutered"/>
+                        </group>
+                        <group string="Physical &amp; Identification">
+                            <field name="date_of_birth"/>
+                            <field name="age_display"/>
+                            <field name="weight"/>
+                            <field name="color"/>
+                            <field name="microchip_number"/>
+                            <field name="temperament" widget="badge"/>
+                        </group>
+                    </group>
+                    <notebook name="pet_notebook">
+                        <page string="Overview &amp; Care" name="overview">
+                            <group>
+                                <field name="allergies" placeholder="Known food or drug allergies..."/>
+                                <field name="medical_conditions" placeholder="Chronic conditions, prior surgeries..."/>
+                                <field name="dietary_requirements" placeholder="Preferred diet, feeding notes..."/>
+                                <field name="notes" placeholder="General notes about this pet..."/>
+                            </group>
+                        </page>
+                        <page string="Medical History" name="medical_history">
+                            <p class="text-muted">Consultation history appears here when the Veterinary Consultation module is installed.</p>
+                        </page>
+                        <page string="Vaccinations" name="vaccinations">
+                            <p class="text-muted">Vaccination history appears here when the Vaccination module is installed.</p>
+                        </page>
+                        <page string="Prescriptions" name="prescriptions">
+                            <p class="text-muted">Prescriptions appear here when the Veterinary Consultation module is installed.</p>
+                        </page>
+                        <page string="Appointments" name="appointments">
+                            <p class="text-muted">Appointments appear here when the Appointment module is installed.</p>
+                        </page>
+                        <page string="Grooming History" name="grooming_history">
+                            <p class="text-muted">Grooming sessions appear here when the Grooming module is installed.</p>
+                        </page>
+                        <page string="Boarding History" name="boarding_history">
+                            <p class="text-muted">Boarding stays appear here when the Boarding module is installed.</p>
+                        </page>
+                        <page string="Documents" name="documents">
+                            <field name="document_ids" widget="many2many_binary"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pawcare_pet_search" model="ir.ui.view">
+        <field name="name">pawcare.pet.search</field>
+        <field name="model">pawcare.pet</field>
+        <field name="arch" type="xml">
+            <search string="Search Pets">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="partner_id"/>
+                <field name="partner_phone"/>
+                <field name="microchip_number"/>
+                <field name="breed"/>
+                <filter string="Dogs" name="filter_dogs" domain="[('species', '=', 'dog')]"/>
+                <filter string="Cats" name="filter_cats" domain="[('species', '=', 'cat')]"/>
+                <filter string="Anxious / Reactive" name="filter_reactive" domain="[('temperament', 'in', ('anxious', 'reactive'))]"/>
+                <group>
+                    <filter string="Species" name="group_species" context="{'group_by': 'species'}"/>
+                    <filter string="Pet Parent" name="group_parent" context="{'group_by': 'partner_id'}"/>
+                    <filter string="Temperament" name="group_temperament" context="{'group_by': 'temperament'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pawcare_pets" model="ir.actions.act_window">
+        <field name="name">Pets</field>
+        <field name="res_model">pawcare.pet</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_pawcare_pet_search"/>
+    </record>
+
+    <menuitem id="menu_pawcare_pets"
+              name="Pets"
+              parent="menu_pawcare_clients_root"
+              action="action_pawcare_pets"
+              sequence="20"/>
+</odoo>

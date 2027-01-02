@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Root App Menu -->
+    <menuitem id="menu_pawcare_root"
+              name="PawCare"
+              sequence="10"
+              groups="base.group_user"/>
+
+    <!-- Top-Level Sections -->
+    <menuitem id="menu_pawcare_overview"
+              name="Overview"
+              parent="menu_pawcare_root"
+              sequence="5"/>
+
+    <menuitem id="menu_pawcare_crm_root"
+              name="CRM / Enquiries"
+              parent="menu_pawcare_root"
+              sequence="10"
+              groups="group_pawcare_front_desk,group_pawcare_manager"/>
+
+    <menuitem id="menu_pawcare_clients_root"
+              name="Parents &amp; Pets"
+              parent="menu_pawcare_root"
+              sequence="20"/>
+
+    <menuitem id="menu_pawcare_clinic_root"
+              name="Clinic Operations"
+              parent="menu_pawcare_root"
+              sequence="30"/>
+
+    <menuitem id="menu_pawcare_services_root"
+              name="Grooming &amp; Boarding"
+              parent="menu_pawcare_root"
+              sequence="40"/>
+
+    <menuitem id="menu_pawcare_commerce_root"
+              name="Pharmacy &amp; Billing"
+              parent="menu_pawcare_root"
+              sequence="50"/>
+
+    <menuitem id="menu_pawcare_reports_root"
+              name="Reports"
+              parent="menu_pawcare_root"
+              sequence="80"
+              groups="group_pawcare_manager"/>
+
+    <menuitem id="menu_pawcare_config_root"
+              name="Configuration"
+              parent="menu_pawcare_root"
+              sequence="90"
+              groups="group_pawcare_manager"/>
+
+    <!-- Billing shortcut under Pharmacy & Billing -->
+    <menuitem id="menu_pawcare_invoices"
+              name="Customer Invoices"
+              parent="menu_pawcare_commerce_root"
+              action="account.action_move_out_invoice_type"
+              sequence="40"
+              groups="group_pawcare_front_desk,group_pawcare_manager"/>
+
+    <menuitem id="menu_pawcare_payments"
+              name="Payments"
+              parent="menu_pawcare_commerce_root"
+              action="account.action_account_payments"
+              sequence="50"
+              groups="group_pawcare_front_desk,group_pawcare_manager"/>
+</odoo>

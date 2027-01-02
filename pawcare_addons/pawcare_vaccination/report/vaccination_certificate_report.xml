@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_vaccination_certificate" model="ir.actions.report">
+        <field name="name">Vaccination Certificate</field>
+        <field name="model">pawcare.vaccination</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pawcare_vaccination.report_vaccination_certificate_template</field>
+        <field name="report_file">pawcare_vaccination.report_vaccination_certificate_template</field>
+        <field name="binding_model_id" ref="model_pawcare_vaccination"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_vaccination_certificate_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page" style="border: 2px solid #4338CA; padding: 24px; border-radius: 12px;">
+                        <h2 style="color: #4338CA; text-align: center;">OFFICIAL VACCINATION CERTIFICATE</h2>
+                        <p class="text-center text-muted">PashuMitra Pet Care — Ahmedabad, Gujarat</p>
+                        <hr/>
+                        <div class="row mt-4">
+                            <div class="col-6">
+                                <p><strong>Certificate Ref:</strong> <span t-field="o.name"/></p>
+                                <p><strong>Pet Name:</strong> <span t-field="o.pet_id.name"/></p>
+                                <p><strong>Species / Breed:</strong> <span t-field="o.pet_id.species"/> / <span t-field="o.pet_id.breed"/></p>
+                                <p><strong>Microchip No.:</strong> <span t-field="o.pet_id.microchip_number"/></p>
+                            </div>
+                            <div class="col-6">
+                                <p><strong>Pet Parent:</strong> <span t-field="o.partner_id.name"/></p>
+                                <p><strong>Vaccine:</strong> <span t-field="o.vaccine_name"/></p>
+                                <p><strong>Batch No.:</strong> <span t-field="o.batch_number"/></p>
+                                <p><strong>Expiry Date:</strong> <span t-field="o.vaccine_expiry_date"/></p>
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-6">
+                                <p><strong>Date Administered:</strong> <span t-field="o.date_administered"/></p>
+                            </div>
+                            <div class="col-6">
+                                <p><strong>Next Due Date:</strong> <span t-field="o.next_due_date"/></p>
+                            </div>
+                        </div>
+                        <div class="mt-5 text-end">
+                            <p><strong>Veterinarian:</strong> <span t-field="o.vet_id.name"/></p>
+                            <p class="text-muted">Authorized Signature</p>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

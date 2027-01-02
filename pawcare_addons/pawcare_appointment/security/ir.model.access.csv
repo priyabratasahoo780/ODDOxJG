@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pawcare_appointment_front_desk,pawcare.appointment front desk,model_pawcare_appointment,pawcare_core.group_pawcare_front_desk,1,1,1,0
+access_pawcare_appointment_vet,pawcare.appointment vet,model_pawcare_appointment,pawcare_core.group_pawcare_vet,1,1,1,0
+access_pawcare_appointment_groomer,pawcare.appointment groomer,model_pawcare_appointment,pawcare_core.group_pawcare_groomer,1,1,0,0
+access_pawcare_appointment_manager,pawcare.appointment manager,model_pawcare_appointment,pawcare_core.group_pawcare_manager,1,1,1,1
+access_pawcare_appointment_portal,pawcare.appointment portal,model_pawcare_appointment,base.group_portal,1,1,1,0
