@@ -33,4 +33,18 @@
     <menuitem id="menu_pawcare_docs_ui" name="Project Documentation" parent="pawcare_core.menu_pawcare_overview" action="action_pawcare_docs_ui" sequence="90"/>
     <menuitem id="menu_pawcare_staff_ui" name="Staff Management UI" parent="pawcare_core.menu_pawcare_config_root" action="action_pawcare_staff_ui" sequence="1"/>
     <menuitem id="menu_pawcare_settings_ui" name="Clinic Settings UI" parent="pawcare_core.menu_pawcare_config_root" action="action_pawcare_settings_ui" sequence="2"/>
+
+    <!-- Route core top-bar menus directly to custom orange-peach PawCare pages -->
+    <record id="pawcare_core.menu_pawcare_pet_parents" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_pet_parents_ui"/>
+    </record>
+    <record id="pawcare_core.menu_pawcare_pets" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_pets_ui"/>
+    </record>
+    <record id="pawcare_core.menu_pawcare_staff" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_staff_ui"/>
+    </record>
+    <record id="pawcare_core.menu_pawcare_settings" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_settings_ui"/>
+    </record>
 </odoo>

@@ -43,7 +43,7 @@
                             <div class="flex-grow-1 min-w-0">
                                 <div class="d-flex justify-content-between align-items-start">
                                     <strong class="fs-6 text-truncate"><field name="name"/></strong>
-                                    <span class="badge text-bg-primary ms-1"><field name="species"/></span>
+                                    <span class="badge ms-1" style="background:#FFE0BF;color:#E96A12;font-weight:700;border:1px solid #F5DCC5;"><field name="species"/></span>
                                 </div>
                                 <div class="text-muted small"><field name="code"/> · <field name="breed"/></div>
                                 <div class="small mt-1"><i class="fa fa-user me-1"/><field name="partner_id"/></div>
