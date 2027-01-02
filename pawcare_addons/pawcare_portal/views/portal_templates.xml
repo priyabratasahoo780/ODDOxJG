@@ -38,10 +38,10 @@
             <div class="pcp-shell">
                 <aside class="pcp-sidebar">
                     <div class="pcp-brand">
-                        <div class="pcp-logo"><i class="fa fa-paw"/></div>
+                        <img class="pcp-logo-img" src="/pawcare_dashboard/static/src/img/pawcare_logo_mark.jpg" alt="PawCare Logo"/>
                         <div>
                             <div class="pcp-brand-title">PawCare</div>
-                            <div class="pcp-brand-sub">Pet Parent Portal</div>
+                            <div class="pcp-brand-sub">Complete Pet Care</div>
                         </div>
                     </div>
                     <nav class="pcp-nav">
@@ -54,17 +54,29 @@
                         <a href="/my/pawcare/appointments" t-attf-class="#{'active' if page_name == 'pawcare_appointments' else ''}">
                             <i class="fa fa-calendar"/><span>Appointments</span>
                         </a>
+                        <a href="/my/pawcare/vaccinations" t-attf-class="#{'active' if page_name == 'pawcare_vaccinations' else ''}">
+                            <i class="fa fa-medkit"/><span>Vaccinations</span>
+                        </a>
+                        <a href="/my/pawcare/prescriptions" t-attf-class="#{'active' if page_name == 'pawcare_prescriptions' else ''}">
+                            <i class="fa fa-stethoscope"/><span>Prescriptions</span>
+                        </a>
+                        <a href="/my/pawcare/boarding" t-attf-class="#{'active' if page_name == 'pawcare_boarding' else ''}">
+                            <i class="fa fa-bed"/><span>Boarding</span>
+                        </a>
                         <a href="/my/pawcare/billing" t-attf-class="#{'active' if page_name == 'pawcare_billing' else ''}">
-                            <i class="fa fa-credit-card"/><span>Billing &amp; Memberships</span>
+                            <i class="fa fa-credit-card"/><span>Billing &amp; Payments</span>
                         </a>
                         <a href="/my/pawcare#clinic-contact">
                             <i class="fa fa-phone"/><span>Contact Clinic</span>
                         </a>
                     </nav>
-                    <div class="mt-auto small" style="color:#77716B; padding: 0 6px;">
-                        <div class="fw-bold" style="color:#24212B;"><t t-esc="request.env.user.name"/></div>
-                        <div class="mb-2">Verified Pet Parent</div>
-                        <a href="/pawcare/logout" class="d-inline-flex align-items-center gap-2 text-decoration-none fw-semibold" style="color:#E96A12; background:#FFF0DF; border:1px solid #F5DCC5; border-radius:10px; padding:6px 12px;">
+                    <div class="pcp-sidebar-doodle">
+                        <img src="/pawcare_dashboard/static/src/img/sidebar_pets_doodle.png" alt="Healthy Pets, Happy Hearts"/>
+                    </div>
+                    <div class="pcp-user-footer">
+                        <div class="fw-bold" style="color:#2C221A;font-size:13px;"><t t-esc="request.env.user.name"/></div>
+                        <div class="mb-2" style="font-size:11px;color:#77716B;">Verified Pet Parent</div>
+                        <a href="/pawcare/logout" class="pcp-signout-btn">
                             <i class="fa fa-sign-out"/><span>Sign Out</span>
                         </a>
                     </div>
