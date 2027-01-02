@@ -91,7 +91,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
 
     def _get_customer_move(self, move_id):
         mid = self._safe_int(move_id, 'invoice ID')
-        move = self.env['account.move'].browse(mid).exists()
+        move = self.env['account.move'].sudo().browse(mid).exists()
         if not move or move.move_type not in ('out_invoice', 'out_refund') or move.company_id != self.env.company:
             raise UserError(_('Customer invoice not found.'))
         return move
@@ -151,8 +151,8 @@ class PawcareBillingServiceApi(models.AbstractModel):
         self._check_bill_access()
         if period not in _ALLOWED_PERIODS:
             period = 'monthly'
-        Move = self.env['account.move']
-        Payment = self.env['account.payment']
+        Move = self.env['account.move'].sudo()
+        Payment = self.env['account.payment'].sudo()
         today = self._local_today()
 
         domain = [
@@ -305,7 +305,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
     @api.model
     def get_invoice_details(self, move_id=False):
         self._check_bill_access()
-        Move = self.env['account.move']
+        Move = self.env['account.move'].sudo()
         today = self._local_today()
         recent_list = Move.search([
             ('move_type', 'in', ('out_invoice', 'out_refund')),
@@ -359,7 +359,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
                 method = item.get('journal_name') or 'Payment'
                 rec_by = ''
                 if pid:
-                    pay = self.env['account.payment'].browse(pid).exists()
+                    pay = self.env['account.payment'].sudo().browse(pid).exists()
                     if pay:
                         tx_ref = pay.pawcare_tx_ref or ''
                         method = dict(pay._fields['pawcare_method_label'].selection).get(pay.pawcare_method_label or '', method)
@@ -376,7 +376,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
         refunds_recs = Move.search([('reversed_entry_id', '=', move.id), ('company_id', '=', self.env.company.id)], order='id desc')
         refunds = [self._serialize_move(r, today) for r in refunds_recs]
 
-        msgs = self.env['mail.message'].search([
+        msgs = self.env['mail.message'].sudo().search([
             ('model', '=', 'account.move'),
             ('res_id', '=', move.id),
             ('message_type', 'in', ('comment', 'notification')),
@@ -415,8 +415,8 @@ class PawcareBillingServiceApi(models.AbstractModel):
         parents = self.env['res.partner'].search([('is_pet_parent', '=', True)], order='name', limit=200)
         pets = self.env['pawcare.pet'].search([('active', '=', True)], order='name', limit=300)
         products = self.env['product.product'].search([('sale_ok', '=', True), ('active', '=', True)], order='name', limit=200)
-        taxes = self.env['account.tax'].search([('type_tax_use', '=', 'sale'), ('company_id', '=', self.env.company.id)], order='name')
-        journals = self.env['account.journal'].search([('type', 'in', ('bank', 'cash')), ('company_id', '=', self.env.company.id)], order='type, name')
+        taxes = self.env['account.tax'].sudo().search([('type_tax_use', '=', 'sale'), ('company_id', '=', self.env.company.id)], order='name')
+        journals = self.env['account.journal'].sudo().search([('type', 'in', ('bank', 'cash')), ('company_id', '=', self.env.company.id)], order='type, name')
         return {
             'parents': [{'id': p.id, 'name': p.name} for p in parents],
             'pets': [{'id': pt.id, 'name': pt.name, 'parent_id': pt.partner_id.id if pt.partner_id else False} for pt in pets],
@@ -464,7 +464,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
         if not raw_lines:
             raise ValidationError(_('Add at least one invoice line item.'))
 
-        Tax = self.env['account.tax']
+        Tax = self.env['account.tax'].sudo()
         Product = self.env['product.product']
         inv_lines = []
         for l in raw_lines:
@@ -513,7 +513,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
             move.write(clean)
         else:
             clean['invoice_line_ids'] = inv_lines
-            move = self.env['account.move'].create(clean)
+            move = self.env['account.move'].sudo().create(clean)
         return {'ok': True, 'move_id': move.id}
 
     @api.model
@@ -523,6 +523,15 @@ class PawcareBillingServiceApi(models.AbstractModel):
         if move.state != 'draft':
             raise UserError(_('Only draft invoices can be posted.'))
         move.action_post()
+        if 'pawcare.audit.log' in self.env:
+            self.env['pawcare.audit.log'].log_event(
+                'invoice_posted',
+                summary=f'Invoice {move.name} posted (₹{move.amount_total:.2f})',
+                target_model='account.move',
+                target_res_id=move.id,
+                target_name=move.name,
+                new_value='posted',
+            )
         return {'ok': True, 'name': move.name}
 
     @api.model
@@ -550,17 +559,17 @@ class PawcareBillingServiceApi(models.AbstractModel):
 
         journal_id = self._safe_int(vals.get('journal_id'), 'journal ID')
         if journal_id:
-            journal = self.env['account.journal'].browse(journal_id).exists()
+            journal = self.env['account.journal'].sudo().browse(journal_id).exists()
             if not journal or journal.type not in ('bank', 'cash') or journal.company_id != self.env.company:
                 raise ValidationError(_('Invalid payment journal for this company.'))
         else:
-            journal = self.env['account.journal'].search([('type', 'in', ('bank', 'cash')), ('company_id', '=', self.env.company.id)], limit=1)
+            journal = self.env['account.journal'].sudo().search([('type', 'in', ('bank', 'cash')), ('company_id', '=', self.env.company.id)], limit=1)
             if not journal:
                 raise UserError(_('No bank or cash payment journal is configured.'))
 
         tx_ref = (vals.get('tx_ref') or '').strip()
         if tx_ref:
-            dup = self.env['account.payment'].search([
+            dup = self.env['account.payment'].sudo().search([
                 ('pawcare_tx_ref', '=ilike', tx_ref),
                 ('state', 'not in', ('canceled', 'rejected')),
             ], limit=1)
@@ -568,7 +577,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
                 raise ValidationError(_('Duplicate transaction/UTR reference "%s" already exists.', tx_ref))
 
         pay_date = self._safe_date(vals.get('payment_date'), 'payment date') or self._local_today()
-        wiz = self.env['account.payment.register'].with_context(
+        wiz = self.env['account.payment.register'].sudo().with_context(
             active_model='account.move',
             active_ids=move.ids,
         ).create({
@@ -589,6 +598,15 @@ class PawcareBillingServiceApi(models.AbstractModel):
             'Payment of ₹%(amt).2f recorded via %(method)s (Ref: %(ref)s) by %(user)s.',
             amt=amount, method=method.upper(), ref=tx_ref or 'N/A', user=self.env.user.name,
         ))
+        if 'pawcare.audit.log' in self.env:
+            self.env['pawcare.audit.log'].log_event(
+                'payment_recorded',
+                summary=f'Payment ₹{amount:.2f} recorded on {move.name} ({method.upper()})',
+                target_model='account.move',
+                target_res_id=move.id,
+                target_name=move.name,
+                new_value=f'{amount:.2f}',
+            )
         return {'ok': True}
 
     @api.model
@@ -606,7 +624,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
             raise UserError(_('Credit notes can only be created from posted customer invoices.'))
         if move.payment_state == 'reversed':
             raise UserError(_('Invoice %s has already been reversed by a credit note.', move.name))
-        existing_cn = self.env['account.move'].search([
+        existing_cn = self.env['account.move'].sudo().search([
             ('reversed_entry_id', '=', move.id),
             ('state', '!=', 'cancel'),
         ], limit=1)
@@ -621,6 +639,16 @@ class PawcareBillingServiceApi(models.AbstractModel):
         refund = refunds[0]
         refund.action_post()
         move.message_post(body=_('Credit Note %(cn)s issued by %(user)s. Reason: %(r)s', cn=refund.name, user=self.env.user.name, r=clean_reason))
+        if 'pawcare.audit.log' in self.env:
+            self.env['pawcare.audit.log'].log_event(
+                'refund_issued',
+                summary=f'Credit Note {refund.name} issued for {move.name}',
+                target_model='account.move',
+                target_res_id=move.id,
+                target_name=move.name,
+                new_value=refund.name,
+                reason=clean_reason,
+            )
         return {'ok': True, 'refund_id': refund.id, 'refund_name': refund.name}
 
     @api.model

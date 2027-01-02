@@ -57,7 +57,12 @@
                         </div>
                     </div>
 
-                    <div t-if="state.loading or !state.dash" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-elif="!state.dash" class="pf-card p-5 text-center text-muted">
+                        <i class="fa fa-credit-card fa-2x mb-2" style="color:#E96A12;"/>
+                        <div>Unable to load Billing &amp; Payments right now. Please retry or contact your Clinic Manager.</div>
+                        <button class="pf-btn-outline sm mt-3" t-on-click="loadDashboard">Retry</button>
+                    </div>
                     <t t-else="">
                         <section class="pbill-kpi-grid mb-3">
                             <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.total_revenue)"/></div><div class="pf-kpi-lbl">Total Revenue</div></div></div>
@@ -222,7 +227,10 @@
 
                 <!-- ==================== PAGE 2: INVOICE DETAILS & PAYMENT MANAGEMENT ==================== -->
                 <t t-if="state.page === 'details'">
-                    <div t-if="state.loading or !state.detail" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-elif="!state.detail" class="pf-card text-center py-5 text-muted">
+                        Unable to load invoice details right now. Please retry.
+                    </div>
                     <div t-elif="!state.detail.invoice" class="pf-card text-center py-5">
                         <p class="pf-muted mb-3">No customer invoices exist yet.</p>
                         <button class="pf-btn-primary sm" t-on-click="openCreateInvoice">Create First Invoice</button>
