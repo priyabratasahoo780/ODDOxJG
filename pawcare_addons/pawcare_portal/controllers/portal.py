@@ -756,5 +756,53 @@ class PawcarePortal(CustomerPortal):
     @http.route(['/my/pawcare/prescriptions'], type='http', auth='user', website=True)
     def portal_my_prescriptions(self, **kw):
         partner = self._get_partner()
-        prescriptions = request.env['pawcare.prescription'].sudo().search([('partner_id', 'child_of', partner.id)])
-        return request.render('pawcare_portal.portal_my_prescriptions', {'prescriptions': prescriptions, 'page_name': 'pawcare_prescriptions'})
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+        # Exclude draft internal prescriptions from customer portal
+        all_rx = request.env['pawcare.prescription'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('state', '!=', 'draft'),
+        ], order='prescription_date desc, id desc')
+
+        total_rx = len(all_rx)
+        active_rx = len(all_rx.filtered(lambda r: r.state == 'active'))
+        dispensed_rx = len(all_rx.filtered(lambda r: r.state == 'dispensed'))
+        total_meds = sum(len(r.line_ids) for r in all_rx)
+
+        pet_filter = self._safe_int(kw.get('pet_id'), 0)
+        state_filter = (kw.get('state') or '').strip()
+        q = (kw.get('q') or '').strip()
+
+        prescriptions = all_rx
+        if pet_filter:
+            prescriptions = prescriptions.filtered(lambda r: r.pet_id.id == pet_filter)
+        if state_filter in ('active', 'dispensed', 'cancelled'):
+            prescriptions = prescriptions.filtered(lambda r: r.state == state_filter)
+        if q:
+            ql = q.lower()
+            prescriptions = prescriptions.filtered(lambda r: (
+                ql in (r.name or '').lower()
+                or ql in (r.pet_id.name or '').lower()
+                or ql in (r.vet_id.name or '').lower()
+                or any(ql in (ln.product_id.name or '').lower() for ln in r.line_ids)
+            ))
+
+        has_filters = bool(pet_filter or state_filter or q)
+
+        return request.render('pawcare_portal.portal_my_prescriptions', {
+            'partner': partner,
+            'pets': pets,
+            'prescriptions': prescriptions,
+            'total_rx': total_rx,
+            'active_rx': active_rx,
+            'dispensed_rx': dispensed_rx,
+            'total_meds': total_meds,
+            'pet_filter': pet_filter,
+            'state_filter': state_filter,
+            'search_q': q,
+            'has_filters': has_filters,
+            'clinic': self._get_clinic_info(),
+            'page_name': 'pawcare_prescriptions',
+        })

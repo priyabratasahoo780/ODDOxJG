@@ -1204,18 +1204,166 @@
 
     <template id="portal_my_prescriptions" name="My Prescriptions">
         <t t-call="pawcare_portal.pawcare_portal_shell">
-            <h3 class="fw-bold mb-3">Prescriptions</h3>
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">Prescriptions</h2>
+                    <p class="small mb-0" style="color:#77716B;">View verified prescriptions, medicine dosages, and treatment instructions issued by our vets</p>
+                </div>
+                <a href="/my/pawcare/appointments?service=consultation" class="pcp-btn-primary">
+                    <i class="fa fa-stethoscope"/> Book Consultation
+                </a>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FFE0BF;color:#E96A12;font-size:18px;"><i class="fa fa-file-text-o"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Total Prescriptions</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="total_rx"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FEF3C7;color:#B45309;font-size:18px;"><i class="fa fa-clock-o"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Active</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="active_rx"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#DCFCE7;color:#15803D;font-size:18px;"><i class="fa fa-check-circle"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Dispensed</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="dispensed_rx"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FFE7D0;color:#C2410C;font-size:18px;"><i class="fa fa-medkit"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Total Medicines</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="total_meds"/></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <form action="/my/pawcare/prescriptions" method="get" class="pcp-card mb-3 py-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="small fw-bold mb-1">Search Prescription / Medicine</label>
+                        <input type="text" name="q" class="pcp-input" placeholder="e.g. RX ref, medicine, doctor..." t-att-value="search_q"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold mb-1">Pet</label>
+                        <select name="pet_id" class="pcp-input">
+                            <option value="">All My Pets</option>
+                            <option t-foreach="pets" t-as="p" t-att-value="p.id" t-att-selected="'selected' if pet_filter == p.id else None">
+                                <t t-esc="p.name"/>
+                            </option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold mb-1">Status</label>
+                        <select name="state" class="pcp-input">
+                            <option value="">All Status</option>
+                            <option value="active" t-att-selected="'selected' if state_filter == 'active' else None">Active</option>
+                            <option value="dispensed" t-att-selected="'selected' if state_filter == 'dispensed' else None">Dispensed</option>
+                            <option value="cancelled" t-att-selected="'selected' if state_filter == 'cancelled' else None">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="pcp-btn-primary flex-grow-1 justify-content-center"><i class="fa fa-search"/></button>
+                        <a t-if="has_filters" href="/my/pawcare/prescriptions" class="pcp-btn-outline px-2 justify-content-center" title="Clear Filters">Clear</a>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Empty State -->
+            <div t-if="not prescriptions" class="pcp-card text-center py-4 px-3">
+                <img src="/pawcare_dashboard/static/src/img/sidebar_pets_doodle.png" alt="No prescriptions yet" style="width:110px;height:auto;margin-bottom:10px;"/>
+                <t t-if="has_filters">
+                    <h5 class="fw-bold mb-1" style="color:#24212B;">No matching prescriptions</h5>
+                    <p class="small mb-3" style="color:#77716B;">Try clearing your filters or searching with another term.</p>
+                    <a href="/my/pawcare/prescriptions" class="pcp-btn-outline">Clear Filters</a>
+                </t>
+                <t t-elif="not pets">
+                    <h5 class="fw-bold mb-1" style="color:#24212B;">No pets registered yet</h5>
+                    <p class="small mb-3" style="color:#77716B;">Add your pet profile first so veterinary prescriptions and dosage plans can be linked to them.</p>
+                    <a href="/my/pawcare/pets" class="pcp-btn-primary"><i class="fa fa-plus"/> Add My Pet</a>
+                </t>
+                <t t-else="">
+                    <h5 class="fw-bold mb-1" style="color:#24212B;">No prescriptions issued yet</h5>
+                    <p class="small mb-3" style="color:#77716B;">Verified prescriptions issued by your veterinarian after consultations will appear here automatically.</p>
+                    <a href="/my/pawcare/appointments?service=consultation" class="pcp-btn-primary"><i class="fa fa-stethoscope"/> Book Consultation</a>
+                </t>
+            </div>
+
+            <!-- Prescription Cards -->
             <div t-foreach="prescriptions" t-as="rx" class="pcp-card mb-3">
-                <h5><t t-esc="rx.name"/> — <t t-esc="rx.pet_id.name"/> (<t t-esc="rx.prescription_date"/>)</h5>
-                <p class="small" style="color:#77716B;">Prescribed by <t t-esc="rx.vet_id.name"/></p>
-                <table class="table table-sm mb-0">
-                    <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
-                    <tbody>
-                        <tr t-foreach="rx.line_ids" t-as="line">
-                            <td><t t-esc="line.product_id.name"/></td><td><t t-esc="line.dosage"/></td><td><t t-esc="line.frequency"/></td><td><t t-esc="line.duration"/></td><td><t t-esc="line.instructions or ''"/></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <a t-attf-href="/my/pawcare/pets/#{rx.pet_id.id}">
+                            <img t-if="rx.pet_id.image_128" t-att-src="image_data_uri(rx.pet_id.image_128)" class="pcp-pet-avatar" style="width:48px;height:48px;" alt=""/>
+                            <div t-else="" class="pcp-pet-avatar" style="width:48px;height:48px;font-size:18px;"><i class="fa fa-paw"/></div>
+                        </a>
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <h5 class="fw-bold mb-0"><t t-esc="rx.name"/> — <t t-esc="rx.pet_id.name"/></h5>
+                                <span t-if="rx.state == 'dispensed'" class="pcp-badge verified">Dispensed</span>
+                                <span t-elif="rx.state == 'active'" class="pcp-badge pending">Active</span>
+                                <span t-else="" class="pcp-badge" style="background:#F1ECE6;color:#6B625C;">Cancelled</span>
+                            </div>
+                            <div class="small mt-1" style="color:#77716B;">
+                                <strong>Date:</strong> <t t-esc="rx.prescription_date.strftime('%d %b %Y') if rx.prescription_date else '—'"/> ·
+                                <strong>Vet:</strong> <t t-esc="rx.vet_id.name if rx.vet_id else 'Clinic Vet'"/>
+                                <t t-if="rx.consultation_id"> · <strong>Visit:</strong> <t t-esc="rx.consultation_id.name"/></t>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a t-attf-href="/my/pawcare/pets/#{rx.pet_id.id}" class="pcp-btn-outline py-1 px-2">View Pet</a>
+                        <button type="button" class="pcp-btn-outline py-1 px-2" onclick="window.print()"><i class="fa fa-print me-1"/>Print</button>
+                    </div>
+                </div>
+
+                <div t-if="not rx.line_ids" class="small text-muted py-2">No medicine lines attached to this prescription.</div>
+                <div t-else="" class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr style="color:#77716B;font-size:12.5px;">
+                                <th>Medicine</th>
+                                <th>Dosage</th>
+                                <th>Frequency</th>
+                                <th>Duration</th>
+                                <th>Route</th>
+                                <th>Instructions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="rx.line_ids" t-as="line">
+                                <td class="fw-semibold" style="color:#24212B;"><t t-esc="line.product_id.name"/></td>
+                                <td><t t-esc="line.dosage"/></td>
+                                <td><t t-esc="line.frequency"/></td>
+                                <td><t t-esc="line.duration"/></td>
+                                <td><span class="pcp-badge"><t t-esc="(line.route or 'oral').replace('_', ' ').title()"/></span></td>
+                                <td><t t-esc="line.instructions or '—'"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div t-if="rx.notes" class="mt-3 p-2 rounded-3 small" style="background:#FFFBF6;border:1px solid #F5DCC5;color:#5E554F;">
+                    <strong>Vet Instructions:</strong> <t t-esc="rx.notes"/>
+                </div>
             </div>
         </t>
     </template>
