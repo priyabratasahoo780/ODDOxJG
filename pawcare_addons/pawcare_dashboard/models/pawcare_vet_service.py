@@ -4,7 +4,9 @@ import re
 from datetime import date, datetime
 import pytz
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import ValidationError, UserError, AccessError
+
+ALLOWED_ATT_EXTS = {'.pdf', '.jpg', '.jpeg', '.png', '.webp', '.gif', '.txt', '.csv', '.doc', '.docx'}
 
 
 class PawcareVetService(models.AbstractModel):
@@ -17,6 +19,27 @@ class PawcareVetService(models.AbstractModel):
             or self.env.user.has_group('pawcare_core.group_pawcare_manager')
             or self.env.su
         )
+
+    def _check_queue_access(self):
+        user = self.env.user
+        if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')):
+            raise AccessError(_('Portal or public users cannot access the veterinary consultation queue.'))
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+        ):
+            raise AccessError(_('Only Front Desk, Veterinarians, or Clinic Managers can view the consultation queue.'))
+
+    def _check_medical_read(self, allow_pharmacy=False):
+        user = self.env.user
+        if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')):
+            raise AccessError(_('Portal or public users cannot access internal medical records.'))
+        ok = self._can_edit_clinical() or (allow_pharmacy and user.has_group('pawcare_core.group_pawcare_pharmacy'))
+        if not ok:
+            raise AccessError(_('Only authorized veterinary or clinic management staff can access medical records.'))
 
     def _get_tz(self):
         return pytz.timezone(self.env.user.tz or 'Asia/Kolkata')
@@ -39,8 +62,9 @@ class PawcareVetService(models.AbstractModel):
 
     @api.model
     def get_queue_data(self, target_date='', vet_filter='all', state_filter='all', priority_filter='all'):
-        d = fields.Date.from_string(target_date) if target_date else date.today()
+        self._check_queue_access()
         tz = self._get_tz()
+        d = fields.Date.from_string(target_date) if target_date else datetime.now(tz).date()
         day_start = tz.localize(datetime(d.year, d.month, d.day, 0, 0)).astimezone(pytz.utc).replace(tzinfo=None)
         day_end = tz.localize(datetime(d.year, d.month, d.day, 23, 59, 59)).astimezone(pytz.utc).replace(tzinfo=None)
 
@@ -119,6 +143,7 @@ class PawcareVetService(models.AbstractModel):
 
     @api.model
     def queue_action(self, appt_id, action_type, vet_id=False):
+        self._check_queue_access()
         appt = self.env['pawcare.appointment'].browse(int(appt_id)).exists()
         if not appt:
             raise UserError(_('Appointment not found.'))
@@ -158,6 +183,7 @@ class PawcareVetService(models.AbstractModel):
 
     @api.model
     def get_workspace_data(self, consultation_id):
+        self._check_medical_read(allow_pharmacy=False)
         cons = self.env['pawcare.consultation'].browse(int(consultation_id)).exists()
         if not cons:
             raise UserError(_('Consultation record not found.'))
@@ -258,11 +284,24 @@ class PawcareVetService(models.AbstractModel):
         if finalize and not diag_text and not any((d.get('name') or '').strip() for d in diagnoses):
             raise ValidationError(_('Please enter at least one diagnosis before completing the consultation.'))
 
+        weight = float(vals.get('weight') or 0.0)
+        temperature = float(vals.get('temperature') or 0.0)
+        heart_rate = int(vals.get('heart_rate') or 0)
+        resp_rate = int(vals.get('respiratory_rate') or 0)
+        if weight < 0:
+            raise ValidationError(_('Weight cannot be negative.'))
+        if temperature and (temperature < 25.0 or temperature > 46.0):
+            raise ValidationError(_('Temperature must be a valid clinical reading in °C (25–46).'))
+        if heart_rate < 0:
+            raise ValidationError(_('Heart rate cannot be negative.'))
+        if resp_rate < 0:
+            raise ValidationError(_('Respiratory rate cannot be negative.'))
+
         clean_vals = {
-            'weight': float(vals.get('weight') or 0.0),
-            'temperature': float(vals.get('temperature') or 0.0),
-            'heart_rate': int(vals.get('heart_rate') or 0),
-            'respiratory_rate': int(vals.get('respiratory_rate') or 0),
+            'weight': weight,
+            'temperature': temperature,
+            'heart_rate': heart_rate,
+            'respiratory_rate': resp_rate,
             'symptoms': symptoms,
             'physical_exam': (vals.get('physical_exam') or '').strip() or False,
             'observations': (vals.get('observations') or '').strip() or False,
@@ -308,8 +347,12 @@ class PawcareVetService(models.AbstractModel):
             raise ValidationError(_('Invalid attachment data.'))
         if len(raw) > 5 * 1024 * 1024:
             raise ValidationError(_('Attachment must be smaller than 5 MB.'))
+        safe_name = re.sub(r'[^A-Za-z0-9._\-]', '_', (filename or 'clinical_report').strip())
+        ext = ('.' + safe_name.rsplit('.', 1)[-1].lower()) if '.' in safe_name else ''
+        if ext not in ALLOWED_ATT_EXTS:
+            raise ValidationError(_('Unsupported file type. Allowed: PDF, images (JPG/PNG/WebP/GIF), TXT, CSV, DOC/DOCX.'))
         att = self.env['ir.attachment'].create({
-            'name': filename or 'clinical_report',
+            'name': safe_name,
             'datas': raw_b64,
             'res_model': 'pawcare.consultation',
             'res_id': cons.id,
@@ -319,6 +362,7 @@ class PawcareVetService(models.AbstractModel):
 
     @api.model
     def search_medicines(self, query=''):
+        self._check_medical_read(allow_pharmacy=True)
         domain = [('sale_ok', '=', True)]
         if 'is_pharmacy_product' in self.env['product.product']._fields:
             domain = ['|', ('is_pharmacy_product', '=', True), ('type', '=', 'consu')]
@@ -330,6 +374,8 @@ class PawcareVetService(models.AbstractModel):
 
     @api.model
     def get_history_and_rx(self, pet_id, search='', date_from='', date_to='', consultation_id=False):
+        self._check_medical_read(allow_pharmacy=True)
+        can_full_med = self._can_edit_clinical()
         pet = self.env['pawcare.pet'].browse(int(pet_id)).exists()
         if not pet:
             raise UserError(_('Pet record not found.'))
@@ -342,7 +388,7 @@ class PawcareVetService(models.AbstractModel):
         q = (search or '').strip()
         if q:
             c_domain += ['|', '|', ('diagnosis', 'ilike', q), ('symptoms', 'ilike', q), ('name', 'ilike', q)]
-        consultations = self.env['pawcare.consultation'].search(c_domain, order='consultation_date desc')
+        consultations = self.env['pawcare.consultation'].search(c_domain, order='consultation_date desc') if can_full_med else self.env['pawcare.consultation'].browse([])
 
         rx_domain = [('pet_id', '=', pet.id)]
         if consultation_id:
@@ -423,6 +469,8 @@ class PawcareVetService(models.AbstractModel):
             rx = Rx.browse(int(rx_id)).exists()
             if not rx:
                 raise UserError(_('Prescription not found.'))
+            if rx.state == 'dispensed' and not self.env.user.has_group('pawcare_core.group_pawcare_manager') and not self.env.su:
+                raise UserError(_('Dispensed prescriptions are locked to preserve clinical history.'))
             rx.write({
                 'notes': (vals.get('notes') or '').strip() or False,
                 'state': vals.get('state') or 'active',

@@ -4,3 +4,4 @@ from . import test_parents_service
 from . import test_pets_service
 from . import test_crm_service
 from . import test_appointments_service
+from . import test_vet_service

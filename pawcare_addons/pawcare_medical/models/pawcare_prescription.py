@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError
 
 
 class PawcarePrescription(models.Model):
@@ -36,6 +37,22 @@ class PawcarePrescription(models.Model):
             if vals.get('name', 'New') == 'New':
                 vals['name'] = seq.next_by_code('pawcare.prescription') or 'New'
         return super().create(vals_list)
+
+    def write(self, vals):
+        user = self.env.user
+        is_clinical = (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_vet')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+        )
+        is_pharmacy_dispense_only = (
+            user.has_group('pawcare_core.group_pawcare_pharmacy')
+            and set(vals.keys()) <= {'state'}
+            and vals.get('state') == 'dispensed'
+        )
+        if not (is_clinical or is_pharmacy_dispense_only):
+            raise UserError(_('Only authorized Veterinarians or Clinic Managers can modify prescriptions.'))
+        return super().write(vals)
 
 
 class PawcarePrescriptionLine(models.Model):
