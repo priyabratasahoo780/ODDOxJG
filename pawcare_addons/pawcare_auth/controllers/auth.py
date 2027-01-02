@@ -133,7 +133,7 @@ class PawcareAuthController(http.Controller):
 
     def _render_login(self, mode='login', error='', success='', redirect_url='', login_val='', reset_token='', selected_role='auto'):
         role_key = selected_role if selected_role in _ROLE_LABELS else 'auto'
-        return request.render('pawcare_auth.login_page', {
+        resp = request.render('pawcare_auth.login_page', {
             'redirect': redirect_url,
             'error': error,
             'success': success,
@@ -142,6 +142,9 @@ class PawcareAuthController(http.Controller):
             'reset_token': reset_token,
             'selected_role': role_key,
         })
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        resp.headers['Pragma'] = 'no-cache'
+        return resp
 
     # ============================================================
     # PAGE 1: LOGIN (+ inline Forgot Password / Reset / Resend Verify)
@@ -358,11 +361,14 @@ class PawcareAuthController(http.Controller):
         if request.httprequest.method == 'GET':
             if request.session.uid and not request.env.user._is_public():
                 return request.redirect(request.env.user.pawcare_get_landing_url())
-            return request.render('pawcare_auth.signup_page', {
+            resp = request.render('pawcare_auth.signup_page', {
                 'error': '',
                 'success': '',
                 'form': {},
             })
+            resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            resp.headers['Pragma'] = 'no-cache'
+            return resp
 
         ip = _client_ip()
         AuthLog = request.env['pawcare.auth.log'].sudo()
