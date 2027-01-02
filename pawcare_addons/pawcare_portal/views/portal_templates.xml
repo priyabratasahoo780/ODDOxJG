@@ -577,10 +577,10 @@
                         <div class="col-md-3">
                             <label class="small fw-bold" for="pcpServiceSel">Service Type *</label>
                             <select name="service_type" id="pcpServiceSel" class="pcp-input" required="required">
-                                <option value="consultation">Veterinary Consultation (20 min)</option>
-                                <option value="vaccination">Vaccination (20 min)</option>
-                                <option value="grooming">Grooming Session (60 min)</option>
-                                <option value="follow_up">Follow-up Check (20 min)</option>
+                                <option value="consultation" t-att-selected="'selected' if preselected_service == 'consultation' else None">Veterinary Consultation (20 min)</option>
+                                <option value="vaccination" t-att-selected="'selected' if preselected_service == 'vaccination' else None">Vaccination (20 min)</option>
+                                <option value="grooming" t-att-selected="'selected' if preselected_service == 'grooming' else None">Grooming Session (60 min)</option>
+                                <option value="follow_up" t-att-selected="'selected' if preselected_service == 'follow_up' else None">Follow-up Check (20 min)</option>
                             </select>
                         </div>
                         <div class="col-md-3">
@@ -1012,16 +1012,179 @@
 
     <template id="portal_my_vaccinations" name="My Vaccinations">
         <t t-call="pawcare_portal.pawcare_portal_shell">
-            <h3 class="fw-bold mb-3">Vaccinations</h3>
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">Vaccinations</h2>
+                    <p class="small mb-0" style="color:#77716B;">Track your pets' immunization schedule, upcoming boosters &amp; verified clinic records</p>
+                </div>
+                <a href="/my/pawcare/appointments?service=vaccination" class="pcp-btn-primary">
+                    <i class="fa fa-calendar-plus-o"/> Book Vaccination
+                </a>
+            </div>
+
+            <!-- Due / Overdue Alert Banner -->
+            <div t-if="overdue_count &gt; 0 or due_today_count &gt; 0"
+                 class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-3"
+                 style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;">
+                <div class="small fw-semibold">
+                    <i class="fa fa-bell me-1"/>
+                    <t t-if="overdue_count &gt; 0"><t t-esc="overdue_count"/> overdue vaccination(s)</t>
+                    <t t-if="overdue_count &gt; 0 and due_today_count &gt; 0"> and </t>
+                    <t t-if="due_today_count &gt; 0"><t t-esc="due_today_count"/> due today</t>.
+                    Please book an appointment to keep your pet protected.
+                </div>
+                <a href="/my/pawcare/appointments?service=vaccination" class="pcp-btn-primary py-1 px-3 text-nowrap">Schedule Now</a>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FFE0BF;color:#E96A12;font-size:18px;"><i class="fa fa-medkit"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Total Records</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="total_count"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FEF3C7;color:#B45309;font-size:18px;"><i class="fa fa-clock-o"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Upcoming</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="upcoming_count"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FEE2E2;color:#DC2626;font-size:18px;"><i class="fa fa-exclamation-triangle"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Due / Overdue</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="due_today_count + overdue_count"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#DCFCE7;color:#15803D;font-size:18px;"><i class="fa fa-check-circle"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Completed</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="completed_count"/></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <form action="/my/pawcare/vaccinations" method="get" class="pcp-card mb-3 py-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="small fw-bold mb-1">Search Vaccine / Batch</label>
+                        <input type="text" name="q" class="pcp-input" placeholder="e.g. Rabies, DHPP, batch..." t-att-value="search_q"/>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold mb-1">Pet</label>
+                        <select name="pet_id" class="pcp-input">
+                            <option value="">All My Pets</option>
+                            <option t-foreach="pets" t-as="p" t-att-value="p.id" t-att-selected="'selected' if pet_filter == p.id else None">
+                                <t t-esc="p.name"/>
+                            </option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold mb-1">Status</label>
+                        <select name="state" class="pcp-input">
+                            <option value="">All Status</option>
+                            <option value="upcoming" t-att-selected="'selected' if state_filter == 'upcoming' else None">Upcoming</option>
+                            <option value="due_today" t-att-selected="'selected' if state_filter == 'due_today' else None">Due Today</option>
+                            <option value="overdue" t-att-selected="'selected' if state_filter == 'overdue' else None">Overdue</option>
+                            <option value="completed" t-att-selected="'selected' if state_filter == 'completed' else None">Completed</option>
+                            <option value="cancelled" t-att-selected="'selected' if state_filter == 'cancelled' else None">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="pcp-btn-primary flex-grow-1 justify-content-center"><i class="fa fa-search"/></button>
+                        <a t-if="has_filters" href="/my/pawcare/vaccinations" class="pcp-btn-outline px-2 justify-content-center" title="Clear Filters">Clear</a>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Records Table / Rich Empty State -->
             <div class="pcp-card">
-                <table class="table table-hover mb-0">
-                    <thead><tr><th>Pet</th><th>Vaccine</th><th>Batch</th><th>Administered</th><th>Next Due</th><th>Status</th></tr></thead>
-                    <tbody>
-                        <tr t-foreach="vaccinations" t-as="v">
-                            <td><t t-esc="v.pet_id.name"/></td><td><t t-esc="v.vaccine_name"/></td><td><t t-esc="v.batch_number"/></td><td><t t-esc="v.date_administered"/></td><td><t t-esc="v.next_due_date"/></td><td><span class="pcp-badge"><t t-esc="v.state"/></span></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div t-if="not vaccinations" class="text-center py-4 px-3">
+                    <img src="/pawcare_dashboard/static/src/img/sidebar_pets_doodle.png" alt="No vaccinations yet" style="width:110px;height:auto;margin-bottom:10px;"/>
+                    <t t-if="has_filters">
+                        <h5 class="fw-bold mb-1" style="color:#24212B;">No matching vaccination records</h5>
+                        <p class="small mb-3" style="color:#77716B;">Try clearing your filters or searching with a different keyword.</p>
+                        <a href="/my/pawcare/vaccinations" class="pcp-btn-outline">Clear Filters</a>
+                    </t>
+                    <t t-elif="not pets">
+                        <h5 class="fw-bold mb-1" style="color:#24212B;">No pets registered yet</h5>
+                        <p class="small mb-3" style="color:#77716B;">Add your pet profile first to track vaccinations, boosters, and verified clinic certificates.</p>
+                        <a href="/my/pawcare/pets" class="pcp-btn-primary"><i class="fa fa-plus"/> Add My Pet</a>
+                    </t>
+                    <t t-else="">
+                        <h5 class="fw-bold mb-1" style="color:#24212B;">No vaccination records yet</h5>
+                        <p class="small mb-3" style="color:#77716B;">Once your vet administers or schedules a vaccine, verified records and due-date reminders will appear here.</p>
+                        <a href="/my/pawcare/appointments?service=vaccination" class="pcp-btn-primary"><i class="fa fa-calendar-plus-o"/> Book Vaccination Visit</a>
+                    </t>
+                </div>
+
+                <div t-else="" class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr style="color:#77716B;font-size:12.5px;">
+                                <th>Pet</th>
+                                <th>Vaccine &amp; Dose</th>
+                                <th>Veterinarian</th>
+                                <th>Batch #</th>
+                                <th>Administered</th>
+                                <th>Next Due</th>
+                                <th>Status</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="vaccinations" t-as="v">
+                                <td>
+                                    <a t-attf-href="/my/pawcare/pets/#{v.pet_id.id}" class="d-flex align-items-center gap-2 text-decoration-none" style="color:#24212B;">
+                                        <img t-if="v.pet_id.image_128" t-att-src="image_data_uri(v.pet_id.image_128)" class="pcp-pet-avatar" style="width:36px;height:36px;" alt=""/>
+                                        <div t-else="" class="pcp-pet-avatar" style="width:36px;height:36px;font-size:14px;"><i class="fa fa-paw"/></div>
+                                        <strong><t t-esc="v.pet_id.name"/></strong>
+                                    </a>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold" style="color:#24212B;"><t t-esc="v.vaccine_name"/></div>
+                                    <div class="small" style="color:#77716B;">
+                                        <t t-esc="v.dose_number or 'Dose 1'"/>
+                                        <t t-if="v.manufacturer"> · <t t-esc="v.manufacturer"/></t>
+                                    </div>
+                                </td>
+                                <td><t t-esc="v.vet_id.name if v.vet_id else 'Clinic Vet'"/></td>
+                                <td><span class="small" style="color:#5E554F;"><t t-esc="v.batch_number or '—'"/></span></td>
+                                <td><t t-esc="v.date_administered.strftime('%d %b %Y') if v.date_administered else '—'"/></td>
+                                <td>
+                                    <span t-attf-style="#{ 'color:#DC2626;font-weight:700;' if v.state == 'overdue' else 'color:#24212B;' }">
+                                        <t t-esc="v.next_due_date.strftime('%d %b %Y') if v.next_due_date else '—'"/>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span t-if="v.state == 'completed'" class="pcp-badge verified">Completed</span>
+                                    <span t-elif="v.state == 'overdue'" class="pcp-badge alert">Overdue</span>
+                                    <span t-elif="v.state == 'due_today'" class="pcp-badge" style="background:#FFEDD5;color:#C2410C;">Due Today</span>
+                                    <span t-elif="v.state == 'upcoming'" class="pcp-badge pending">Upcoming</span>
+                                    <span t-else="" class="pcp-badge" style="background:#F1ECE6;color:#6B625C;">Cancelled</span>
+                                </td>
+                                <td class="text-end">
+                                    <a t-if="v.state in ('upcoming', 'due_today', 'overdue')" href="/my/pawcare/appointments?service=vaccination" class="pcp-btn-outline py-1 px-2">Book</a>
+                                    <a t-else="" t-attf-href="/my/pawcare/pets/#{v.pet_id.id}" class="pcp-btn-outline py-1 px-2">View Pet</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </t>
     </template>

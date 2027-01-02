@@ -455,7 +455,10 @@ class PawcarePortal(CustomerPortal):
         today_local = self._local_today()
         today_str = today_local.strftime('%Y-%m-%d')
         default_date = (today_local + timedelta(days=1)).strftime('%Y-%m-%d')
-        initial_slots = self._compute_available_slots('consultation', default_date)
+        preselected_service = (kw.get('service') or 'consultation').strip()
+        if preselected_service not in _ALLOWED_SERVICE_TYPES:
+            preselected_service = 'consultation'
+        initial_slots = self._compute_available_slots(preselected_service, default_date)
         now_local_min = (datetime.now(self._get_clinic_tz()) + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
 
         return request.render('pawcare_portal.portal_my_appointments', {
@@ -469,6 +472,7 @@ class PawcarePortal(CustomerPortal):
             'today_str': today_str,
             'now_local_min': now_local_min,
             'default_date': default_date,
+            'preselected_service': preselected_service,
             'initial_slots': initial_slots,
             'fmt_dt': self._format_local_dt,
             'clinic': self._get_clinic_info(),
@@ -688,12 +692,60 @@ class PawcarePortal(CustomerPortal):
         mem.message_post(body=_('Customer requested package purchase via portal. Awaiting payment verification before activation.'))
         return request.redirect('/my/pawcare/billing?success=' + quote_plus(f'Purchase request {mem.name} created for {pkg.name}. Activation follows verified payment.'))
 
-    # Existing secondary compatibility routes preserved
+    # Existing secondary compatibility routes preserved (upgraded to full portal UX)
     @http.route(['/my/pawcare/vaccinations'], type='http', auth='user', website=True)
     def portal_my_vaccinations(self, **kw):
         partner = self._get_partner()
-        vacs = request.env['pawcare.vaccination'].sudo().search([('partner_id', 'child_of', partner.id)])
-        return request.render('pawcare_portal.portal_my_vaccinations', {'vaccinations': vacs, 'page_name': 'pawcare_vaccinations'})
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+        all_vacs = request.env['pawcare.vaccination'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+        ], order='next_due_date asc, date_administered desc')
+
+        total_count = len(all_vacs)
+        upcoming_count = len(all_vacs.filtered(lambda v: v.state == 'upcoming'))
+        due_today_count = len(all_vacs.filtered(lambda v: v.state == 'due_today'))
+        overdue_count = len(all_vacs.filtered(lambda v: v.state == 'overdue'))
+        completed_count = len(all_vacs.filtered(lambda v: v.state == 'completed'))
+
+        pet_filter = self._safe_int(kw.get('pet_id'), 0)
+        state_filter = (kw.get('state') or '').strip()
+        q = (kw.get('q') or '').strip()
+
+        vacs = all_vacs
+        if pet_filter:
+            vacs = vacs.filtered(lambda v: v.pet_id.id == pet_filter)
+        if state_filter in ('upcoming', 'due_today', 'overdue', 'completed', 'cancelled'):
+            vacs = vacs.filtered(lambda v: v.state == state_filter)
+        if q:
+            ql = q.lower()
+            vacs = vacs.filtered(lambda v: (
+                ql in (v.vaccine_name or '').lower()
+                or ql in (v.batch_number or '').lower()
+                or ql in (v.name or '').lower()
+                or ql in (v.pet_id.name or '').lower()
+            ))
+
+        has_filters = bool(pet_filter or state_filter or q)
+
+        return request.render('pawcare_portal.portal_my_vaccinations', {
+            'partner': partner,
+            'pets': pets,
+            'vaccinations': vacs,
+            'total_count': total_count,
+            'upcoming_count': upcoming_count,
+            'due_today_count': due_today_count,
+            'overdue_count': overdue_count,
+            'completed_count': completed_count,
+            'pet_filter': pet_filter,
+            'state_filter': state_filter,
+            'search_q': q,
+            'has_filters': has_filters,
+            'clinic': self._get_clinic_info(),
+            'page_name': 'pawcare_vaccinations',
+        })
 
     @http.route(['/my/pawcare/boarding'], type='http', auth='user', website=True)
     def portal_my_boarding(self, **kw):
