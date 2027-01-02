@@ -385,24 +385,26 @@ class PawcarePetsService(models.AbstractModel):
 
         vaccinations = []
         reminders = []
-        for v in self.env['pawcare.vaccination'].search([('pet_id', '=', pet.id)], order='next_due_date asc'):
-            row = {
-                'id': v.id,
-                'name': v.name,
-                'vaccine_name': v.vaccine_name,
-                'batch_number': v.batch_number or '',
-                'vet_name': v.vet_id.name if v.vet_id else '',
-                'date_administered': str(v.date_administered) if v.date_administered else '',
-                'next_due_date': str(v.next_due_date) if v.next_due_date else '',
-                'state': v.state,
-            }
-            vaccinations.append(row)
-            if v.state in ('overdue', 'due_today') or (v.next_due_date and today < v.next_due_date <= soon):
-                reminders.append({
+        Vac = self.env['pawcare.vaccination']
+        if Vac.has_access('read'):
+            for v in Vac.search([('pet_id', '=', pet.id)], order='next_due_date asc'):
+                row = {
+                    'id': v.id,
+                    'name': v.name,
                     'vaccine_name': v.vaccine_name,
-                    'next_due_date': str(v.next_due_date),
+                    'batch_number': v.batch_number or '',
+                    'vet_name': v.vet_id.name if v.vet_id else '',
+                    'date_administered': str(v.date_administered) if v.date_administered else '',
+                    'next_due_date': str(v.next_due_date) if v.next_due_date else '',
                     'state': v.state,
-                })
+                }
+                vaccinations.append(row)
+                if v.state in ('overdue', 'due_today') or (v.next_due_date and today < v.next_due_date <= soon):
+                    reminders.append({
+                        'vaccine_name': v.vaccine_name,
+                        'next_due_date': str(v.next_due_date),
+                        'state': v.state,
+                    })
 
         if not reminders and pet.next_vaccination_due_date and pet.next_vaccination_due_date <= soon:
             reminders.append({
@@ -411,6 +413,7 @@ class PawcarePetsService(models.AbstractModel):
                 'state': 'overdue' if pet.next_vaccination_due_date < today else 'due_soon',
             })
 
+        Appt = self.env['pawcare.appointment']
         appointments = [{
             'id': a.id,
             'name': a.name,
@@ -420,8 +423,9 @@ class PawcarePetsService(models.AbstractModel):
             'room_name': a.room_id.name,
             'reason': a.reason or '',
             'state': a.state,
-        } for a in self.env['pawcare.appointment'].search([('pet_id', '=', pet.id)], order='start_datetime desc')]
+        } for a in Appt.search([('pet_id', '=', pet.id)], order='start_datetime desc')] if Appt.has_access('read') else []
 
+        Rx = self.env['pawcare.prescription']
         prescriptions = [{
             'id': rx.id,
             'name': rx.name,
@@ -435,8 +439,9 @@ class PawcarePetsService(models.AbstractModel):
                 'duration': line.duration,
                 'instructions': line.instructions or '',
             } for line in rx.line_ids],
-        } for rx in self.env['pawcare.prescription'].search([('pet_id', '=', pet.id)], order='prescription_date desc')] if can_rx else []
+        } for rx in Rx.search([('pet_id', '=', pet.id)], order='prescription_date desc')] if (can_rx and Rx.has_access('read')) else []
 
+        Groom = self.env['pawcare.grooming']
         groomings = [{
             'id': g.id,
             'name': g.name,
@@ -448,7 +453,7 @@ class PawcarePetsService(models.AbstractModel):
             'nail_trim_done': g.nail_trim_done,
             'ear_clean_done': g.ear_clean_done,
             'state': g.state,
-        } for g in self.env['pawcare.grooming'].search([('pet_id', '=', pet.id)], order='scheduled_datetime desc')]
+        } for g in Groom.search([('pet_id', '=', pet.id)], order='scheduled_datetime desc')] if Groom.has_access('read') else []
 
         return {
             'can_view_medical': can_med,

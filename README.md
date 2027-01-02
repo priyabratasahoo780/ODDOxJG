@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/pawcare_healthy_pets.png" alt="PawCare — Healthy Pets... Happy Hearts..." width="420" />
+</p>
+
 # PawCare — Pet Care & Veterinary Clinic Management ERP
 
 > **Complete Pet Care. One Smart Platform.**

@@ -9,5 +9,6 @@ class PawcarePet(models.Model):
     vaccination_count = fields.Integer(compute='_compute_vaccination_count', string='Vaccinations')
 
     def _compute_vaccination_count(self):
+        can_read = self.env['pawcare.vaccination'].has_access('read')
         for pet in self:
-            pet.vaccination_count = len(pet.vaccination_ids)
+            pet.vaccination_count = len(pet.vaccination_ids) if can_read else 0

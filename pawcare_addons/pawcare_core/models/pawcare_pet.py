@@ -163,10 +163,11 @@ class PawcarePet(models.Model):
         today = date.today()
         soon = today + timedelta(days=30)
         Vac = self.env['pawcare.vaccination'] if 'pawcare.vaccination' in self.env else None
+        can_read_vac = Vac is not None and Vac.has_access('read')
         for pet in self:
             due = pet.next_vaccination_due_date
             last = pet.last_vaccination_date
-            if Vac is not None and pet.id:
+            if can_read_vac and pet.id:
                 vacs = Vac.search([('pet_id', '=', pet.id)], order='next_due_date asc')
                 if vacs:
                     overdue = vacs.filtered(lambda v: v.state == 'overdue')
@@ -195,13 +196,15 @@ class PawcarePet(models.Model):
     def _compute_last_visit_date(self):
         Cons = self.env['pawcare.consultation'] if 'pawcare.consultation' in self.env else None
         Appt = self.env['pawcare.appointment'] if 'pawcare.appointment' in self.env else None
+        can_read_cons = Cons is not None and Cons.has_access('read')
+        can_read_appt = Appt is not None and Appt.has_access('read')
         for pet in self:
             latest = False
-            if Cons is not None and pet.id:
+            if can_read_cons and pet.id:
                 c = Cons.search([('pet_id', '=', pet.id)], order='consultation_date desc', limit=1)
                 if c and c.consultation_date:
                     latest = c.consultation_date.date()
-            if Appt is not None and pet.id:
+            if can_read_appt and pet.id:
                 a = Appt.search([
                     ('pet_id', '=', pet.id),
                     ('state', '=', 'completed'),
@@ -221,7 +224,7 @@ class PawcarePet(models.Model):
         Invoice = self.env['account.move']
         partner_ids = list({pet.partner_id.id for pet in self if pet.partner_id})
         counts = {pid: 0 for pid in partner_ids}
-        if partner_ids:
+        if partner_ids and Invoice.has_access('read'):
             for inv in Invoice.search([
                 ('partner_id', 'in', partner_ids),
                 ('move_type', '=', 'out_invoice'),
