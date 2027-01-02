@@ -1,26 +1,138 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_pawcare_room_kanban" model="ir.ui.view">
+        <field name="name">pawcare.room.kanban</field>
+        <field name="model">pawcare.room</field>
+        <field name="arch" type="xml">
+            <kanban class="o_pawcare_pet_kanban" default_group_by="room_type">
+                <field name="id"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="room_type"/>
+                <field name="status"/>
+                <field name="notes"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex flex-column gap-2 p-1">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                          style="width:38px;height:38px;background:#FFE0BF;color:#E96A12;">
+                                        <i class="fa fa-stethoscope" t-if="record.room_type.raw_value == 'consultation'"/>
+                                        <i class="fa fa-scissors" t-elif="record.room_type.raw_value == 'grooming'"/>
+                                        <i class="fa fa-heartbeat" t-else=""/>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <strong class="fs-6 d-block text-truncate"><field name="name"/></strong>
+                                        <span class="small text-muted fw-semibold"><field name="code"/></span>
+                                    </div>
+                                </div>
+                                <field name="status" widget="badge"
+                                       decoration-success="status == 'available'"
+                                       decoration-warning="status == 'occupied'"
+                                       decoration-info="status == 'cleaning'"
+                                       decoration-danger="status == 'maintenance'"/>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between pt-1" style="border-top:1px solid #F5DCC5;">
+                                <span class="badge" style="background:#FFF6EB;color:#E96A12;border:1px solid #F5DCC5;">
+                                    <field name="room_type"/>
+                                </span>
+                                <span class="small text-muted text-truncate ms-2" t-if="record.notes.raw_value">
+                                    <field name="notes"/>
+                                </span>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
     <record id="view_pawcare_room_list" model="ir.ui.view">
         <field name="name">pawcare.room.list</field>
         <field name="model">pawcare.room</field>
         <field name="arch" type="xml">
-            <list string="Rooms &amp; Grooming Bays" editable="bottom">
-                <field name="code"/>
-                <field name="name"/>
-                <field name="room_type"/>
-                <field name="status" widget="badge"
+            <list string="Rooms &amp; Grooming Bays" editable="bottom"
+                  decoration-danger="status == 'maintenance'"
+                  decoration-muted="not active">
+                <field name="code" string="Code"/>
+                <field name="name" string="Room / Bay Name"/>
+                <field name="room_type" string="Facility Type" widget="badge"/>
+                <field name="status" string="Status" widget="badge"
                        decoration-success="status == 'available'"
-                       decoration-warning="status in ('occupied', 'cleaning')"
+                       decoration-warning="status == 'occupied'"
+                       decoration-info="status == 'cleaning'"
                        decoration-danger="status == 'maintenance'"/>
-                <field name="notes"/>
+                <field name="notes" string="Notes"/>
+                <field name="active" string="Active" widget="boolean_toggle" optional="hide"/>
             </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_room_form" model="ir.ui.view">
+        <field name="name">pawcare.room.form</field>
+        <field name="model">pawcare.room</field>
+        <field name="arch" type="xml">
+            <form string="Room / Grooming Bay">
+                <header>
+                    <field name="status" widget="statusbar" statusbar_visible="available,occupied,cleaning,maintenance"
+                           options="{'clickable': '1'}"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Consultation Room 3 or Grooming Bay 2"/></h1>
+                    </div>
+                    <group>
+                        <group string="Facility Details">
+                            <field name="code" placeholder="e.g. CR-03 / GB-02"/>
+                            <field name="room_type"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                        <group string="Operational Notes">
+                            <field name="notes" placeholder="Equipment, pet size limits, or maintenance instructions..."/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pawcare_room_search" model="ir.ui.view">
+        <field name="name">pawcare.room.search</field>
+        <field name="model">pawcare.room</field>
+        <field name="arch" type="xml">
+            <search string="Search Rooms &amp; Grooming Bays">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="notes"/>
+                <filter string="Available" name="filter_available" domain="[('status', '=', 'available')]"/>
+                <filter string="Occupied" name="filter_occupied" domain="[('status', '=', 'occupied')]"/>
+                <filter string="Cleaning" name="filter_cleaning" domain="[('status', '=', 'cleaning')]"/>
+                <filter string="Maintenance" name="filter_maintenance" domain="[('status', '=', 'maintenance')]"/>
+                <separator/>
+                <filter string="Consultation Rooms" name="filter_consultation" domain="[('room_type', '=', 'consultation')]"/>
+                <filter string="Grooming Bays" name="filter_grooming" domain="[('room_type', '=', 'grooming')]"/>
+                <filter string="Surgery Rooms" name="filter_surgery" domain="[('room_type', '=', 'surgery')]"/>
+                <separator/>
+                <filter string="Archived" name="filter_archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Facility Type" name="group_type" context="{'group_by': 'room_type'}"/>
+                    <filter string="Status" name="group_status" context="{'group_by': 'status'}"/>
+                </group>
+            </search>
         </field>
     </record>
 
     <record id="action_pawcare_rooms" model="ir.actions.act_window">
         <field name="name">Rooms &amp; Grooming Bays</field>
         <field name="res_model">pawcare.room</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_pawcare_room_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No rooms or grooming bays configured</p>
+            <p>Add consultation rooms, grooming bays, or surgery rooms to prevent double bookings and track facility availability.</p>
+        </field>
     </record>
 
     <menuitem id="menu_pawcare_rooms"
