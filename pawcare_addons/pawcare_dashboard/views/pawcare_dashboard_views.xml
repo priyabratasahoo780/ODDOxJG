@@ -47,4 +47,22 @@
     <record id="pawcare_core.menu_pawcare_settings" model="ir.ui.menu">
         <field name="action" ref="action_pawcare_settings_ui"/>
     </record>
+    <record id="pawcare_pharmacy.menu_pawcare_pharmacy_products" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_pharmacy_ui"/>
+    </record>
+    <record id="pawcare_pharmacy.menu_pawcare_pharmacy_lots" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_pharmacy_ui"/>
+    </record>
+    <record id="pawcare_pharmacy.menu_pawcare_purchase_orders" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_pharmacy_ui"/>
+    </record>
+    <record id="pawcare_membership.menu_pawcare_memberships" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_memberships_ui"/>
+    </record>
+    <record id="pawcare_core.menu_pawcare_invoices" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_billing_ui"/>
+    </record>
+    <record id="pawcare_core.menu_pawcare_payments" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_billing_ui"/>
+    </record>
 </odoo>
