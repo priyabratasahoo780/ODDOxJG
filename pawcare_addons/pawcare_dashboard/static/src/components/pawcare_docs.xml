@@ -1,0 +1,593 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareDocsUI">
+        <div class="pdoc-shell">
+            <!-- ==================== SIDEBAR ==================== -->
+            <aside class="pdoc-sidebar">
+                <div class="pdoc-brand">
+                    <div class="pdoc-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pdoc-brand-name">PawCare</div>
+                        <div class="pdoc-brand-sub">Knowledge Center</div>
+                    </div>
+                </div>
+
+                <button class="pdoc-back-btn" t-on-click="backToDashboard">
+                    <i class="fa fa-arrow-left"/><span>Back to Clinic Dashboard</span>
+                </button>
+
+                <div class="pdoc-nav-group-title mt-1">Project Documentation</div>
+                <nav class="pdoc-nav-list">
+                    <t t-foreach="sections" t-as="sec" t-key="sec.id">
+                        <button t-attf-class="pdoc-nav-btn #{state.activeSection === sec.id ? 'active' : ''}"
+                                t-on-click="() => this.goSection(sec.id)">
+                            <i t-attf-class="fa #{sec.icon}"/>
+                            <span><t t-esc="sec.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+            </aside>
+
+            <!-- ==================== MAIN WORKSPACE ==================== -->
+            <main class="pdoc-main">
+                <!-- Topbar -->
+                <header class="pdoc-topbar">
+                    <div>
+                        <div class="small" style="color:#77716B;">
+                            PawCare <i class="fa fa-angle-right mx-1"/> Project Documentation <i class="fa fa-angle-right mx-1"/>
+                            <strong style="color:#E96A12;"><t t-esc="activeSectionLabel"/></strong>
+                        </div>
+                    </div>
+
+                    <div class="pdoc-search">
+                        <i class="fa fa-search"/>
+                        <input type="text" placeholder="Search sections, modules, routes, models, rules..."
+                               t-att-value="state.globalQuery"
+                               t-on-input="onGlobalInput"/>
+                        <div t-if="state.showGlobalResults" class="pdoc-search-results">
+                            <div t-if="!globalHits.length" class="small text-muted p-2">No matching documentation found.</div>
+                            <t t-foreach="globalHits" t-as="hit" t-key="hit.type + '-' + hit.title">
+                                <div class="pdoc-search-hit" t-on-click="() => this.goSection(hit.section)">
+                                    <span><t t-esc="hit.title"/></span>
+                                    <span class="pdoc-pill"><t t-esc="hit.type"/></span>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 pdoc-no-print">
+                        <button class="pdoc-btn" t-on-click="loadDocs" title="Refresh Live Data"><i class="fa fa-refresh"/> Refresh</button>
+                        <button class="pdoc-btn primary" t-on-click="printDocs"><i class="fa fa-print"/> Print</button>
+                    </div>
+                </header>
+
+                <!-- Error -->
+                <div t-if="state.error" class="alert alert-danger rounded-4 d-flex justify-content-between align-items-center">
+                    <span><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.error"/></span>
+                    <button class="pdoc-btn" t-on-click="loadDocs">Retry</button>
+                </div>
+
+                <!-- Loading -->
+                <div t-if="state.loading" class="text-center py-5">
+                    <div class="spinner-border" style="color:#FF861B;"/>
+                    <div class="small mt-2" style="color:#77716B;">Loading live PawCare documentation &amp; repository metadata...</div>
+                </div>
+
+                <t t-if="!state.loading and state.data">
+                    <!-- 1. DOCUMENTATION OVERVIEW -->
+                    <section t-if="state.activeSection === 'overview'">
+                        <div class="pdoc-card mb-3" style="background:linear-gradient(125deg,#FFFFFF 0%,#FFEAD4 100%);">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div>
+                                    <span class="pdoc-pill pdoc-pill-ok mb-2"><i class="fa fa-check-circle"/><t t-esc="state.data.doc_status"/></span>
+                                    <h1 class="pdoc-section-heading mb-1" style="font-size:38px;font-weight:500;">Project Documentation</h1>
+                                    <p class="mb-0" style="color:#6B5D51;">Explore the complete PawCare ERP architecture, modules, workflows and technical documentation.</p>
+                                </div>
+                                <div class="text-end small" style="color:#77716B;">
+                                    <div><strong>Last Updated</strong></div>
+                                    <div><t t-esc="state.data.last_updated"/></div>
+                                    <div class="mt-1"><span class="pdoc-pill"><t t-esc="state.data.stats.addons_installed"/> / <t t-esc="state.data.stats.addons_total"/> Addons Installed</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pdoc-kpi-grid">
+                            <t t-foreach="state.data.kpis" t-as="k" t-key="k.label">
+                                <div class="pdoc-kpi">
+                                    <div class="pdoc-kpi-icon"><i t-attf-class="fa #{k.icon}"/></div>
+                                    <div>
+                                        <div class="pdoc-kpi-val"><t t-esc="k.value"/></div>
+                                        <div class="small fw-semibold"><t t-esc="k.label"/></div>
+                                        <div style="font-size:11px;color:#77716B;"><t t-esc="k.sub"/></div>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+
+                        <div class="pdoc-card">
+                            <h3 class="mb-3" style="font-weight:600;">Quick Navigation</h3>
+                            <div class="row g-2">
+                                <t t-foreach="sections.slice(1)" t-as="sec" t-key="sec.id">
+                                    <div class="col-sm-6 col-lg-3">
+                                        <button class="pdoc-btn w-100 justify-content-start py-2" t-on-click="() => this.goSection(sec.id)">
+                                            <i t-attf-class="fa #{sec.icon}" style="color:#E96A12;"/>
+                                            <span><t t-esc="sec.label"/></span>
+                                        </button>
+                                    </div>
+                                </t>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. PROJECT OVERVIEW -->
+                    <section t-if="state.activeSection === 'project'">
+                        <div class="pdoc-card mb-3">
+                            <span class="pdoc-pill mb-2"><t t-esc="state.data.project.odoo_version"/></span>
+                            <h2 class="pdoc-section-heading mb-1" style="font-size:34px;"><t t-esc="state.data.project.name"/> — <t t-esc="state.data.project.title"/></h2>
+                            <div class="small mb-3" style="color:#E96A12;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;"><t t-esc="state.data.project.tagline"/></div>
+                            <p><t t-esc="state.data.project.description"/></p>
+                            <div class="row g-3 mt-1">
+                                <div class="col-md-6"><div class="p-3 rounded-4 h-100" style="background:#FFF5EA;border:1px solid #F5DCC5;"><h5 class="fw-bold">Problem Statement</h5><p class="small mb-0"><t t-esc="state.data.project.problem"/></p></div></div>
+                                <div class="col-md-6"><div class="p-3 rounded-4 h-100" style="background:#FFF5EA;border:1px solid #F5DCC5;"><h5 class="fw-bold">Proposed Solution</h5><p class="small mb-0"><t t-esc="state.data.project.solution"/></p></div></div>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-lg-7"><div class="pdoc-card h-100"><h4 class="mb-2">Project Objectives</h4><ul class="small mb-0"><t t-foreach="state.data.project.objectives" t-as="obj" t-key="obj"><li class="mb-2"><t t-esc="obj"/></li></t></ul></div></div>
+                            <div class="col-lg-5"><div class="pdoc-card h-100"><h4 class="mb-2">Clinic &amp; Target Users</h4><div class="small mb-2" style="color:#77716B;"><t t-esc="state.data.project.clinic"/> · <t t-esc="state.data.project.currency"/></div><div class="d-flex flex-wrap gap-2"><t t-foreach="state.data.project.target_users" t-as="tu" t-key="tu"><span class="pdoc-pill"><t t-esc="tu"/></span></t></div></div></div>
+                        </div>
+                    </section>
+
+                    <!-- 3. TECHNOLOGY STACK -->
+                    <section t-if="state.activeSection === 'tech_stack'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">Verified Technology Stack</h2>
+                        <div class="row g-3">
+                            <t t-foreach="state.data.tech_stack" t-as="t" t-key="t.category">
+                                <div class="col-md-6 col-xl-4">
+                                    <div class="pdoc-card h-100">
+                                        <div class="d-flex align-items-center gap-3 mb-2">
+                                            <div class="pdoc-kpi-icon"><i t-attf-class="fa #{t.icon}"/></div>
+                                            <div>
+                                                <div class="small" style="color:#77716B;"><t t-esc="t.category"/></div>
+                                                <div class="fw-bold"><t t-esc="t.name"/></div>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2"><span class="pdoc-pill"><t t-esc="t.version"/></span></div>
+                                        <p class="small mb-0" style="color:#5E554F;"><t t-esc="t.purpose"/></p>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- 4. INTERACTIVE FOLDER STRUCTURE -->
+                    <section t-if="state.activeSection === 'folders'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">Interactive Folder Explorer</h2>
+                            <input type="text" class="form-control form-control-sm" style="max-width:280px;border-color:#F5DCC5;border-radius:10px;" placeholder="Filter files or folders..." t-att-value="state.folderSearch" t-on-input="(e) => this.state.folderSearch = e.target.value"/>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-lg-7">
+                                <div class="pdoc-card" style="max-height:540px;overflow-y:auto;">
+                                    <t t-foreach="flatFolderRows" t-as="row" t-key="row.node.id">
+                                        <div t-attf-class="pdoc-tree-row #{state.selectedNode and state.selectedNode.id === row.node.id ? 'selected' : ''}"
+                                             t-attf-style="padding-left:#{10 + row.depth * 18}px;"
+                                             t-on-click="() => this.onRowClick(row.node)">
+                                            <i t-if="row.node.type === 'folder'" t-attf-class="fa #{row.isOpen ? 'fa-folder-open text-warning' : 'fa-folder text-warning'}"/>
+                                            <i t-else="" class="fa fa-file-code-o" style="color:#9A7B63;"/>
+                                            <span><t t-esc="row.node.name"/></span>
+                                            <span t-if="row.node.type === 'file'" class="ms-auto small" style="color:#9A7B63;"><t t-esc="row.node.size_kb"/> KB</span>
+                                            <span t-else="" class="ms-auto small" style="color:#9A7B63;"><t t-esc="row.node.count"/> items</span>
+                                        </div>
+                                    </t>
+                                </div>
+                            </div>
+                            <div class="col-lg-5">
+                                <div class="pdoc-card h-100">
+                                    <h4 class="mb-2">File / Folder Details</h4>
+                                    <p t-if="!state.selectedNode" class="small text-muted">Select any file or directory from the explorer to inspect its path, module, and purpose.</p>
+                                    <t t-else="">
+                                        <div class="fw-bold mb-1"><t t-esc="state.selectedNode.name"/></div>
+                                        <div class="small mb-2" style="color:#77716B;">Module: <strong><t t-esc="state.selectedNode.module"/></strong> · Type: <t t-esc="state.selectedNode.type"/></div>
+                                        <div class="pdoc-code mb-3">
+                                            <span><t t-esc="state.selectedNode.path"/></span>
+                                            <button class="pdoc-btn" t-on-click="() => this.copyText(state.selectedNode.path, 'Path copied!')"><i class="fa fa-copy"/></button>
+                                        </div>
+                                        <p class="small mb-0"><t t-esc="state.selectedNode.purpose"/></p>
+                                    </t>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 5. SYSTEM ARCHITECTURE -->
+                    <section t-if="state.activeSection === 'architecture'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">System Architecture</h2>
+                            <div class="d-flex gap-2 pdoc-no-print">
+                                <button class="pdoc-btn" t-on-click="() => this.state.archZoom = Math.min(this.state.archZoom + 0.15, 1.8)"><i class="fa fa-search-plus"/></button>
+                                <button class="pdoc-btn" t-on-click="() => this.state.archZoom = Math.max(this.state.archZoom - 0.15, 0.6)"><i class="fa fa-search-minus"/></button>
+                                <button class="pdoc-btn" t-on-click="() => this.state.archZoom = 1">Reset</button>
+                                <button class="pdoc-btn" t-on-click="() => this.state.archFullscreen = !this.state.archFullscreen"><i class="fa fa-expand"/></button>
+                                <button class="pdoc-btn primary" t-on-click="() => this.downloadSvg('pdocArchSvg', 'pawcare_architecture.svg')"><i class="fa fa-download"/> SVG</button>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-lg-8">
+                                <div t-attf-class="pdoc-diagram-box p-3 #{state.archFullscreen ? 'fullscreen' : ''}">
+                                    <button t-if="state.archFullscreen" class="pdoc-btn mb-2" t-on-click="() => this.state.archFullscreen = false"><i class="fa fa-times"/> Exit Fullscreen</button>
+                                    <div style="overflow:auto;text-align:center;">
+                                        <svg id="pdocArchSvg" viewBox="0 0 640 500" t-attf-style="width:#{Math.round(state.archZoom * 100)}%;max-width:none;height:auto;" xmlns="http://www.w3.org/2000/svg">
+                                            <t t-foreach="state.data.architecture_layers" t-as="layer" t-key="layer.id">
+                                                <g t-on-click="() => this.state.activeLayerId = layer.id" style="cursor:pointer;">
+                                                    <rect x="90" t-att-y="18 + layer_index * 68" width="460" height="48" rx="14"
+                                                          t-att-fill="state.activeLayerId === layer.id ? '#FF861B' : '#FFFFFF'"
+                                                          t-att-stroke="state.activeLayerId === layer.id ? '#E96A12' : '#F5DCC5'" stroke-width="2"/>
+                                                    <text x="320" t-att-y="47 + layer_index * 68" text-anchor="middle" font-size="14" font-weight="600"
+                                                          t-att-fill="state.activeLayerId === layer.id ? '#FFFFFF' : '#24212B'">
+                                                        <t t-esc="layer.name"/>
+                                                    </text>
+                                                    <line t-if="layer_index &lt; state.data.architecture_layers.length - 1" x1="320" t-att-y1="66 + layer_index * 68" x2="320" t-att-y2="86 + layer_index * 68" stroke="#E96A12" stroke-width="2"/>
+                                                </g>
+                                            </t>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pdoc-card h-100">
+                                    <h4 class="mb-2">Layer Explanation</h4>
+                                    <t t-if="activeLayer">
+                                        <span class="pdoc-pill mb-2">Selected Layer</span>
+                                        <h5 class="fw-bold"><t t-esc="activeLayer.name"/></h5>
+                                        <p class="small mb-0"><t t-esc="activeLayer.desc"/></p>
+                                    </t>
+                                    <hr/>
+                                    <div class="small" style="color:#77716B;">Click any layer box in the diagram to inspect its exact role in PawCare.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 6. MODULES DOCUMENTATION -->
+                    <section t-if="state.activeSection === 'modules'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">14 ERP Modules (35 Pages)</h2>
+                            <input type="text" class="form-control form-control-sm" style="max-width:260px;border-color:#F5DCC5;border-radius:10px;" placeholder="Search modules..." t-att-value="state.moduleSearch" t-on-input="(e) => this.state.moduleSearch = e.target.value"/>
+                        </div>
+                        <div class="row g-3">
+                            <t t-foreach="filteredModules" t-as="mod" t-key="mod.num">
+                                <div class="col-md-6 col-xl-4">
+                                    <div class="pdoc-card h-100 d-flex flex-column">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="pdoc-pill">Module <t t-esc="mod.num"/> · <t t-esc="mod.pages"/> Page(s)</span>
+                                            <span t-att-class="statusPillClass(mod.status)"><t t-esc="mod.status"/></span>
+                                        </div>
+                                        <h4 class="mb-1" style="font-weight:600;"><t t-esc="mod.name"/></h4>
+                                        <div class="small mb-2" style="color:#9A7B63;"><t t-esc="mod.addon"/></div>
+                                        <p class="small flex-grow-1" style="color:#5E554F;"><t t-esc="mod.desc"/></p>
+                                        <button class="pdoc-btn mt-2 align-self-start" t-on-click="() => this.state.selectedModule = mod">View Details →</button>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- 7. ROLES & PERMISSIONS -->
+                    <section t-if="state.activeSection === 'roles'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">Roles &amp; Permissions Matrix</h2>
+                            <div class="d-flex gap-2">
+                                <input type="text" class="form-control form-control-sm" style="max-width:190px;border-color:#F5DCC5;border-radius:10px;" placeholder="Search role..." t-att-value="state.roleSearch" t-on-input="(e) => this.state.roleSearch = e.target.value"/>
+                                <input type="text" class="form-control form-control-sm" style="max-width:190px;border-color:#F5DCC5;border-radius:10px;" placeholder="Filter module..." t-att-value="state.roleModuleFilter" t-on-input="(e) => this.state.roleModuleFilter = e.target.value"/>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <t t-foreach="filteredRoles" t-as="rl" t-key="rl.key">
+                                <div class="col-md-6 col-lg-3">
+                                    <div class="pdoc-card p-3 h-100" style="cursor:pointer;" t-on-click="() => this.state.selectedRole = rl">
+                                        <div class="fw-bold small"><t t-esc="rl.name"/></div>
+                                        <div style="font-size:11px;color:#E96A12;"><t t-esc="rl.landing"/></div>
+                                        <div style="font-size:11px;color:#77716B;" class="mt-1"><t t-esc="rl.desc"/></div>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="pdoc-card pdoc-table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Module</th>
+                                        <th>Admin</th>
+                                        <th>Front Desk</th>
+                                        <th>Veterinarian</th>
+                                        <th>Groomer</th>
+                                        <th>Caretaker</th>
+                                        <th>Pharmacist</th>
+                                        <th>Pet Parent</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="filteredPermRows" t-as="row" t-key="row.module">
+                                        <tr>
+                                            <td class="fw-semibold"><t t-esc="row.module"/></td>
+                                            <t t-foreach="row.perms" t-as="p" t-key="p_index">
+                                                <td><span t-att-class="permBadgeClass(p)"><t t-esc="p"/></span></td>
+                                            </t>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- 8. BUSINESS WORKFLOWS -->
+                    <section t-if="state.activeSection === 'workflows'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">10 Business Workflows</h2>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <t t-foreach="state.data.workflows" t-as="wf" t-key="wf.id">
+                                <button t-attf-class="pdoc-btn #{state.activeWfId === wf.id ? 'primary' : ''}" t-on-click="() => this.state.activeWfId = wf.id"><t t-esc="wf.title"/></button>
+                            </t>
+                        </div>
+                        <div class="pdoc-card" t-if="activeWorkflow">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <div>
+                                    <h4 class="mb-1"><t t-esc="activeWorkflow.title"/></h4>
+                                    <div class="d-flex flex-wrap gap-1"><t t-foreach="activeWorkflow.modules" t-as="cm" t-key="cm"><span class="pdoc-pill"><t t-esc="cm"/></span></t></div>
+                                </div>
+                                <div class="d-flex gap-2 pdoc-no-print">
+                                    <button class="pdoc-btn" t-on-click="() => this.state.wfZoom = Math.min(this.state.wfZoom + 0.15, 1.8)"><i class="fa fa-search-plus"/></button>
+                                    <button class="pdoc-btn" t-on-click="() => this.state.wfZoom = 1">Reset</button>
+                                    <button class="pdoc-btn primary" t-on-click="() => this.downloadSvg('pdocWfSvg', activeWorkflow.id + '.svg')"><i class="fa fa-download"/> SVG</button>
+                                </div>
+                            </div>
+                            <div class="pdoc-diagram-box p-3" style="min-height:140px;overflow:auto;">
+                                <svg id="pdocWfSvg" viewBox="0 0 980 110" t-attf-style="width:#{Math.round(state.wfZoom * 100)}%;min-width:760px;height:auto;" xmlns="http://www.w3.org/2000/svg">
+                                    <t t-foreach="activeWorkflow.steps" t-as="step" t-key="step">
+                                        <g>
+                                            <rect t-att-x="10 + step_index * 138" y="25" width="122" height="60" rx="12" fill="#FFFFFF" stroke="#FF861B" stroke-width="2"/>
+                                            <text t-att-x="71 + step_index * 138" y="45" text-anchor="middle" font-size="10" font-weight="700" fill="#E96A12">STEP <t t-esc="step_index + 1"/></text>
+                                            <text t-att-x="71 + step_index * 138" y="64" text-anchor="middle" font-size="9.5" fill="#24212B"><t t-esc="step.slice(0, 22)"/></text>
+                                            <line t-if="step_index &lt; activeWorkflow.steps.length - 1" t-att-x1="132 + step_index * 138" y1="55" t-att-x2="148 + step_index * 138" y2="55" stroke="#E96A12" stroke-width="2"/>
+                                        </g>
+                                    </t>
+                                </svg>
+                            </div>
+                            <ol class="small mt-3 mb-0"><t t-foreach="activeWorkflow.steps" t-as="s" t-key="s"><li class="mb-1"><t t-esc="s"/></li></t></ol>
+                        </div>
+                    </section>
+
+                    <!-- 9. DATABASE DESIGN & INTERACTIVE ER DIAGRAM -->
+                    <section t-if="state.activeSection === 'database'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">Database Design &amp; ER Diagram</h2>
+                            <div class="d-flex gap-2 pdoc-no-print">
+                                <button class="pdoc-btn" t-on-click="() => this.state.erZoom = Math.min(this.state.erZoom + 0.15, 1.8)"><i class="fa fa-search-plus"/></button>
+                                <button class="pdoc-btn" t-on-click="() => this.state.erZoom = Math.max(this.state.erZoom - 0.15, 0.6)"><i class="fa fa-search-minus"/></button>
+                                <button class="pdoc-btn" t-on-click="() => { this.state.erZoom = 1; this.state.erPanX = 0; this.state.erPanY = 0; }">Reset</button>
+                                <button class="pdoc-btn primary" t-on-click="() => this.downloadSvg('pdocErSvg', 'pawcare_er_diagram.svg')"><i class="fa fa-download"/> SVG</button>
+                            </div>
+                        </div>
+                        <div class="pdoc-diagram-box p-2 mb-3" style="overflow:auto;">
+                            <svg id="pdocErSvg" viewBox="0 0 880 480" t-attf-style="width:#{Math.round(state.erZoom * 100)}%;min-width:740px;height:auto;" xmlns="http://www.w3.org/2000/svg">
+                                <t t-foreach="erEdgesCoords" t-as="e" t-key="e_index">
+                                    <line t-att-x1="e.x1" t-att-y1="e.y1" t-att-x2="e.x2" t-att-y2="e.y2" stroke="#E96A12" stroke-width="1.6" stroke-dasharray="4 3"/>
+                                </t>
+                                <t t-foreach="erNodes" t-as="n" t-key="n.id">
+                                    <g t-on-click="() => this.state.modelSearch = n.id" style="cursor:pointer;">
+                                        <rect t-att-x="n.x" t-att-y="n.y" t-att-width="n.w" height="54" rx="10" fill="#FFFFFF" stroke="#FF861B" stroke-width="1.8"/>
+                                        <text t-att-x="n.x + n.w / 2" t-att-y="n.y + 23" text-anchor="middle" font-size="11" font-weight="700" fill="#24212B"><t t-esc="n.label"/></text>
+                                        <text t-att-x="n.x + n.w / 2" t-att-y="n.y + 40" text-anchor="middle" font-size="9.5" fill="#77716B"><t t-esc="n.sub"/></text>
+                                    </g>
+                                </t>
+                            </svg>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-lg-5">
+                                <div class="pdoc-card" style="max-height:380px;overflow-y:auto;">
+                                    <input type="text" class="form-control form-control-sm mb-2" style="border-color:#F5DCC5;" placeholder="Search ORM model..." t-att-value="state.modelSearch" t-on-input="(e) => this.state.modelSearch = e.target.value"/>
+                                    <t t-foreach="filteredModels" t-as="dm" t-key="dm.model">
+                                        <div t-attf-class="pdoc-tree-row #{state.selectedModel and state.selectedModel.model === dm.model ? 'selected' : ''}" t-on-click="() => this.state.selectedModel = dm">
+                                            <i class="fa fa-table" style="color:#E96A12;"/>
+                                            <span><t t-esc="dm.model"/></span>
+                                            <span class="ms-auto small text-muted"><t t-esc="dm.field_count"/> fields</span>
+                                        </div>
+                                    </t>
+                                </div>
+                            </div>
+                            <div class="col-lg-7">
+                                <div class="pdoc-card h-100" t-if="state.selectedModel">
+                                    <h4 class="mb-1"><t t-esc="state.selectedModel.model"/></h4>
+                                    <div class="small mb-2" style="color:#77716B;"><t t-esc="state.selectedModel.name"/> · <t t-esc="state.selectedModel.field_count"/> total fields</div>
+                                    <h6 class="fw-bold small text-uppercase mt-2">Relations (M2O / O2M / M2M)</h6>
+                                    <div class="d-flex flex-wrap gap-2 mb-2">
+                                        <t t-foreach="state.selectedModel.relations" t-as="rl" t-key="rl.name">
+                                            <span class="pdoc-pill"><t t-esc="rl.name"/> → <t t-esc="rl.target"/> (<t t-esc="rl.ttype"/>)</span>
+                                        </t>
+                                    </div>
+                                    <h6 class="fw-bold small text-uppercase mt-3">Key Fields</h6>
+                                    <div class="pdoc-table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th></tr></thead><tbody><t t-foreach="state.selectedModel.key_fields" t-as="kf" t-key="kf.name"><tr><td><code><t t-esc="kf.name"/></code></td><td><t t-esc="kf.ttype"/></td><td><t t-esc="kf.required ? 'Yes' : 'No'"/></td></tr></t></tbody></table></div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 10. API DOCUMENTATION -->
+                    <section t-if="state.activeSection === 'api'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">API &amp; Controller Routes</h2>
+                            <div class="d-flex flex-wrap gap-2">
+                                <t t-foreach="['ALL', 'GET', 'POST', 'JSONRPC']" t-as="mt" t-key="mt">
+                                    <button t-attf-class="pdoc-btn #{state.apiMethod === mt ? 'primary' : ''}" t-on-click="() => this.state.apiMethod = mt"><t t-esc="mt"/></button>
+                                </t>
+                                <input type="text" class="form-control form-control-sm" style="max-width:200px;border-color:#F5DCC5;" placeholder="Search endpoint..." t-att-value="state.apiSearch" t-on-input="(e) => this.state.apiSearch = e.target.value"/>
+                            </div>
+                        </div>
+                        <div class="pdoc-card pdoc-table-wrap">
+                            <table>
+                                <thead><tr><th>Method</th><th>Endpoint</th><th>Purpose</th><th>Auth / CSRF</th><th>Allowed Roles</th></tr></thead>
+                                <tbody>
+                                    <t t-foreach="filteredRoutes" t-as="r" t-key="r.endpoint + r.handler">
+                                        <tr>
+                                            <td><span class="pdoc-pill"><t t-esc="r.method"/></span></td>
+                                            <td><code><t t-esc="r.endpoint"/></code></td>
+                                            <td><t t-esc="r.purpose"/><div class="small text-muted"><t t-esc="r.response"/></div></td>
+                                            <td><t t-esc="r.auth"/> / CSRF: <t t-esc="r.csrf"/></td>
+                                            <td><t t-esc="r.roles"/></td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- 11. AUTHENTICATION & SECURITY -->
+                    <section t-if="state.activeSection === 'security'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">Authentication &amp; Security</h2>
+                        <div class="pdoc-card mb-3">
+                            <h4 class="mb-2">Security Architecture Summary</h4>
+                            <p class="small mb-2">All requests pass CSRF validation, rate limiting (<code>pawcare.auth.log</code>), Odoo 19 <code>session.authenticate()</code>, safe redirect guards (<code>pawcare_safe_redirect_url</code>), deterministic server-side role resolution, <strong><t t-esc="state.data.stats.acl_rules"/> ACL rules</strong>, and <strong><t t-esc="state.data.stats.record_rules"/> row-level ir.rule record rules</strong>.</p>
+                        </div>
+                        <div class="pdoc-card pdoc-table-wrap">
+                            <table>
+                                <thead><tr><th>Security Control</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <t t-foreach="state.data.security_checklist" t-as="sc" t-key="sc.item">
+                                        <tr><td><t t-esc="sc.item"/></td><td><span t-att-class="statusPillClass(sc.status)"><t t-esc="sc.status"/></span></td></tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- 12. BUSINESS RULES -->
+                    <section t-if="state.activeSection === 'rules'">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h2 class="pdoc-section-heading mb-0" style="font-size:32px;">Business Rules &amp; Validations</h2>
+                            <input type="text" class="form-control form-control-sm" style="max-width:260px;border-color:#F5DCC5;" placeholder="Search rules..." t-att-value="state.ruleSearch" t-on-input="(e) => this.state.ruleSearch = e.target.value"/>
+                        </div>
+                        <div class="pdoc-card pdoc-table-wrap">
+                            <table>
+                                <thead><tr><th>Rule ID</th><th>Business Rule</th><th>Module</th><th>Description</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <t t-foreach="filteredRules" t-as="br" t-key="br.id">
+                                        <tr>
+                                            <td><span class="pdoc-pill"><t t-esc="br.id"/></span></td>
+                                            <td class="fw-semibold"><t t-esc="br.rule"/></td>
+                                            <td><t t-esc="br.module"/></td>
+                                            <td class="small"><t t-esc="br.desc"/></td>
+                                            <td><span t-att-class="statusPillClass(br.status)"><t t-esc="br.status"/></span></td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- 13. UI/UX DESIGN SYSTEM -->
+                    <section t-if="state.activeSection === 'design_system'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">UI/UX Design System</h2>
+                        <div class="row g-3 mb-3">
+                            <t t-foreach="state.data.palette" t-as="col" t-key="col.hex">
+                                <div class="col-6 col-md-4 col-lg-3">
+                                    <div class="pdoc-card p-3 h-100" style="cursor:pointer;" t-on-click="() => this.copyText(col.hex, 'Copied ' + col.hex)">
+                                        <div class="pdoc-swatch" t-attf-style="background:#{col.hex};"/>
+                                        <div class="fw-bold small"><t t-esc="col.name"/></div>
+                                        <code class="small"><t t-esc="col.hex"/></code>
+                                        <div style="font-size:11px;color:#77716B;"><t t-esc="col.usage"/></div>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="pdoc-card">
+                            <h4 class="mb-2">Typography Pairing</h4>
+                            <div style="font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:500;">Cormorant Garamond — Editorial Headings &amp; Brand Titles</div>
+                            <div class="mt-2" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;color:#6B5D51;">Plus Jakarta Sans — Clean UI body copy, tables, labels, forms, and tracked uppercase subtitles.</div>
+                        </div>
+                    </section>
+
+                    <!-- 14. INSTALLATION & SETUP -->
+                    <section t-if="state.activeSection === 'installation'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">Installation &amp; Setup Guide</h2>
+                        <div class="d-flex flex-column gap-3">
+                            <t t-foreach="state.data.install_steps" t-as="st" t-key="st.title">
+                                <div class="pdoc-card">
+                                    <div class="fw-bold mb-2"><t t-esc="st.title"/></div>
+                                    <div class="pdoc-code">
+                                        <span><t t-esc="st.cmd"/></span>
+                                        <button class="pdoc-btn" t-on-click="() => this.copyText(st.cmd, 'Command copied!')"><i class="fa fa-copy"/> Copy</button>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+
+                    <!-- 15. TESTING & QA -->
+                    <section t-if="state.activeSection === 'testing'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">Testing &amp; Quality Assurance</h2>
+                        <div class="pdoc-card pdoc-table-wrap">
+                            <table>
+                                <thead><tr><th>Module</th><th>UI Testing</th><th>Backend Testing</th><th>Security Testing</th><th>Integration Testing</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <t t-foreach="state.data.testing_rows" t-as="tr" t-key="tr.module">
+                                        <tr>
+                                            <td class="fw-semibold"><t t-esc="tr.module"/></td>
+                                            <td><span t-att-class="statusPillClass(tr.ui)"><t t-esc="tr.ui"/></span></td>
+                                            <td><span t-att-class="statusPillClass(tr.backend)"><t t-esc="tr.backend"/></span></td>
+                                            <td><span t-att-class="statusPillClass(tr.security)"><t t-esc="tr.security"/></span></td>
+                                            <td><span t-att-class="statusPillClass(tr.integration)"><t t-esc="tr.integration"/></span></td>
+                                            <td><span t-att-class="statusPillClass(tr.status)"><t t-esc="tr.status"/></span></td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- 16. DEPLOYMENT GUIDE -->
+                    <section t-if="state.activeSection === 'deployment'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">Deployment &amp; Production Guide</h2>
+                        <div class="row g-3">
+                            <div class="col-md-6"><div class="pdoc-card h-100"><h4 class="mb-2">Implemented in Repo</h4><ul class="small mb-0"><t t-foreach="state.data.deployment.implemented" t-as="d" t-key="d"><li class="mb-2"><t t-esc="d"/></li></t></ul></div></div>
+                            <div class="col-md-6"><div class="pdoc-card h-100"><h4 class="mb-2">Recommended for Production</h4><ul class="small mb-0"><t t-foreach="state.data.deployment.recommended" t-as="d" t-key="d"><li class="mb-2"><t t-esc="d"/></li></t></ul></div></div>
+                        </div>
+                    </section>
+
+                    <!-- 17. PROJECT ROADMAP -->
+                    <section t-if="state.activeSection === 'roadmap'">
+                        <h2 class="pdoc-section-heading mb-3" style="font-size:32px;">Project Roadmap</h2>
+                        <div class="row g-3">
+                            <t t-foreach="state.data.roadmap" t-as="ph" t-key="ph.phase">
+                                <div class="col-md-4">
+                                    <div class="pdoc-card h-100">
+                                        <span t-att-class="statusPillClass(ph.phase === 'Completed' ? 'Passed' : (ph.phase === 'In Progress' ? 'In Progress' : 'Planned'))"><t t-esc="ph.phase"/></span>
+                                        <ul class="small mt-3 mb-0"><t t-foreach="ph.items" t-as="it" t-key="it"><li class="mb-2"><t t-esc="it"/></li></t></ul>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- Module Details Modal -->
+                <div t-if="state.selectedModule" class="pdoc-modal-bg" t-on-click="() => this.state.selectedModule = null">
+                    <div class="pdoc-modal" t-on-click.stop="">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <span class="pdoc-pill mb-1">Module <t t-esc="state.selectedModule.num"/> · <t t-esc="state.selectedModule.pages"/> Page(s)</span>
+                                <h3 class="mb-0"><t t-esc="state.selectedModule.name"/></h3>
+                            </div>
+                            <button class="pdoc-btn" t-on-click="() => this.state.selectedModule = null"><i class="fa fa-times"/></button>
+                        </div>
+                        <p class="small" style="color:#5E554F;"><t t-esc="state.selectedModule.desc"/></p>
+                        <h6 class="fw-bold small text-uppercase">Main Functionalities</h6>
+                        <ul class="small"><t t-foreach="state.selectedModule.features" t-as="f" t-key="f"><li><t t-esc="f"/></li></t></ul>
+                        <h6 class="fw-bold small text-uppercase">Connected Modules</h6>
+                        <div class="d-flex flex-wrap gap-2 mb-3"><t t-foreach="state.selectedModule.connected" t-as="c" t-key="c"><span class="pdoc-pill"><t t-esc="c"/></span></t></div>
+                        <h6 class="fw-bold small text-uppercase">Key ORM Models / Services</h6>
+                        <div class="d-flex flex-wrap gap-2"><t t-foreach="state.selectedModule.models" t-as="mm" t-key="mm"><code class="pdoc-pill pdoc-pill-muted"><t t-esc="mm"/></code></t></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

@@ -13,6 +13,7 @@
     <record id="action_pawcare_memberships_ui" model="ir.actions.client"><field name="name">Packages &amp; Memberships</field><field name="tag">pawcare_dashboard.memberships</field></record>
     <record id="action_pawcare_billing_ui" model="ir.actions.client"><field name="name">Billing &amp; Payments</field><field name="tag">pawcare_dashboard.billing</field></record>
     <record id="action_pawcare_reports_ui" model="ir.actions.client"><field name="name">Reports &amp; Analytics</field><field name="tag">pawcare_dashboard.reports</field></record>
+    <record id="action_pawcare_docs_ui" model="ir.actions.client"><field name="name">Project Documentation</field><field name="tag">pawcare_dashboard.docs</field></record>
 
     <menuitem id="menu_pawcare_dashboard_action" name="Dashboard" parent="pawcare_core.menu_pawcare_overview" action="action_pawcare_main_dashboard" sequence="1"/>
     <menuitem id="menu_pawcare_pet_parents_ui" name="Pet Parents Portal UI" parent="pawcare_core.menu_pawcare_clients_root" action="action_pawcare_pet_parents_ui" sequence="5"/>
@@ -27,4 +28,5 @@
     <menuitem id="menu_pawcare_memberships_ui" name="Packages &amp; Memberships UI" parent="pawcare_core.menu_pawcare_commerce_root" action="action_pawcare_memberships_ui" sequence="32"/>
     <menuitem id="menu_pawcare_billing_ui" name="Billing &amp; Payments UI" parent="pawcare_core.menu_pawcare_commerce_root" action="action_pawcare_billing_ui" sequence="38"/>
     <menuitem id="menu_pawcare_reports_ui" name="Reports &amp; Analytics UI" parent="pawcare_core.menu_pawcare_reports_root" action="action_pawcare_reports_ui" sequence="1"/>
+    <menuitem id="menu_pawcare_docs_ui" name="Project Documentation" parent="pawcare_core.menu_pawcare_overview" action="action_pawcare_docs_ui" sequence="90"/>
 </odoo>

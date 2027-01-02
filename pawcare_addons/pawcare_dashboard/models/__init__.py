@@ -12,3 +12,4 @@ from . import pawcare_pharmacy_service
 from . import pawcare_membership_service
 from . import pawcare_billing_service
 from . import pawcare_reports_service
+from . import pawcare_docs_service
