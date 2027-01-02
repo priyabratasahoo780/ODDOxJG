@@ -7,20 +7,20 @@ import { Component, useState, onWillStart } from "@odoo/owl";
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
 const NAV_ITEMS = [
-    { id: "dashboard", label: "Dashboard", icon: "fa-home", clientAction: "pawcare_dashboard.main_dashboard" },
+    { id: "dashboard", label: "Dashboard", icon: "fa-th-large", clientAction: "pawcare_dashboard.main_dashboard" },
     { id: "parents", label: "Pet Parents", icon: "fa-users", clientAction: "pawcare_dashboard.pet_parents" },
-    { id: "pets", label: "Pet Profiles", icon: "fa-paw", active: true },
+    { id: "pets", label: "Pets", icon: "fa-paw", active: true },
     { id: "appointments", label: "Appointments", icon: "fa-calendar", clientAction: "pawcare_dashboard.appointments" },
-    { id: "consultations", label: "Veterinary & Consultation", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
-    { id: "vaccinations", label: "Vaccination Management", icon: "fa-medkit", clientAction: "pawcare_dashboard.vaccinations" },
-    { id: "grooming", label: "Grooming Management", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
-    { id: "boarding", label: "Boarding & Kennels", icon: "fa-bed", clientAction: "pawcare_dashboard.boarding" },
-    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-shopping-bag", clientAction: "pawcare_dashboard.pharmacy" },
-    { id: "memberships", label: "Packages & Memberships", icon: "fa-id-card-o", clientAction: "pawcare_dashboard.memberships" },
+    { id: "consultations", label: "Consultations", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
+    { id: "vaccinations", label: "Vaccinations", icon: "fa-eyedropper", clientAction: "pawcare_dashboard.vaccinations" },
+    { id: "grooming", label: "Grooming", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
+    { id: "boarding", label: "Boarding & Kennels", icon: "fa-home", clientAction: "pawcare_dashboard.boarding" },
+    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-medkit", clientAction: "pawcare_dashboard.pharmacy" },
+    { id: "memberships", label: "Packages & Memberships", icon: "fa-briefcase", clientAction: "pawcare_dashboard.memberships" },
     { id: "billing", label: "Billing & Payments", icon: "fa-credit-card", clientAction: "pawcare_dashboard.billing" },
-    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-comments", clientAction: "pawcare_dashboard.crm_enquiries" },
+    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-file-text-o", clientAction: "pawcare_dashboard.crm_enquiries" },
     { id: "reports", label: "Reports & Analytics", icon: "fa-bar-chart", clientAction: "pawcare_dashboard.reports" },
-    { id: "staff", label: "Staff Management", icon: "fa-user-md", model: "pawcare.staff" },
+    { id: "staff", label: "Staff Management", icon: "fa-users", model: "pawcare.staff" },
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
@@ -75,6 +75,7 @@ export class PawcarePets extends Component {
             errorBanner: "",
 
             // Topbar user
+            mobileMenuOpen: false,
             userLabel: "Clinic Staff",
             todayLabel: new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
 
