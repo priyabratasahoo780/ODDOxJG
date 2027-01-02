@@ -71,13 +71,18 @@ export class PawcareReportsUI extends Component {
         });
 
         onWillStart(async () => {
-            const cat = await this.orm.call("pawcare.reports.service.api", "get_catalog", []);
-            this.state.catalog = cat.reports || [];
-            if (this.state.catalog.length) {
-                this.state.selectedKey = this.state.catalog[0].key;
-                this.state.activeCat = this.state.catalog[0].cat;
+            try {
+                const cat = await this.orm.call("pawcare.reports.service.api", "get_catalog", []);
+                this.state.catalog = cat.reports || [];
+                if (this.state.catalog.length) {
+                    this.state.selectedKey = this.state.catalog[0].key;
+                    this.state.activeCat = this.state.catalog[0].cat;
+                }
+                await this.loadDashboard();
+            } catch (err) {
+                this.state.errorBanner = err.data?.message || err.message || "You are not authorized to access Reports & Analytics.";
+                this.state.loading = false;
             }
-            await this.loadDashboard();
         });
     }
 
@@ -138,7 +143,7 @@ export class PawcareReportsUI extends Component {
                 this.state.preset, this.state.dateFrom, this.state.dateTo,
             ]);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load analytics dashboard.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load analytics dashboard.";
         } finally {
             this.state.loading = false;
         }
@@ -190,7 +195,7 @@ export class PawcareReportsUI extends Component {
             ]);
         } catch (err) {
             this.state.report = null;
-            this.state.errorBanner = err.message || "Could not load report.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load report.";
         } finally {
             this.state.loading = false;
         }
@@ -214,7 +219,7 @@ export class PawcareReportsUI extends Component {
             URL.revokeObjectURL(url);
             this.notification.add(`Exported ${res.filename}`, { type: "success" });
         } catch (err) {
-            this.notification.add(err.message || "Export failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Export failed.", { type: "danger" });
         } finally {
             this.state.exporting = false;
         }
