@@ -60,8 +60,41 @@ class PawcareVetService(models.AbstractModel):
             return f'{mins} min'
         return f'{mins // 60}h {mins % 60}m'
 
+    def _get_role_label(self, user):
+        if user.has_group('pawcare_core.group_pawcare_admin'):
+            return 'System Administrator'
+        if user.has_group('pawcare_core.group_pawcare_manager'):
+            return 'Clinic Manager'
+        if user.has_group('pawcare_core.group_pawcare_vet'):
+            return 'Veterinarian'
+        if user.has_group('pawcare_core.group_pawcare_front_desk'):
+            return 'Front Desk Staff'
+        if user.has_group('pawcare_core.group_pawcare_pharmacy'):
+            return 'Pharmacy Staff'
+        return 'Clinic Staff'
+
+    def _get_topbar_meta(self):
+        user = self.env.user
+        today_local = datetime.now(self._get_tz()).date()
+        can_vac = (
+            user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+        )
+        alerts = self.env['pawcare.vaccination'].sudo().search_count([('state', 'in', ('overdue', 'due_today'))]) if can_vac else 0
+        return {
+            'today_label': today_local.strftime('%a, %b %d, %Y'),
+            'unread_alerts': alerts,
+            'user': {
+                'id': user.id,
+                'full_name': user.name or 'User',
+                'role_label': self._get_role_label(user),
+            },
+        }
+
     @api.model
-    def get_queue_data(self, target_date='', vet_filter='all', state_filter='all', priority_filter='all'):
+    def get_queue_data(self, target_date='', vet_filter='all', state_filter='all', priority_filter='all', search=''):
         self._check_queue_access()
         tz = self._get_tz()
         d = fields.Date.from_string(target_date) if target_date else datetime.now(tz).date()
@@ -94,19 +127,29 @@ class PawcareVetService(models.AbstractModel):
             domain.append(('priority', '=', priority_filter))
 
         records = Appt.search(domain, order='is_emergency desc, start_datetime asc')
+        q = (search or '').strip().lower()
+        service_labels = dict(Appt._fields['service_type'].selection) if 'service_type' in Appt._fields else {}
         rows = []
         for a in records:
+            if q and not (
+                q in (a.pet_id.name or '').lower()
+                or q in (a.partner_id.name or '').lower()
+                or q in (a.name or '').lower()
+            ):
+                continue
             cons = Cons.search([('appointment_id', '=', a.id)], limit=1)
             rows.append({
                 'id': a.id,
                 'name': a.name,
                 'pet_id': a.pet_id.id,
                 'pet_name': a.pet_id.name,
+                'pet_breed': a.pet_id.breed or (a.pet_id.species or 'Pet').title(),
                 'pet_species': a.pet_id.species or 'dog',
                 'pet_has_image': bool(a.pet_id.image_128),
                 'partner_id': a.partner_id.id,
                 'partner_name': a.partner_id.name,
-                'reason': a.reason or dict(a._fields['service_type'].selection).get(a.service_type, ''),
+                'service_label': service_labels.get(a.service_type, (a.service_type or '').replace('_', ' ').title()),
+                'reason': a.reason or service_labels.get(a.service_type, ''),
                 'time_label': self._format_local_time(a.start_datetime),
                 'vet_id': a.staff_id.id,
                 'vet_name': a.staff_id.name,
@@ -132,7 +175,7 @@ class PawcareVetService(models.AbstractModel):
             })
 
         vets = self.env['pawcare.staff'].search([('role', '=', 'vet'), ('active', '=', True)], order='name')
-        return {
+        res = {
             'target_date': str(d),
             'can_edit_clinical': self._can_edit_clinical(),
             'kpis': kpis,
@@ -140,6 +183,8 @@ class PawcareVetService(models.AbstractModel):
             'rooms': room_status,
             'vets': [{'id': v.id, 'name': v.name} for v in vets],
         }
+        res.update(self._get_topbar_meta())
+        return res
 
     @api.model
     def queue_action(self, appt_id, action_type, vet_id=False):
@@ -394,16 +439,36 @@ class PawcareVetService(models.AbstractModel):
         if consultation_id:
             rx_domain.append(('consultation_id', '=', int(consultation_id)))
         prescriptions = self.env['pawcare.prescription'].search(rx_domain, order='prescription_date desc')
+        attachments = []
+        if consultations:
+            atts = self.env['ir.attachment'].sudo().search([
+                ('res_model', '=', 'pawcare.consultation'),
+                ('res_id', 'in', consultations.ids),
+            ], order='create_date desc', limit=20)
+            attachments = [{'id': att.id, 'name': att.name, 'mimetype': att.mimetype} for att in atts]
+        last_cons_date = consultations[0].consultation_date.strftime('%d %b %Y') if consultations and consultations[0].consultation_date else '—'
 
-        return {
+        res = {
             'can_edit_clinical': self._can_edit_clinical(),
+            'kpis': {
+                'total_consultations': len(consultations),
+                'total_rx': len(prescriptions),
+                'active_rx': len(prescriptions.filtered(lambda r: r.state == 'active')),
+                'last_consultation': last_cons_date,
+            },
             'pet': {
                 'id': pet.id,
                 'code': pet.code or '',
                 'name': pet.name,
                 'species': pet.species,
                 'breed': pet.breed or '',
+                'gender': (pet.gender or '').title(),
                 'age_display': pet.age_display or 'Unknown',
+                'blood_group': getattr(pet, 'blood_group', '') or 'Not Recorded',
+                'allergies': pet.allergies or '',
+                'medical_conditions': pet.medical_conditions or '',
+                'special_care': pet.special_care_instructions or '',
+                'active': bool(pet.active),
                 'partner_id': pet.partner_id.id,
                 'partner_name': pet.partner_id.name,
                 'partner_phone': pet.partner_phone or '',
@@ -413,6 +478,7 @@ class PawcareVetService(models.AbstractModel):
                 'id': c.id,
                 'name': c.name,
                 'date': fields.Datetime.to_string(c.consultation_date)[:10] if c.consultation_date else '',
+                'date_short': c.consultation_date.strftime('%b %d, %Y') if c.consultation_date else '—',
                 'vet_name': c.vet_id.name,
                 'symptoms': c.symptoms or '',
                 'diagnosis': c.diagnosis or '',
@@ -442,8 +508,11 @@ class PawcareVetService(models.AbstractModel):
                     'instructions': ln.instructions or '',
                 } for ln in rx.line_ids],
             } for rx in prescriptions],
+            'attachments': attachments,
             'medicines': self.search_medicines(''),
         }
+        res.update(self._get_topbar_meta())
+        return res
 
     @api.model
     def save_prescription(self, pet_id, vals, rx_id=False):

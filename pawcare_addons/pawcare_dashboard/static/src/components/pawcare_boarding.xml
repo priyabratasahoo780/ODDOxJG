@@ -4,7 +4,7 @@
         <div class="pf-shell">
             <aside class="pf-sidebar">
                 <div class="pf-brand">
-                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <img class="pc-brand-logo-img" t-attf-src="#{imgBase}/pawcare_logo_mark.jpg" alt="PawCare"/>
                     <div><div class="pf-brand-name">PawCare</div><div class="pf-brand-sub">Complete Pet Care</div></div>
                 </div>
                 <nav class="pf-nav">
@@ -16,6 +16,7 @@
                 </nav>
                 <div class="pf-sidebar-footer">
                     <img t-attf-src="#{imgBase}/sidebar_pets_doodle.png" alt="Healthy Pets"/>
+                    <a href="/pawcare/logout" class="pp-sidebar-logout mt-2 mx-auto" title="Sign Out" aria-label="Sign Out"><i class="fa fa-sign-out"/></a>
                 </div>
             </aside>
 

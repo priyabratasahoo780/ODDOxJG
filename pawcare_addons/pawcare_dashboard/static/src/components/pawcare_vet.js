@@ -7,22 +7,24 @@ import { Component, useState, onWillStart } from "@odoo/owl";
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
 const NAV_ITEMS = [
-    { id: "dashboard", label: "Dashboard", icon: "fa-home", clientAction: "pawcare_dashboard.main_dashboard" },
+    { id: "dashboard", label: "Dashboard", icon: "fa-th-large", clientAction: "pawcare_dashboard.main_dashboard" },
     { id: "parents", label: "Pet Parents", icon: "fa-users", clientAction: "pawcare_dashboard.pet_parents" },
-    { id: "pets", label: "Pet Profiles", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
+    { id: "pets", label: "Pets", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
     { id: "appointments", label: "Appointments", icon: "fa-calendar", clientAction: "pawcare_dashboard.appointments" },
-    { id: "consultations", label: "Veterinary & Consultation", icon: "fa-stethoscope", active: true },
-    { id: "vaccinations", label: "Vaccination Management", icon: "fa-medkit", clientAction: "pawcare_dashboard.vaccinations" },
-    { id: "grooming", label: "Grooming Management", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
-    { id: "boarding", label: "Boarding & Kennels", icon: "fa-bed", clientAction: "pawcare_dashboard.boarding" },
-    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-shopping-bag", clientAction: "pawcare_dashboard.pharmacy" },
-    { id: "memberships", label: "Packages & Memberships", icon: "fa-id-card-o", clientAction: "pawcare_dashboard.memberships" },
+    { id: "consultations", label: "Consultations", icon: "fa-stethoscope", active: true },
+    { id: "vaccinations", label: "Vaccinations", icon: "fa-eyedropper", clientAction: "pawcare_dashboard.vaccinations" },
+    { id: "grooming", label: "Grooming", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
+    { id: "boarding", label: "Boarding & Kennels", icon: "fa-home", clientAction: "pawcare_dashboard.boarding" },
+    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-medkit", clientAction: "pawcare_dashboard.pharmacy" },
+    { id: "memberships", label: "Packages & Memberships", icon: "fa-briefcase", clientAction: "pawcare_dashboard.memberships" },
     { id: "billing", label: "Billing & Payments", icon: "fa-credit-card", clientAction: "pawcare_dashboard.billing" },
-    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-comments", clientAction: "pawcare_dashboard.crm_enquiries" },
+    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-file-text-o", clientAction: "pawcare_dashboard.crm_enquiries" },
     { id: "reports", label: "Reports & Analytics", icon: "fa-bar-chart", clientAction: "pawcare_dashboard.reports" },
-    { id: "staff", label: "Staff Management", icon: "fa-user-md", model: "pawcare.staff" },
+    { id: "staff", label: "Staff Management", icon: "fa-users", model: "pawcare.staff" },
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
+
+const COMPLAINT_TAGS = ["Fever", "Vomiting", "Skin Problem", "Loss of Appetite", "Injury", "Routine Checkup"];
 
 const EMPTY_RX_LINE = () => ({ product_id: "", dosage: "", frequency: "", duration: "", route: "oral", instructions: "" });
 
@@ -36,6 +38,7 @@ export class PawcareVet extends Component {
 
         this.imgBase = IMG_BASE;
         this.navItems = NAV_ITEMS;
+        this.complaintTags = COMPLAINT_TAGS;
 
         const initPage = this.props?.action?.params?.page || "queue";
         const initConsId = this.props?.action?.params?.consultation_id || null;
@@ -47,9 +50,15 @@ export class PawcareVet extends Component {
             saving: false,
             errorBanner: "",
             canEditClinical: true,
+            mobileMenuOpen: false,
+            openMenuId: null,
+            todayLabel: "",
+            unreadAlerts: 0,
+            user: { id: null, full_name: "Clinic Manager", role_label: "Clinic Manager" },
 
             // Page 1: Consultation Queue
             qDate: new Date().toISOString().slice(0, 10),
+            qSearch: "",
             qVet: "all",
             qState: "all",
             qPriority: "all",
@@ -79,6 +88,7 @@ export class PawcareVet extends Component {
 
             // Page 3: Prescription & Medical History
             hist: null,
+            histTab: "consultations",
             hSearch: "",
             hFrom: "",
             hTo: "",
@@ -142,6 +152,7 @@ export class PawcareVet extends Component {
     async loadQueue() {
         this.state.loading = true;
         this.state.errorBanner = "";
+        this.state.openMenuId = null;
         this.state.page = "queue";
         try {
             const res = await this.orm.call("pawcare.vet.service", "get_queue_data", [
@@ -149,14 +160,18 @@ export class PawcareVet extends Component {
                 this.state.qVet,
                 this.state.qState,
                 this.state.qPriority,
+                this.state.qSearch,
             ]);
             this.state.canEditClinical = res.can_edit_clinical;
             this.state.kpis = res.kpis;
             this.state.queueRows = res.rows;
             this.state.rooms = res.rooms;
             this.state.vets = res.vets;
+            if (res.today_label) this.state.todayLabel = res.today_label;
+            if (typeof res.unread_alerts === "number") this.state.unreadAlerts = res.unread_alerts;
+            if (res.user) this.state.user = res.user;
         } catch (err) {
-            this.state.errorBanner = err.message || "Failed to load consultation queue.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Failed to load consultation queue.";
         } finally {
             this.state.loading = false;
         }
@@ -165,6 +180,63 @@ export class PawcareVet extends Component {
     async onQFilter(key, ev) {
         this.state[key] = ev.target.value;
         await this.loadQueue();
+    }
+
+    async clearQueueFilters() {
+        this.state.qSearch = "";
+        this.state.qVet = "all";
+        this.state.qState = "all";
+        this.state.qPriority = "all";
+        this.state.qDate = new Date().toISOString().slice(0, 10);
+        await this.loadQueue();
+    }
+
+    toggleRowMenu(id) {
+        this.state.openMenuId = this.state.openMenuId === id ? null : id;
+    }
+
+    newConsultation() {
+        this.action.doAction({
+            type: "ir.actions.act_window",
+            name: "New Consultation",
+            res_model: "pawcare.appointment",
+            views: [[false, "form"]],
+            context: { default_service_type: "consultation" },
+            target: "current",
+        });
+    }
+
+    toggleComplaintTag(tag) {
+        const cur = (this.state.wsForm.symptoms || "").trim();
+        if (!cur) {
+            this.state.wsForm.symptoms = tag;
+        } else if (!cur.toLowerCase().includes(tag.toLowerCase())) {
+            this.state.wsForm.symptoms = `${cur}, ${tag}`;
+        }
+    }
+
+    statusLabel(st) {
+        const map = {
+            pending: "Waiting",
+            confirmed: "Waiting",
+            checked_in: "Checked In",
+            in_progress: "In Consultation",
+            completed: "Completed",
+            done: "Completed",
+            cancelled: "Cancelled",
+            no_show: "No Show",
+            active: "Active",
+            dispensed: "Dispensed",
+        };
+        return map[st] || st;
+    }
+
+    statusPillClass(st) {
+        if (st === "completed" || st === "done" || st === "active") return "pp-pill-green";
+        if (st === "in_progress") return "pvet-pill-solid-orange";
+        if (st === "checked_in") return "pp-pill-amber";
+        if (st === "cancelled" || st === "no_show") return "pp-pill-muted";
+        return "pvet-pill-soft-orange";
     }
 
     async doQueueAction(apptId, actionType, vetId = false) {
@@ -294,6 +366,9 @@ export class PawcareVet extends Component {
             ]);
             this.state.hist = res;
             this.state.canEditClinical = res.can_edit_clinical;
+            if (res.today_label) this.state.todayLabel = res.today_label;
+            if (typeof res.unread_alerts === "number") this.state.unreadAlerts = res.unread_alerts;
+            if (res.user) this.state.user = res.user;
         } catch (err) {
             this.state.errorBanner = err.message || "Could not load medical history.";
         } finally {
