@@ -300,11 +300,102 @@
         </field>
     </record>
 
+    <!-- Appointment Performance Pivot, Graph, List & Search Views (live appointments) -->
+    <record id="view_pawcare_appointment_report_pivot" model="ir.ui.view">
+        <field name="name">pawcare.appointment.report.pivot</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <pivot string="Appointment Performance Analysis" display_quantity="1" sample="0">
+                <field name="service_type" type="row"/>
+                <field name="state" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_pawcare_appointment_report_graph" model="ir.ui.view">
+        <field name="name">pawcare.appointment.report.graph</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <graph string="Appointments by Staff &amp; Status" type="bar" sample="0">
+                <field name="staff_id"/>
+                <field name="state"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_pawcare_appointment_report_list" model="ir.ui.view">
+        <field name="name">pawcare.appointment.report.list</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <list string="Appointments Report" create="0"
+                  decoration-success="state == 'completed'"
+                  decoration-muted="state in ('cancelled', 'no_show')">
+                <field name="name" string="Appt Ref"/>
+                <field name="start_datetime" string="Date &amp; Time"/>
+                <field name="pet_id" string="Pet"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="service_type" string="Service" widget="badge"/>
+                <field name="staff_id" string="Assigned Staff"/>
+                <field name="room_id" string="Room / Bay" optional="show"/>
+                <field name="booking_source" string="Source" optional="hide"/>
+                <field name="duration_minutes" string="Min" sum="Total Min" optional="show"/>
+                <field name="priority" string="Priority" widget="badge" optional="show"
+                       decoration-danger="priority == 'emergency'"
+                       decoration-warning="priority == 'urgent'"/>
+                <field name="state" string="Status" widget="badge"
+                       decoration-success="state == 'completed'"
+                       decoration-info="state in ('confirmed', 'checked_in', 'in_progress')"
+                       decoration-warning="state == 'pending'"
+                       decoration-danger="state in ('cancelled', 'no_show')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_appointment_report_search" model="ir.ui.view">
+        <field name="name">pawcare.appointment.report.search</field>
+        <field name="model">pawcare.appointment</field>
+        <field name="arch" type="xml">
+            <search string="Search Appointment Performance">
+                <field name="name" string="Appt Ref"/>
+                <field name="pet_id" string="Pet"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="staff_id" string="Assigned Staff"/>
+                <field name="room_id" string="Room / Bay"/>
+                <filter string="Pending" name="filter_pending" domain="[('state', '=', 'pending')]"/>
+                <filter string="Confirmed" name="filter_confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <filter string="In Progress" name="filter_in_progress" domain="[('state', 'in', ('checked_in', 'in_progress'))]"/>
+                <filter string="Completed" name="filter_completed" domain="[('state', '=', 'completed')]"/>
+                <filter string="Cancelled / No Show" name="filter_cancelled" domain="[('state', 'in', ('cancelled', 'no_show'))]"/>
+                <separator/>
+                <filter string="Emergency" name="filter_emergency" domain="[('priority', '=', 'emergency')]"/>
+                <filter string="Appointment Date" name="filter_start_date" date="start_datetime"/>
+                <group>
+                    <filter string="Service Type" name="group_service_type" context="{'group_by': 'service_type'}"/>
+                    <filter string="Assigned Staff" name="group_staff" context="{'group_by': 'staff_id'}"/>
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Booking Source" name="group_source" context="{'group_by': 'booking_source'}"/>
+                    <filter string="Priority" name="group_priority" context="{'group_by': 'priority'}"/>
+                    <filter string="Month" name="group_month" context="{'group_by': 'start_datetime:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <!-- Appointment Performance Report -->
     <record id="action_pawcare_report_appointments" model="ir.actions.act_window">
         <field name="name">Appointment Performance Report</field>
         <field name="res_model">pawcare.appointment</field>
-        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_mode">pivot,graph,list,form</field>
+        <field name="search_view_id" ref="view_pawcare_appointment_report_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_pawcare_appointment_report_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_pawcare_appointment_report_graph')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pawcare_appointment_report_list')}),
+            (0, 0, {'view_mode': 'form'})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No appointments recorded yet</p>
+            <p>Appointment volume, completion rates, and staff workload will appear here automatically once bookings are created in <strong>Appointments</strong>.</p>
+        </field>
     </record>
 
     <!-- Enquiry Conversion Pivot & Graph Views (backed by live CRM enquiries) -->
