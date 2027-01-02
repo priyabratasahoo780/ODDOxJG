@@ -5,7 +5,7 @@
             <!-- ==================== LEFT SIDEBAR ==================== -->
             <aside class="o_pc_sidebar">
                 <div class="pc-brand">
-                    <div class="pc-brand-logo"><i class="fa fa-paw"/></div>
+                    <img class="pc-brand-logo-img" t-attf-src="#{imgBase}/pawcare_logo_mark.jpg" alt="PawCare Logo"/>
                     <div>
                         <div class="pc-brand-name">PawCare</div>
                         <div class="pc-brand-sub">Complete Pet Care</div>
@@ -68,7 +68,7 @@
 
                         <div class="pc-user-pill">
                             <div class="pc-user-avatar">
-                                <img t-att-src="getUserAvatarUrl()" alt="User"/>
+                                <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
                             </div>
                             <div>
                                 <div class="pc-user-name"><t t-esc="state.data.user.full_name"/></div>

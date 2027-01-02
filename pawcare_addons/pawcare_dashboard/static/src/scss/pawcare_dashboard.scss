@@ -26,10 +26,16 @@ $pc-kennel-green: #4ADE80;
     font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     overflow: hidden;
 
-    h1, h2, h3, .pc-brand-name, .pc-hero-title, .pc-card-title, .pc-kpi-val, .pc-section-title {
+    h1, h2, h3, .pc-brand-name, .pc-hero-title, .pc-card-title, .pc-section-title {
         font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
         font-weight: 600;
         letter-spacing: -0.02em;
+    }
+
+    .pc-kpi-val, .pc-rev-total, .pc-donut-center strong {
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
     }
 
     .pc-brand-sub {
@@ -56,6 +62,14 @@ $pc-kennel-green: #4ADE80;
         align-items: center;
         gap: 10px;
         padding: 4px 8px 14px;
+
+        .pc-brand-logo-img {
+            width: 44px;
+            height: 44px;
+            object-fit: contain;
+            mix-blend-mode: multiply;
+            flex-shrink: 0;
+        }
 
         .pc-brand-logo {
             width: 38px;
