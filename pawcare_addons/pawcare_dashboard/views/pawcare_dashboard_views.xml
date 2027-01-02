@@ -65,4 +65,31 @@
     <record id="pawcare_core.menu_pawcare_payments" model="ir.ui.menu">
         <field name="action" ref="action_pawcare_billing_ui"/>
     </record>
+    <record id="pawcare_core.menu_pawcare_enquiries" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_crm_ui"/>
+    </record>
+    <record id="pawcare_core.menu_pawcare_crm_pipeline" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_crm_ui"/>
+    </record>
+    <record id="pawcare_appointment.menu_pawcare_appointments" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_appointments_ui"/>
+    </record>
+    <record id="pawcare_medical.menu_pawcare_consultations" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_vet_ui"/>
+    </record>
+    <record id="pawcare_medical.menu_pawcare_prescriptions" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_vet_ui"/>
+    </record>
+    <record id="pawcare_vaccination.menu_pawcare_vaccinations" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_vaccinations_ui"/>
+    </record>
+    <record id="pawcare_grooming.menu_pawcare_grooming" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_grooming_ui"/>
+    </record>
+    <record id="pawcare_boarding.menu_pawcare_boarding" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_boarding_ui"/>
+    </record>
+    <record id="pawcare_boarding.menu_pawcare_kennels" model="ir.ui.menu">
+        <field name="action" ref="action_pawcare_boarding_ui"/>
+    </record>
 </odoo>
