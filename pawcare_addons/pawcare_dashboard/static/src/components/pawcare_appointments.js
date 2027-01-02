@@ -219,7 +219,7 @@ export class PawcareAppointments extends Component {
 
     openPetProfile(petId) {
         if (!petId) return;
-        this.action.doAction({ type: "ir.actions.client", tag: "pawcare_dashboard.pets", name: "Pet Profiles", params: { page: "detail", pet_id: Number(petId) } });
+        this.action.doAction({ type: "ir.actions.client", tag: "pawcare_dashboard.pets", name: "Pets", params: { page: "detail", pet_id: Number(petId) } });
     }
 
     openParentProfile(partnerId) {

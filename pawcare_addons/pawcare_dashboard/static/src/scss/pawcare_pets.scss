@@ -39,12 +39,22 @@ $pf-border: #F5DCC5;
     flex-direction: column;
     padding: 16px 12px 12px;
     overflow-y: auto;
+    overflow-x: hidden;
 
     .pf-brand {
         display: flex;
         align-items: center;
         gap: 10px;
         padding: 4px 8px 14px;
+
+        .pc-brand-logo-img {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            object-fit: cover;
+            flex-shrink: 0;
+            box-shadow: 0 6px 14px -6px rgba(233, 106, 18, 0.55);
+        }
     }
     .pf-brand-logo {
         width: 38px;

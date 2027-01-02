@@ -3,26 +3,31 @@
     <t t-name="pawcare_dashboard.PawcareVaccinations">
         <div class="pf-shell">
             <!-- Shared PawCare Sidebar (#FFE7D0) -->
-            <aside class="pf-sidebar">
-                <div class="pf-brand">
+            <aside class="o_pc_sidebar pp-sidebar-ref">
+                <div class="pc-brand">
                     <img class="pc-brand-logo-img" t-attf-src="#{imgBase}/pawcare_logo_mark.jpg" alt="PawCare"/>
                     <div>
-                        <div class="pf-brand-name">PawCare</div>
-                        <div class="pf-brand-sub">Complete Pet Care</div>
+                        <div class="pc-brand-name">PawCare</div>
+                        <div class="pc-brand-sub">Complete Pet Care</div>
                     </div>
                 </div>
-                <nav class="pf-nav">
+                <nav class="pc-nav">
                     <t t-foreach="navItems" t-as="item" t-key="item.id">
-                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}"
+                        <button t-attf-class="pc-nav-item #{item.active ? 'active' : ''}"
                                 t-on-click="() => this.onNavClick(item)">
                             <i t-attf-class="fa #{item.icon}"/>
-                            <span><t t-esc="item.label"/></span>
+                            <span class="flex-grow-1"><t t-esc="item.label"/></span>
+                            <span t-if="item.active" class="pp-active-badge">ACTIVE</span>
                         </button>
                     </t>
                 </nav>
-                <div class="pf-sidebar-footer">
-                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.png" alt="Healthy Pets"/>
-                    <a href="/pawcare/logout" class="pp-sidebar-logout mt-2 mx-auto" title="Sign Out" aria-label="Sign Out"><i class="fa fa-sign-out"/></a>
+                <div class="pp-sidebar-user">
+                    <div class="pp-sidebar-avatar">
+                        <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
+                    </div>
+                    <a href="/pawcare/logout" class="pp-sidebar-logout" title="Sign Out" aria-label="Sign Out">
+                        <i class="fa fa-sign-out"/>
+                    </a>
                 </div>
             </aside>
 
