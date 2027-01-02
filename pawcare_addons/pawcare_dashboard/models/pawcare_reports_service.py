@@ -206,8 +206,13 @@ class PawcareReportsServiceApi(models.AbstractModel):
         today = self._local_today()
         company_id = self.env.company.id
 
+        can_med = self._can_view_medical()
+        can_pharm = self._can_view_pharmacy()
+        can_ops = is_mgr or self.env.user.has_group('pawcare_core.group_pawcare_front_desk') or can_med or self.env.user.has_group('pawcare_core.group_pawcare_groomer') or self.env.user.has_group('pawcare_core.group_pawcare_caretaker')
+        is_pharmacy_only = can_pharm and not is_mgr and not self.env.user.has_group('pawcare_core.group_pawcare_front_desk') and not can_med
+
         Move = self.env['account.move'].sudo() if is_mgr else None
-        Appt = self.env['pawcare.appointment']
+        Appt = self.env['pawcare.appointment'].sudo() if (can_ops and not is_pharmacy_only) else None
         Partner = self.env['res.partner']
         Pet = self.env['pawcare.pet']
         Consult = self.env['pawcare.consultation']
@@ -281,25 +286,25 @@ class PawcareReportsServiceApi(models.AbstractModel):
                 for k, v in sorted(srv_buckets.items(), key=lambda x: x[1], reverse=True)
             ]
 
-        # Operational KPIs
-        appts_cur = Appt.search([('start_datetime', '>=', start_dt), ('start_datetime', '<=', end_dt)])
-        appts_prev_cnt = Appt.search_count([('start_datetime', '>=', p_start_dt), ('start_datetime', '<=', p_end_dt)])
+        # Operational KPIs (strictly role-guarded)
+        appts_cur = Appt.search([('start_datetime', '>=', start_dt), ('start_datetime', '<=', end_dt)]) if Appt is not None else self.env['pawcare.appointment'].sudo().browse([])
+        appts_prev_cnt = Appt.search_count([('start_datetime', '>=', p_start_dt), ('start_datetime', '<=', p_end_dt)]) if Appt is not None else 0
 
-        new_parents_cur = Partner.search_count([('is_pet_parent', '=', True), ('create_date', '>=', start_dt), ('create_date', '<=', end_dt)])
-        new_parents_prev = Partner.search_count([('is_pet_parent', '=', True), ('create_date', '>=', p_start_dt), ('create_date', '<=', p_end_dt)])
-        total_pets = Pet.search_count([('active', '=', True)])
+        new_parents_cur = Partner.search_count([('is_pet_parent', '=', True), ('create_date', '>=', start_dt), ('create_date', '<=', end_dt)]) if not is_pharmacy_only else 0
+        new_parents_prev = Partner.search_count([('is_pet_parent', '=', True), ('create_date', '>=', p_start_dt), ('create_date', '<=', p_end_dt)]) if not is_pharmacy_only else 0
+        total_pets = Pet.search_count([('active', '=', True)]) if not is_pharmacy_only else 0
 
-        consults_cur = Consult.sudo().search_count([('consultation_date', '>=', start_dt), ('consultation_date', '<=', end_dt)]) if self._can_view_medical() else 0
-        consults_prev = Consult.sudo().search_count([('consultation_date', '>=', p_start_dt), ('consultation_date', '<=', p_end_dt)]) if self._can_view_medical() else 0
+        consults_cur = Consult.sudo().search_count([('consultation_date', '>=', start_dt), ('consultation_date', '<=', end_dt)]) if can_med else 0
+        consults_prev = Consult.sudo().search_count([('consultation_date', '>=', p_start_dt), ('consultation_date', '<=', p_end_dt)]) if can_med else 0
 
-        groom_cur = Groom.sudo().search_count([('scheduled_datetime', '>=', start_dt), ('scheduled_datetime', '<=', end_dt)])
-        groom_prev = Groom.sudo().search_count([('scheduled_datetime', '>=', p_start_dt), ('scheduled_datetime', '<=', p_end_dt)])
+        groom_cur = Groom.sudo().search_count([('scheduled_datetime', '>=', start_dt), ('scheduled_datetime', '<=', end_dt)]) if not is_pharmacy_only else 0
+        groom_prev = Groom.sudo().search_count([('scheduled_datetime', '>=', p_start_dt), ('scheduled_datetime', '<=', p_end_dt)]) if not is_pharmacy_only else 0
 
         # Only completed, non-cancelled vaccinations count as Vaccinations Done
-        vac_cur = Vac.sudo().search_count([('is_completed', '=', True), ('is_cancelled', '=', False), ('date_administered', '>=', start), ('date_administered', '<=', end)])
-        vac_prev = Vac.sudo().search_count([('is_completed', '=', True), ('is_cancelled', '=', False), ('date_administered', '>=', p_start), ('date_administered', '<=', p_end)])
+        vac_cur = Vac.sudo().search_count([('is_completed', '=', True), ('is_cancelled', '=', False), ('date_administered', '>=', start), ('date_administered', '<=', end)]) if not is_pharmacy_only else 0
+        vac_prev = Vac.sudo().search_count([('is_completed', '=', True), ('is_cancelled', '=', False), ('date_administered', '>=', p_start), ('date_administered', '<=', p_end)]) if not is_pharmacy_only else 0
 
-        all_kennels = Kennel.sudo().search([('active', '=', True)])
+        all_kennels = Kennel.sudo().search([('active', '=', True)]) if not is_pharmacy_only else Kennel.sudo().browse([])
         usable_kennels = all_kennels.filtered(lambda k: k.status not in ('maintenance', 'cleaning'))
         occupied_kennels = usable_kennels.filtered(lambda k: k.status == 'occupied')
         occupancy_pct = round((len(occupied_kennels) / len(usable_kennels)) * 100.0, 1) if usable_kennels else 0.0
@@ -313,13 +318,14 @@ class PawcareReportsServiceApi(models.AbstractModel):
             for k, v in appt_buckets.items()
         ]
 
-        period_partners = set(appts_cur.mapped('partner_id').ids) | inv_cur_partner_ids
+        period_partners = (set(appts_cur.mapped('partner_id').ids) | inv_cur_partner_ids) if not is_pharmacy_only else set()
         returning_cnt = Partner.search_count([('id', 'in', list(period_partners)), ('create_date', '<', start_dt)]) if period_partners else 0
 
         species_buckets = {}
-        for pt in Pet.sudo().search([('active', '=', True)]):
-            sk = (pt.species or 'other').title()
-            species_buckets[sk] = species_buckets.get(sk, 0) + 1
+        if not is_pharmacy_only:
+            for pt in Pet.sudo().search([('active', '=', True)]):
+                sk = (pt.species or 'other').title()
+                species_buckets[sk] = species_buckets.get(sk, 0) + 1
         pet_chart = [
             {'label': k, 'count': v, 'pct': round((v / (total_pets or 1)) * 100)}
             for k, v in sorted(species_buckets.items(), key=lambda x: x[1], reverse=True)
@@ -331,48 +337,55 @@ class PawcareReportsServiceApi(models.AbstractModel):
         tot_k = len(all_kennels) or 1
         boarding_chart = [{'label': (k or 'available').replace('_', ' ').title(), 'count': v, 'pct': round((v / tot_k) * 100)} for k, v in k_buckets.items()]
 
-        pharm_prods = Product.sudo().search([('is_pharmacy_product', '=', True), ('active', '=', True)])
-        low_stock_prods = pharm_prods.filtered(lambda p: (p.qty_available or 0.0) <= (p.low_stock_threshold or 0.0))
+        pharm_prods = Product.sudo().search([('is_pharmacy_product', '=', True), ('active', '=', True)]) if can_pharm else Product.sudo().browse([])
+        low_stock_prods = pharm_prods.filtered(lambda p: (p.qty_available or 0.0) <= (p.low_stock_threshold or 0.0)) if can_pharm else Product.sudo().browse([])
         exp_cutoff = fields.Datetime.now() + timedelta(days=30)
-        expiring_lots = Lot.sudo().search([('product_id.is_pharmacy_product', '=', True), ('expiration_date', '!=', False), ('expiration_date', '<=', exp_cutoff)])
+        expiring_lots = Lot.sudo().search([('product_id.is_pharmacy_product', '=', True), ('expiration_date', '!=', False), ('expiration_date', '<=', exp_cutoff)]) if can_pharm else Lot.sudo().browse([])
 
-        active_mems = Mem.sudo().search_count([('state', '=', 'active')])
-        renewals_cur = Mem.sudo().search_count([('renewed_from_id', '!=', False), ('state', '!=', 'cancelled'), ('purchase_date', '>=', start), ('purchase_date', '<=', end)])
-        pkg_sales_cur = Mem.sudo().search_count([('state', 'in', ('active', 'paused', 'expired')), ('purchase_date', '>=', start), ('purchase_date', '<=', end)])
+        active_mems = Mem.sudo().search_count([('state', '=', 'active')]) if (is_mgr or self.env.user.has_group('pawcare_core.group_pawcare_front_desk')) else 0
+        renewals_cur = Mem.sudo().search_count([('renewed_from_id', '!=', False), ('state', '!=', 'cancelled'), ('purchase_date', '>=', start), ('purchase_date', '<=', end)]) if (is_mgr or self.env.user.has_group('pawcare_core.group_pawcare_front_desk')) else 0
+        pkg_sales_cur = Mem.sudo().search_count([('state', 'in', ('active', 'paused', 'expired')), ('purchase_date', '>=', start), ('purchase_date', '<=', end)]) if (is_mgr or self.env.user.has_group('pawcare_core.group_pawcare_front_desk')) else 0
 
-        vac_due_cnt = Vac.sudo().search_count([('state', 'in', ('due_today', 'overdue'))])
+        vac_due_cnt = Vac.sudo().search_count([('state', 'in', ('due_today', 'overdue'))]) if not is_pharmacy_only else 0
         alerts = []
-        if low_stock_prods and self._can_view_pharmacy():
+        if low_stock_prods and can_pharm:
             alerts.append({'level': 'warn', 'text': f'{len(low_stock_prods)} pharmacy product(s) at or below reorder level', 'action': 'pawcare_dashboard.pharmacy'})
-        if expiring_lots and self._can_view_pharmacy():
+        if expiring_lots and can_pharm:
             alerts.append({'level': 'danger', 'text': f'{len(expiring_lots)} medicine/vaccine batch(es) expired or expiring within 30 days', 'action': 'pawcare_dashboard.pharmacy'})
         if overdue_inv_cnt and is_mgr:
             alerts.append({'level': 'danger', 'text': f'{overdue_inv_cnt} overdue customer invoice(s) awaiting payment', 'action': 'pawcare_dashboard.billing'})
-        if vac_due_cnt:
+        if vac_due_cnt and not is_pharmacy_only:
             alerts.append({'level': 'warn', 'text': f'{vac_due_cnt} vaccination(s) due today or overdue', 'action': 'pawcare_dashboard.vaccinations'})
-        if occupancy_pct >= 85:
+        if occupancy_pct >= 85 and not is_pharmacy_only:
             alerts.append({'level': 'warn', 'text': f'Boarding occupancy high at {occupancy_pct}%', 'action': 'pawcare_dashboard.boarding'})
 
         kpis = []
-        if is_mgr:
-            kpis.append({'label': 'Total Revenue', 'value': f'₹{round(rev_cur):,}', 'delta': self._pct_delta(rev_cur, rev_prev), 'icon': 'fa-inr'})
-        kpis += [
-            {'label': 'Total Appointments', 'value': str(len(appts_cur)), 'delta': self._pct_delta(len(appts_cur), appts_prev_cnt), 'icon': 'fa-calendar'},
-            {'label': 'New Pet Parents', 'value': str(new_parents_cur), 'delta': self._pct_delta(new_parents_cur, new_parents_prev), 'icon': 'fa-user-plus'},
-            {'label': 'Registered Pets', 'value': str(total_pets), 'delta': None, 'icon': 'fa-paw'},
-        ]
-        if self._can_view_medical():
-            kpis.append({'label': 'Consultations', 'value': str(consults_cur), 'delta': self._pct_delta(consults_cur, consults_prev), 'icon': 'fa-stethoscope'})
-        kpis += [
-            {'label': 'Grooming Sessions', 'value': str(groom_cur), 'delta': self._pct_delta(groom_cur, groom_prev), 'icon': 'fa-scissors'},
-            {'label': 'Boarding Occupancy', 'value': f'{occupancy_pct}%', 'delta': None, 'icon': 'fa-bed'},
-            {'label': 'Vaccinations Done', 'value': str(vac_cur), 'delta': self._pct_delta(vac_cur, vac_prev), 'icon': 'fa-medkit'},
-        ]
-        if is_mgr:
-            kpis += [
-                {'label': 'Pharmacy Sales', 'value': f'₹{round(pharmacy_sales):,}', 'delta': None, 'icon': 'fa-shopping-bag'},
-                {'label': 'Outstanding Dues', 'value': f'₹{round(outstanding):,}', 'delta': None, 'icon': 'fa-exclamation-circle'},
+        if is_pharmacy_only:
+            kpis = [
+                {'label': 'Pharmacy Products', 'value': str(len(pharm_prods)), 'delta': None, 'icon': 'fa-medkit'},
+                {'label': 'Low Stock Items', 'value': str(len(low_stock_prods)), 'delta': None, 'icon': 'fa-exclamation-triangle'},
+                {'label': 'Expiring Batches (30d)', 'value': str(len(expiring_lots)), 'delta': None, 'icon': 'fa-clock-o'},
             ]
+        else:
+            if is_mgr:
+                kpis.append({'label': 'Total Revenue', 'value': f'₹{round(rev_cur):,}', 'delta': self._pct_delta(rev_cur, rev_prev), 'icon': 'fa-inr'})
+            kpis += [
+                {'label': 'Total Appointments', 'value': str(len(appts_cur)), 'delta': self._pct_delta(len(appts_cur), appts_prev_cnt), 'icon': 'fa-calendar'},
+                {'label': 'New Pet Parents', 'value': str(new_parents_cur), 'delta': self._pct_delta(new_parents_cur, new_parents_prev), 'icon': 'fa-user-plus'},
+                {'label': 'Registered Pets', 'value': str(total_pets), 'delta': None, 'icon': 'fa-paw'},
+            ]
+            if can_med:
+                kpis.append({'label': 'Consultations', 'value': str(consults_cur), 'delta': self._pct_delta(consults_cur, consults_prev), 'icon': 'fa-stethoscope'})
+            kpis += [
+                {'label': 'Grooming Sessions', 'value': str(groom_cur), 'delta': self._pct_delta(groom_cur, groom_prev), 'icon': 'fa-scissors'},
+                {'label': 'Boarding Occupancy', 'value': f'{occupancy_pct}%', 'delta': None, 'icon': 'fa-bed'},
+                {'label': 'Vaccinations Done', 'value': str(vac_cur), 'delta': self._pct_delta(vac_cur, vac_prev), 'icon': 'fa-medkit'},
+            ]
+            if is_mgr:
+                kpis += [
+                    {'label': 'Pharmacy Sales', 'value': f'₹{round(pharmacy_sales):,}', 'delta': None, 'icon': 'fa-shopping-bag'},
+                    {'label': 'Outstanding Dues', 'value': f'₹{round(outstanding):,}', 'delta': None, 'icon': 'fa-exclamation-circle'},
+                ]
 
         return {
             'period_label': f'{start} to {end}',

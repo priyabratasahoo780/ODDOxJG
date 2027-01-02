@@ -64,7 +64,10 @@
                         <button class="pf-btn-primary sm" t-on-click="() => this.openCenter()">Open Export Center</button>
                     </div>
 
-                    <div t-if="state.loading or !state.dash" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-elif="!state.dash" class="pf-card p-5 text-center text-muted">
+                        Unable to load Reports &amp; Analytics right now. Please retry.
+                    </div>
                     <t t-else="">
                         <!-- 10 Live KPI Cards -->
                         <section class="prpt-kpi-grid mb-3">
