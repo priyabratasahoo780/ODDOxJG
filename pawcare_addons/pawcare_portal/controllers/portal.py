@@ -750,8 +750,95 @@ class PawcarePortal(CustomerPortal):
     @http.route(['/my/pawcare/boarding'], type='http', auth='user', website=True)
     def portal_my_boarding(self, **kw):
         partner = self._get_partner()
-        boardings = request.env['pawcare.boarding.booking'].sudo().search([('partner_id', 'child_of', partner.id)])
-        return request.render('pawcare_portal.portal_my_boarding', {'boardings': boardings, 'page_name': 'pawcare_boarding'})
+        today_local = self._local_today()
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+        all_boardings = request.env['pawcare.boarding.booking'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+        ], order='check_in_date desc, id desc')
+
+        active_stays = all_boardings.filtered(lambda b: b.state == 'checked_in')
+        upcoming_stays = all_boardings.filtered(lambda b: b.state in ('draft', 'reserved', 'confirmed'))
+        completed_stays = all_boardings.filtered(lambda b: b.state == 'checked_out')
+        cancelled_stays = all_boardings.filtered(lambda b: b.state == 'cancelled')
+
+        kennels = request.env['pawcare.kennel'].sudo().search([('active', '=', True)], order='kennel_type, code')
+        avail_kennels = kennels.filtered(lambda k: k.status == 'available')
+        dog_avail = len(avail_kennels.filtered(lambda k: k.kennel_type == 'dog'))
+        cat_avail = len(avail_kennels.filtered(lambda k: k.kennel_type == 'cat'))
+        nightly_rate = float(request.env['ir.config_parameter'].sudo().get_param('pawcare.boarding_nightly_rate', 900.0))
+
+        default_in = (today_local + timedelta(days=1)).strftime('%Y-%m-%d')
+        default_out = (today_local + timedelta(days=3)).strftime('%Y-%m-%d')
+
+        return request.render('pawcare_portal.portal_my_boarding', {
+            'partner': partner,
+            'pets': pets,
+            'boardings': all_boardings,
+            'active_stays': active_stays,
+            'upcoming_stays': upcoming_stays,
+            'completed_stays': completed_stays,
+            'cancelled_stays': cancelled_stays,
+            'kennels': kennels,
+            'avail_kennels': avail_kennels,
+            'total_kennels': len(kennels),
+            'dog_avail': dog_avail,
+            'cat_avail': cat_avail,
+            'nightly_rate': nightly_rate,
+            'today_str': today_local.strftime('%Y-%m-%d'),
+            'default_in': default_in,
+            'default_out': default_out,
+            'error': kw.get('error'),
+            'success': kw.get('success'),
+            'clinic': self._get_clinic_info(),
+            'page_name': 'pawcare_boarding',
+        })
+
+    @http.route(['/my/pawcare/boarding/request'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_boarding(self, **post):
+        partner = self._get_partner()
+        pet_id = self._safe_int(post.get('pet_id'), 0)
+        pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists()
+        if not pet or not pet.active or pet.partner_id.commercial_partner_id.id != partner.id:
+            return request.redirect('/my/pawcare/boarding?error=' + quote_plus('Please select a valid pet linked to your account.'))
+
+        check_in = self._safe_date(post.get('check_in_date'))
+        check_out = self._safe_date(post.get('check_out_date'))
+        today_local = self._local_today()
+        if not check_in or not check_out:
+            return request.redirect('/my/pawcare/boarding?error=' + quote_plus('Please enter valid check-in and check-out dates.'))
+        if check_in < today_local:
+            return request.redirect('/my/pawcare/boarding?error=' + quote_plus('Check-in date cannot be in the past.'))
+        if check_out <= check_in:
+            return request.redirect('/my/pawcare/boarding?error=' + quote_plus('Check-out date must be after check-in date.'))
+
+        Kennel = request.env['pawcare.kennel'].sudo()
+        species = pet.species if pet.species in ('dog', 'cat') else 'dog'
+        available = Kennel.get_available_kennels(check_in, check_out, species=species)
+        requested_kid = self._safe_int(post.get('kennel_id'), 0)
+        kennel = available.filtered(lambda k: k.id == requested_kid)[:1] if requested_kid else available[:1]
+        if not kennel:
+            return request.redirect('/my/pawcare/boarding?error=' + quote_plus(f'No compatible {species} kennels are available for those dates. Please pick different dates.'))
+
+        nightly_rate = float(request.env['ir.config_parameter'].sudo().get_param('pawcare.boarding_nightly_rate', 900.0))
+        try:
+            booking = request.env['pawcare.boarding.booking'].sudo().create({
+                'pet_id': pet.id,
+                'partner_id': partner.id,
+                'kennel_id': kennel.id,
+                'check_in_date': check_in,
+                'check_out_date': check_out,
+                'nightly_rate': nightly_rate,
+                'special_diet': (post.get('special_diet') or '').strip() or False,
+                'notes': (post.get('notes') or '').strip() or False,
+                'emergency_contact': partner.emergency_contact_phone or partner.phone or False,
+                'state': 'draft',
+            })
+            return request.redirect('/my/pawcare/boarding?success=' + quote_plus(f'Boarding enquiry {booking.name} submitted for {pet.name} ({kennel.name}). Clinic staff will confirm shortly.'))
+        except (ValidationError, UserError, ValueError) as exc:
+            return request.redirect('/my/pawcare/boarding?error=' + quote_plus(str(exc)))
 
     @http.route(['/my/pawcare/prescriptions'], type='http', auth='user', website=True)
     def portal_my_prescriptions(self, **kw):

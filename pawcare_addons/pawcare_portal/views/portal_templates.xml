@@ -1191,14 +1191,251 @@
 
     <template id="portal_my_boarding" name="My Boarding Stays">
         <t t-call="pawcare_portal.pawcare_portal_shell">
-            <h3 class="fw-bold mb-3">Boarding Reservations &amp; Daily Updates</h3>
-            <div t-foreach="boardings" t-as="b" class="pcp-card mb-3">
-                <div class="d-flex justify-content-between">
-                    <h5><t t-esc="b.name"/> — <t t-esc="b.pet_id.name"/> (<t t-esc="b.kennel_id.name"/>)</h5>
-                    <span class="pcp-badge align-self-start"><t t-esc="b.state"/></span>
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">Boarding Reservations &amp; Daily Updates</h2>
+                    <p class="small mb-0" style="color:#77716B;">Book cozy kennel stays, check live availability &amp; view daily care photos and health logs</p>
                 </div>
-                <p class="small mb-2" style="color:#77716B;"><t t-esc="b.check_in_date"/> to <t t-esc="b.check_out_date"/> · <t t-esc="b.nights"/> nights · Total: ₹<t t-esc="'%.2f' % b.total_amount"/> · Outstanding: ₹<t t-esc="'%.2f' % b.outstanding_amount"/></p>
+                <button type="button" class="pcp-btn-primary" data-bs-toggle="collapse" data-bs-target="#pcpBoardFormCard">
+                    <i class="fa fa-plus-circle"/> Request Boarding Stay
+                </button>
             </div>
+
+            <div t-if="error" class="alert alert-danger rounded-3"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
+
+            <!-- 4 KPI Cards -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FFE0BF;color:#E96A12;font-size:18px;"><i class="fa fa-bed"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Active Stays</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="len(active_stays)"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FEF3C7;color:#B45309;font-size:18px;"><i class="fa fa-calendar-check-o"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Upcoming / Enquiries</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="len(upcoming_stays)"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#DCFCE7;color:#15803D;font-size:18px;"><i class="fa fa-home"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Available Kennels</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="len(avail_kennels)"/> / <t t-esc="total_kennels"/></div>
+                            <div class="small" style="color:#77716B;font-size:11px;"><t t-esc="dog_avail"/> Dog · <t t-esc="cat_avail"/> Cat</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FFE7D0;color:#C2410C;font-size:18px;"><i class="fa fa-check-circle"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Completed Stays</div>
+                            <div class="fw-bold fs-4 lh-1" style="color:#24212B;"><t t-esc="len(completed_stays)"/></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Request Form -->
+            <div class="collapse show mb-4" id="pcpBoardFormCard">
+                <div class="pcp-card">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="fw-bold mb-0">Request a Boarding Stay</h5>
+                        <span class="pcp-badge pending">Rate: ₹<t t-esc="'%s' % '{:,.0f}'.format(nightly_rate)"/> / night</span>
+                    </div>
+
+                    <div t-if="not pets" class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-3"
+                         style="background:#FFF4E6;border:1px solid #F5CFA5;">
+                        <div class="small" style="color:#5E3B1E;">
+                            <i class="fa fa-paw me-1" style="color:#E96A12;"/>
+                            <strong>No pets linked to your account yet.</strong> Please register your pet profile first to request boarding.
+                        </div>
+                        <a href="/my/pawcare/pets" class="pcp-btn-primary text-nowrap py-1 px-3"><i class="fa fa-plus"/> Add My Pet</a>
+                    </div>
+
+                    <form action="/my/pawcare/boarding/request" method="post" class="row g-3" id="pcpBoardForm">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div class="col-md-3">
+                            <label class="small fw-bold" for="pcpBrdPet">Pet *</label>
+                            <select name="pet_id" id="pcpBrdPet" class="pcp-input" required="required">
+                                <option t-if="not pets" value="" data-species="all">No pets linked yet</option>
+                                <option t-foreach="pets" t-as="p" t-att-value="p.id" t-att-data-species="p.species or 'dog'">
+                                    <t t-esc="p.name"/> (<t t-esc="(p.species or 'dog').title()"/>)
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold" for="pcpBrdIn">Check-In Date *</label>
+                            <input type="date" name="check_in_date" id="pcpBrdIn" class="pcp-input" t-att-value="default_in" t-att-min="today_str" required="required"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold" for="pcpBrdOut">Check-Out Date *</label>
+                            <input type="date" name="check_out_date" id="pcpBrdOut" class="pcp-input" t-att-value="default_out" t-att-min="default_in" required="required"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold" for="pcpBrdKennel">Preferred Kennel</label>
+                            <select name="kennel_id" id="pcpBrdKennel" class="pcp-input">
+                                <option value="" data-type="all">Auto-Assign Best Available</option>
+                                <option t-foreach="avail_kennels" t-as="k" t-att-value="k.id" t-att-data-type="k.kennel_type">
+                                    <t t-esc="k.name"/> (<t t-esc="(k.size or 'standard').title()"/>)
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Special Diet / Feeding Instructions</label>
+                            <input type="text" name="special_diet" class="pcp-input" placeholder="e.g. Dry kibble twice daily, no chicken..."/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold">Extra Care Notes</label>
+                            <input type="text" name="notes" class="pcp-input" placeholder="Favourite toy, walking preference, drop-off time..."/>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-3 rounded-3 small d-flex flex-wrap justify-content-between align-items-center gap-2"
+                                 style="background:#FFFBF6;border:1px dashed #F2B57B;color:#5E554F;">
+                                <span id="pcpBrdEstimate" t-att-data-rate="nightly_rate">
+                                    <strong>Estimated Stay:</strong> 2 night(s) · ₹<t t-esc="'%s' % '{:,.0f}'.format(nightly_rate * 2)"/> (50% advance payable after clinic confirmation)
+                                </span>
+                                <button type="submit" class="pcp-btn-primary" t-att-disabled="not pets">Submit Boarding Request</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Reservations List / Empty State -->
+            <div t-if="not boardings" class="pcp-card text-center py-4 px-3">
+                <img src="/pawcare_dashboard/static/src/img/sidebar_pets_doodle.png" alt="No boarding stays yet" style="width:110px;height:auto;margin-bottom:10px;"/>
+                <h5 class="fw-bold mb-1" style="color:#24212B;">No boarding reservations yet</h5>
+                <p class="small mb-3" style="color:#77716B;">Once you submit a boarding request, your kennel assignment, feeding checklist, health logs, and daily photos will appear here.</p>
+                <a t-if="not pets" href="/my/pawcare/pets" class="pcp-btn-primary"><i class="fa fa-plus"/> Add My Pet First</a>
+            </div>
+
+            <div t-foreach="boardings" t-as="b" class="pcp-card mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+                    <div class="d-flex align-items-center gap-3">
+                        <a t-attf-href="/my/pawcare/pets/#{b.pet_id.id}">
+                            <img t-if="b.pet_id.image_128" t-att-src="image_data_uri(b.pet_id.image_128)" class="pcp-pet-avatar" style="width:52px;height:52px;" alt=""/>
+                            <div t-else="" class="pcp-pet-avatar" style="width:52px;height:52px;font-size:20px;"><i class="fa fa-paw"/></div>
+                        </a>
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <h5 class="fw-bold mb-0"><t t-esc="b.name"/> — <t t-esc="b.pet_id.name"/></h5>
+                                <span t-if="b.state == 'checked_in'" class="pcp-badge verified">Checked In</span>
+                                <span t-elif="b.state in ('confirmed', 'reserved')" class="pcp-badge pending"><t t-esc="b.state.title()"/></span>
+                                <span t-elif="b.state == 'checked_out'" class="pcp-badge" style="background:#DCFCE7;color:#15803D;">Checked Out</span>
+                                <span t-elif="b.state == 'cancelled'" class="pcp-badge alert">Cancelled</span>
+                                <span t-else="" class="pcp-badge" style="background:#FFF0DF;color:#C2410C;">Enquiry (Pending)</span>
+                            </div>
+                            <div class="small mt-1" style="color:#77716B;">
+                                <i class="fa fa-home me-1" style="color:#E96A12;"/><strong><t t-esc="b.kennel_id.name"/></strong> ·
+                                <t t-esc="b.check_in_date.strftime('%d %b %Y') if b.check_in_date else ''"/> →
+                                <t t-esc="b.check_out_date.strftime('%d %b %Y') if b.check_out_date else ''"/> (<t t-esc="b.nights"/> nights)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-end small">
+                        <div class="fw-bold" style="color:#24212B;font-size:16px;">₹<t t-esc="'%s' % '{:,.0f}'.format(b.total_amount)"/></div>
+                        <div t-if="b.outstanding_amount &gt; 0" style="color:#C2410C;">Balance: ₹<t t-esc="'%s' % '{:,.0f}'.format(b.outstanding_amount)"/></div>
+                        <div t-else="" style="color:#15803D;font-weight:600;">Paid in Full</div>
+                    </div>
+                </div>
+
+                <div t-if="b.special_diet or b.notes" class="small p-2 rounded-3 mb-2" style="background:#FFFBF6;border:1px solid #F5DCC5;color:#5E554F;">
+                    <span t-if="b.special_diet"><strong>Diet:</strong> <t t-esc="b.special_diet"/></span>
+                    <span t-if="b.special_diet and b.notes"> · </span>
+                    <span t-if="b.notes"><strong>Notes:</strong> <t t-esc="b.notes"/></span>
+                </div>
+
+                <!-- Daily Care Updates (if logged by caretakers) -->
+                <div t-if="b.task_ids or b.health_log_ids or b.photo_ids" class="mt-2 pt-2 border-top" style="border-color:#F5DCC5 !important;">
+                    <div t-if="b.task_ids" class="mb-2">
+                        <div class="small fw-bold mb-1" style="color:#24212B;"><i class="fa fa-check-square-o me-1" style="color:#E96A12;"/>Daily Care Updates</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <div t-foreach="b.task_ids[:5]" t-as="tk" class="p-2 rounded-3 small" style="background:#FFF8F0;border:1px solid #F5DCC5;">
+                                <strong><t t-esc="tk.task_date.strftime('%d %b')"/></strong>:
+                                <span t-if="tk.morning_feeding" class="badge rounded-pill text-bg-success ms-1">AM Meal</span>
+                                <span t-if="tk.evening_feeding" class="badge rounded-pill text-bg-success ms-1">PM Meal</span>
+                                <span t-if="tk.morning_walk" class="badge rounded-pill text-bg-warning ms-1">Walk</span>
+                                <span t-if="tk.water_check" class="badge rounded-pill text-bg-light ms-1">Water</span>
+                                <div t-if="tk.health_observation" class="mt-1" style="color:#5E554F;"><t t-esc="tk.health_observation"/></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div t-if="b.health_log_ids" class="mb-2">
+                        <div class="small fw-bold mb-1" style="color:#24212B;"><i class="fa fa-heartbeat me-1" style="color:#E96A12;"/>Health Check-ins</div>
+                        <div t-foreach="b.health_log_ids[:3]" t-as="hl" class="small mb-1" style="color:#5E554F;">
+                            <strong><t t-esc="hl.log_datetime.strftime('%d %b, %I:%M %p')"/>:</strong>
+                            Appetite: <t t-esc="(hl.appetite or '').title()"/> · Activity: <t t-esc="(hl.activity_level or '').title()"/>
+                            <t t-if="hl.behaviour"> · <t t-esc="hl.behaviour"/></t>
+                        </div>
+                    </div>
+
+                    <div t-if="b.photo_ids">
+                        <div class="small fw-bold mb-1" style="color:#24212B;"><i class="fa fa-camera me-1" style="color:#E96A12;"/>Daily Photos</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <figure t-foreach="b.photo_ids[:4]" t-as="ph" class="mb-0 text-center">
+                                <img t-att-src="image_data_uri(ph.image)" class="rounded-3" style="width:92px;height:92px;object-fit:cover;border:2px solid #FFF0DF;" alt="Daily pet photo"/>
+                                <figcaption t-if="ph.caption" class="small text-muted" style="max-width:92px;"><t t-esc="ph.caption"/></figcaption>
+                            </figure>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <script type="text/javascript">
+                (function () {
+                    const petSel = document.getElementById('pcpBrdPet');
+                    const kSel = document.getElementById('pcpBrdKennel');
+                    const inEl = document.getElementById('pcpBrdIn');
+                    const outEl = document.getElementById('pcpBrdOut');
+                    const estEl = document.getElementById('pcpBrdEstimate');
+                    if (!inEl || !outEl || !estEl) return;
+                    const rate = Number(estEl.dataset.rate || 900);
+
+                    function filterKennels() {
+                        if (!petSel || !kSel) return;
+                        const opt = petSel.options[petSel.selectedIndex];
+                        const sp = (opt &amp;&amp; opt.dataset.species) || 'all';
+                        Array.from(kSel.options).forEach(ko => {
+                            const kt = ko.dataset.type || 'all';
+                            const show = (kt === 'all' || sp === 'all' || kt === sp || (sp !== 'dog' &amp;&amp; sp !== 'cat'));
+                            ko.hidden = !show;
+                            ko.disabled = !show;
+                            if (!show &amp;&amp; ko.selected) kSel.value = '';
+                        });
+                    }
+
+                    function updateEstimate() {
+                        if (!inEl.value || !outEl.value) return;
+                        const d1 = new Date(inEl.value);
+                        const d2 = new Date(outEl.value);
+                        const diff = Math.round((d2 - d1) / 86400000);
+                        if (diff &lt;= 0) {
+                            estEl.textContent = 'Check-out date must be after check-in date.';
+                            return;
+                        }
+                        const total = Math.round(diff * rate);
+                        estEl.textContent = `Estimated Stay: ${diff} night(s) · ₹${total.toLocaleString('en-IN')} (50% advance payable after clinic confirmation)`;
+                    }
+
+                    filterKennels();
+                    updateEstimate();
+                    if (petSel) petSel.addEventListener('change', filterKennels);
+                    inEl.addEventListener('change', updateEstimate);
+                    outEl.addEventListener('change', updateEstimate);
+                })();
+            </script>
         </t>
     </template>
 
