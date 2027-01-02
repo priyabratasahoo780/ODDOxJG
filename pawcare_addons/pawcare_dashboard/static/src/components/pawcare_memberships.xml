@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareMembershipsUI">
+        <div class="pf-shell">
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div><div class="pf-brand-name">PawCare</div><div class="pf-brand-sub">Complete Pet Care</div></div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}" t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/><span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <header class="pf-topbar">
+                    <div class="papt-page-tabs">
+                        <button t-attf-class="#{state.page === 'dashboard' ? 'active' : ''}" t-on-click="loadDashboard">Dashboard</button>
+                        <button t-attf-class="#{state.page === 'details' ? 'active' : ''}" t-on-click="() => this.openWorkspace()">Package Details &amp; Memberships</button>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="pf-btn-outline sm" t-on-click="() => this.openAssignModal()"><i class="fa fa-user-plus me-1"/> Assign Membership</button>
+                        <button class="pf-btn-primary sm" t-on-click="openCreatePackage"><i class="fa fa-plus me-1"/> Create Package</button>
+                    </div>
+                </header>
+
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3"><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/></div>
+
+                <!-- ==================== PAGE 1: PACKAGES & MEMBERSHIPS DASHBOARD ==================== -->
+                <t t-if="state.page === 'dashboard'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Packages &amp; Memberships</h1>
+                            <p class="pf-subtitle">Care bundles, wellness subscriptions, credit tracking &amp; renewal analytics</p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => this.openWorkspace()">View All Packages</button>
+                        </div>
+                    </div>
+
+                    <div class="pf-card mb-3">
+                        <div class="pf-filter-bar mb-0">
+                            <select class="pf-select" t-att-value="state.catFilter" t-on-change="(ev) => this.onDashFilter('catFilter', ev)">
+                                <option value="all">All Categories</option>
+                                <option value="veterinary">Veterinary</option>
+                                <option value="vaccination">Vaccination</option>
+                                <option value="grooming">Grooming</option>
+                                <option value="wellness">Wellness</option>
+                                <option value="combined">Combined Care</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.statusFilter" t-on-change="(ev) => this.onDashFilter('statusFilter', ev)">
+                                <option value="all">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="draft">Pending</option>
+                                <option value="renewal_due">Renewal Due</option>
+                                <option value="paused">Paused</option>
+                                <option value="expired">Expired</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                            <input type="date" class="pf-select" title="From Date" t-att-value="state.dateFrom" t-on-change="(ev) => this.onDashFilter('dateFrom', ev)"/>
+                            <input type="date" class="pf-select" title="To Date" t-att-value="state.dateTo" t-on-change="(ev) => this.onDashFilter('dateTo', ev)"/>
+                        </div>
+                    </div>
+
+                    <div t-if="state.loading or !state.dash" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <section class="pmem-kpi-grid mb-3">
+                            <div class="pf-kpi-card" t-on-click="() => this.openWorkspace()"><div class="pf-kpi-icon"><i class="fa fa-gift"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.total_packages"/></div><div class="pf-kpi-lbl">Total Packages</div></div></div>
+                            <div class="pf-kpi-card" t-on-click="() => { state.wsStatusFilter = 'active'; this.openWorkspace(); }"><div class="pf-kpi-icon"><i class="fa fa-id-card-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.active_memberships"/></div><div class="pf-kpi-lbl">Active Memberships</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-shopping-cart"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.packages_sold"/></div><div class="pf-kpi-lbl">Packages Sold</div></div></div>
+                            <div class="pf-kpi-card" t-on-click="() => { state.wsStatusFilter = 'renewal_due'; this.openWorkspace(); }"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.expiring_soon"/></div><div class="pf-kpi-lbl">Expiring Soon</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.total_revenue)"/></div><div class="pf-kpi-lbl">Package Revenue</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-refresh"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.renewals"/></div><div class="pf-kpi-lbl">Renewals</div></div></div>
+                        </section>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-lg-7">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Package Performance (Revenue)</h5>
+                                    <div t-if="!state.dash.package_chart.length" class="small pf-muted">No package sales recorded in this filter.</div>
+                                    <div class="d-flex flex-column gap-2" t-else="">
+                                        <div t-foreach="state.dash.package_chart" t-as="pc" t-key="pc.label">
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <strong><t t-esc="pc.label"/></strong>
+                                                <span><t t-esc="pc.count"/> sold · <t t-esc="formatINR(pc.revenue)"/></span>
+                                            </div>
+                                            <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{pc.pct}%;"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-5">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Membership Status Distribution</h5>
+                                    <div t-if="!state.dash.status_chart.length" class="small pf-muted">No memberships yet.</div>
+                                    <div class="d-flex flex-column gap-2" t-else="">
+                                        <div t-foreach="state.dash.status_chart" t-as="sc" t-key="sc.state">
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <strong><t t-esc="sc.label"/></strong>
+                                                <span><t t-esc="sc.count"/> (<t t-esc="sc.pct"/>%)</span>
+                                            </div>
+                                            <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{sc.pct}%;"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pf-card mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="pf-section-title mb-0">Available Packages</h5>
+                                <span class="small pf-muted"><t t-esc="state.dash.packages.length"/> packages configured</span>
+                            </div>
+                            <div t-if="!state.dash.packages.length" class="text-center py-4 pf-muted">No packages found for this category.</div>
+                            <div class="pmem-pkg-grid" t-else="">
+                                <div t-foreach="state.dash.packages" t-as="pkg" t-key="pkg.id" t-attf-class="pmem-pkg-card #{pkg.active ? '' : 'inactive'}" t-on-click="() => this.openWorkspace(pkg.id)">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="pmem-pkg-icon"><i t-attf-class="fa #{catIcon(pkg.category)}"/></div>
+                                            <div>
+                                                <div class="fw-bold"><t t-esc="pkg.name"/></div>
+                                                <div class="pf-tiny pf-muted"><t t-esc="pkg.category_label"/> · <t t-esc="pkg.billing_type_label"/></div>
+                                            </div>
+                                        </div>
+                                        <span t-attf-class="pf-badge #{pkg.active ? 'pf-badge-ok' : 'pf-badge-muted'}"><t t-esc="pkg.active ? 'Active' : 'Inactive'"/></span>
+                                    </div>
+                                    <div class="d-flex align-items-baseline justify-content-between">
+                                        <span class="pmem-price"><t t-esc="formatINR(pkg.price)"/></span>
+                                        <span class="small pf-muted">Valid <t t-esc="pkg.duration_days"/> days</span>
+                                    </div>
+                                    <div class="pmem-chip-row">
+                                        <span t-foreach="pkg.services_summary" t-as="srv" t-key="srv" class="pmem-chip"><t t-esc="srv"/></span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center small pt-2 border-top" style="border-color:#F5DCC5 !important;">
+                                        <span><strong><t t-esc="pkg.active_customers"/></strong> active customers</span>
+                                        <button class="pf-btn-outline sm" t-on-click.stop="() => this.openAssignModal(pkg)">Assign</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Recently Purchased</h5>
+                                    <div t-if="!state.dash.recent_purchases.length" class="small pf-muted">No recent purchases.</div>
+                                    <div t-foreach="state.dash.recent_purchases" t-as="rp" t-key="rp.id" class="pcrm-msg mb-2 small" style="cursor:pointer;" t-on-click="() => this.openWorkspace(rp.package_id, rp.id)">
+                                        <div class="d-flex justify-content-between"><strong><t t-esc="rp.partner_name"/></strong><span><t t-esc="formatINR(rp.total_price)"/></span></div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="rp.package_name"/> · <t t-esc="rp.purchase_date"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Upcoming Expirations</h5>
+                                    <div t-if="!state.dash.upcoming_expirations.length" class="small pf-muted">No memberships expiring soon.</div>
+                                    <div t-foreach="state.dash.upcoming_expirations" t-as="ex" t-key="ex.id" class="pcrm-msg mb-2 small">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div><strong><t t-esc="ex.partner_name"/></strong> (<t t-esc="ex.pet_name"/>)<div class="pf-tiny text-danger">Expires <t t-esc="ex.expiry_date"/></div></div>
+                                            <button class="pf-btn-primary sm" t-on-click="() => this.openReasonModal('renew', ex)">Renew</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Recent Activity</h5>
+                                    <div t-if="!state.dash.recent_activity.length" class="small pf-muted">No recent membership activity.</div>
+                                    <div t-foreach="state.dash.recent_activity" t-as="act" t-key="act.id" class="pcrm-msg mb-2 small">
+                                        <div><t t-esc="act.body"/></div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="act.author"/> · <t t-esc="act.date"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- ==================== PAGE 2: PACKAGE DETAILS & MEMBERSHIP MANAGEMENT ==================== -->
+                <t t-if="state.page === 'details'">
+                    <div t-if="state.loading or !state.ws" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <!-- Package Selector Pills -->
+                        <div class="pmem-pkg-pills mb-3">
+                            <button t-foreach="state.ws.packages" t-as="p" t-key="p.id" t-attf-class="#{state.selectedPkgId === p.id ? 'active' : ''}" t-on-click="() => this.selectPackagePill(p.id)">
+                                <t t-esc="p.name"/>
+                            </button>
+                        </div>
+
+                        <!-- Upper Package Details Card -->
+                        <section t-if="state.ws.selected_package" class="pmem-detail-hero mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div class="d-flex gap-3 align-items-start">
+                                    <div class="pmem-pkg-icon" style="width:54px;height:54px;font-size:22px;"><i t-attf-class="fa #{catIcon(state.ws.selected_package.category)}"/></div>
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <h2 class="pf-title mb-0"><t t-esc="state.ws.selected_package.name"/></h2>
+                                            <span class="pf-badge pf-badge-orange"><t t-esc="state.ws.selected_package.category_label"/></span>
+                                            <span t-attf-class="pf-badge #{state.ws.selected_package.active ? 'pf-badge-ok' : 'pf-badge-muted'}"><t t-esc="state.ws.selected_package.active ? 'Active' : 'Inactive'"/></span>
+                                        </div>
+                                        <p class="pf-subtitle mt-1 mb-2"><t t-esc="state.ws.selected_package.description || 'Configurable pet-care service package.'"/></p>
+                                        <div class="pmem-chip-row mb-2">
+                                            <span class="pmem-chip"><strong><t t-esc="formatINR(state.ws.selected_package.price)"/></strong></span>
+                                            <span class="pmem-chip"><t t-esc="state.ws.selected_package.billing_type_label"/></span>
+                                            <span class="pmem-chip">Validity: <t t-esc="state.ws.selected_package.duration_days"/> days</span>
+                                            <span t-foreach="state.ws.selected_package.services_summary" t-as="s" t-key="s" class="pmem-chip"><t t-esc="s"/></span>
+                                        </div>
+                                        <div class="small pf-muted" t-if="state.ws.selected_package.usage_limits_note"><strong>Limits:</strong> <t t-esc="state.ws.selected_package.usage_limits_note"/></div>
+                                        <div class="small pf-muted" t-if="state.ws.selected_package.terms_conditions"><strong>Terms:</strong> <t t-esc="state.ws.selected_package.terms_conditions"/></div>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <button class="pf-btn-outline sm" t-if="state.ws.is_manager" t-on-click="() => this.openEditPackage(state.ws.selected_package)"><i class="fa fa-pencil me-1"/> Edit Package</button>
+                                    <button class="pf-btn-outline sm" t-if="state.ws.is_manager" t-on-click="() => this.togglePackageActive(state.ws.selected_package.id)"><t t-esc="state.ws.selected_package.active ? 'Deactivate' : 'Activate'"/></button>
+                                    <button class="pf-btn-primary sm" t-on-click="() => this.openAssignModal(state.ws.selected_package)"><i class="fa fa-user-plus me-1"/> Assign to Pet Parent</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Memberships Table -->
+                        <section class="pf-card mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <div class="pf-tabs">
+                                    <button t-attf-class="#{state.wsStatusFilter === 'all' ? 'active' : ''}" t-on-click="() => this.setWsStatus('all')">All</button>
+                                    <button t-attf-class="#{state.wsStatusFilter === 'active' ? 'active' : ''}" t-on-click="() => this.setWsStatus('active')">Active</button>
+                                    <button t-attf-class="#{state.wsStatusFilter === 'draft' ? 'active' : ''}" t-on-click="() => this.setWsStatus('draft')">Pending</button>
+                                    <button t-attf-class="#{state.wsStatusFilter === 'renewal_due' ? 'active' : ''}" t-on-click="() => this.setWsStatus('renewal_due')">Renewal Due</button>
+                                    <button t-attf-class="#{state.wsStatusFilter === 'paused' ? 'active' : ''}" t-on-click="() => this.setWsStatus('paused')">Paused</button>
+                                    <button t-attf-class="#{state.wsStatusFilter === 'expired' ? 'active' : ''}" t-on-click="() => this.setWsStatus('expired')">Expired</button>
+                                    <button t-attf-class="#{state.wsStatusFilter === 'cancelled' ? 'active' : ''}" t-on-click="() => this.setWsStatus('cancelled')">Cancelled</button>
+                                </div>
+                                <input type="text" class="pf-select" style="min-width:220px;" placeholder="Search ref, parent or pet..." t-att-value="state.search" t-on-input="(ev) => this.onWsFilter('search', ev)"/>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="pf-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('name')">Ref</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('partner_name')">Pet Parent</th>
+                                            <th>Pet</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('purchase_date')">Purchased</th>
+                                            <th>Start</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('expiry_date')">Expiry</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('total_price')">Price</th>
+                                            <th>Payment</th>
+                                            <th>Credits Left</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-if="!state.ws.rows.length"><td colspan="11" class="text-center py-4 pf-muted">No memberships found for this package/filter.</td></tr>
+                                        <tr t-foreach="state.ws.rows" t-as="m" t-key="m.id" t-attf-class="#{state.selectedMemId === m.id ? 'pmem-row-selected' : ''}" style="cursor:pointer;" t-on-click="() => this.selectMembershipRow(m.id)">
+                                            <td><strong><t t-esc="m.name"/></strong></td>
+                                            <td><t t-esc="m.partner_name"/></td>
+                                            <td><t t-esc="m.pet_name"/></td>
+                                            <td><t t-esc="m.purchase_date"/></td>
+                                            <td><t t-esc="m.start_date"/></td>
+                                            <td><t t-esc="m.expiry_date"/></td>
+                                            <td><t t-esc="formatINR(m.total_price)"/></td>
+                                            <td><span t-attf-class="pf-badge #{statusCls(m.payment_status)}"><t t-esc="m.payment_status_label"/></span></td>
+                                            <td><span class="pf-soft-pill"><t t-esc="m.credits_label"/></span></td>
+                                            <td><span t-attf-class="pf-badge #{statusCls(m.state)}"><t t-esc="m.state_label"/></span></td>
+                                            <td class="text-end" t-on-click.stop="() => {}">
+                                                <div class="pf-actions">
+                                                    <button class="pf-act-btn" title="Redeem Service Credit" t-if="m.state === 'active'" t-on-click="() => this.openRedeemModal(m)"><i class="fa fa-check-circle"/></button>
+                                                    <button class="pf-act-btn" title="Invoice / Payment" t-if="m.state !== 'cancelled'" t-on-click="() => this.openInvoice(m.id)"><i class="fa fa-file-text-o"/></button>
+                                                    <button class="pf-act-btn" title="Renew" t-if="m.state === 'active' or m.state === 'expired'" t-on-click="() => this.openReasonModal('renew', m)"><i class="fa fa-refresh"/></button>
+                                                    <button class="pf-act-btn" title="Pause" t-if="m.state === 'active' and m.allow_pause" t-on-click="() => this.openReasonModal('pause', m)"><i class="fa fa-pause"/></button>
+                                                    <button class="pf-act-btn" title="Resume" t-if="m.state === 'paused'" t-on-click="() => this.resumeMembership(m.id)"><i class="fa fa-play"/></button>
+                                                    <button class="pf-act-btn warn" title="Cancel" t-if="m.state !== 'expired' and m.state !== 'cancelled'" t-on-click="() => this.openReasonModal('cancel', m)"><i class="fa fa-ban"/></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="pf-pagination" t-if="state.ws.pagination.total_records">
+                                <span class="small pf-muted">Page <strong><t t-esc="state.ws.pagination.page"/></strong> of <strong><t t-esc="state.ws.pagination.total_pages"/></strong> · <t t-esc="state.ws.pagination.total_records"/> memberships</span>
+                                <div class="d-flex gap-2">
+                                    <button class="pf-btn-outline sm" t-att-disabled="state.ws.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.ws.pagination.page - 1)">← Previous</button>
+                                    <button class="pf-btn-outline sm" t-att-disabled="state.ws.pagination.page &gt;= state.ws.pagination.total_pages" t-on-click="() => this.goPage(state.ws.pagination.page + 1)">Next →</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Selected Membership Redemption & Activity History -->
+                        <div class="row g-3" t-if="state.ws.selected_membership">
+                            <div class="col-lg-7">
+                                <div class="pf-card h-100">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="pf-section-title mb-0">Service Redemption History — <t t-esc="state.ws.selected_membership.name"/></h5>
+                                        <button class="pf-btn-primary sm" t-if="state.ws.selected_membership.state === 'active'" t-on-click="() => this.openRedeemModal(state.ws.selected_membership)">Redeem Credit</button>
+                                    </div>
+                                    <table class="pf-table">
+                                        <thead><tr><th>Date</th><th>Service</th><th>Pet</th><th>Staff</th><th>Balance After</th><th>Notes</th></tr></thead>
+                                        <tbody>
+                                            <tr t-if="!state.ws.redemptions.length"><td colspan="6" class="text-center py-3 pf-muted">No service credits redeemed yet.</td></tr>
+                                            <tr t-foreach="state.ws.redemptions" t-as="r" t-key="r.id">
+                                                <td><t t-esc="r.service_date"/></td>
+                                                <td><span class="pf-soft-pill"><t t-esc="r.service_type_label"/></span> <span t-if="r.is_override" class="pf-badge pf-badge-warn">Override</span></td>
+                                                <td><t t-esc="r.pet_name"/></td>
+                                                <td><t t-esc="r.staff_name"/></td>
+                                                <td><strong><t t-esc="r.remaining_after"/></strong></td>
+                                                <td><t t-esc="r.notes || r.override_reason || '—'"/></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="col-lg-5">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Membership Activity History</h5>
+                                    <div t-if="!state.ws.activity.length" class="small pf-muted">No audit activity logged yet.</div>
+                                    <div t-foreach="state.ws.activity" t-as="a" t-key="a.id" class="pcrm-msg mb-2 small">
+                                        <div><t t-esc="a.body"/></div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="a.author"/> · <t t-esc="a.date"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- Create / Edit Package Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showPkgModal">
+                    <div class="pf-modal pcrm-modal-lg">
+                        <h5 class="fw-bold mb-3"><t t-esc="state.pkgForm.id ? 'Edit Package' : 'Create Package'"/></h5>
+                        <div class="row g-2">
+                            <div class="col-md-6"><label class="pf-label">Package Name *</label><input type="text" class="pf-input" t-model="state.pkgForm.name"/></div>
+                            <div class="col-md-3"><label class="pf-label">Category</label><select class="pf-input" t-model="state.pkgForm.category"><option value="veterinary">Veterinary</option><option value="vaccination">Vaccination</option><option value="grooming">Grooming</option><option value="wellness">Wellness</option><option value="combined">Combined Care</option></select></div>
+                            <div class="col-md-3"><label class="pf-label">Type</label><select class="pf-input" t-model="state.pkgForm.billing_type"><option value="fixed">Fixed-Duration</option><option value="recurring">Recurring</option></select></div>
+                            <div class="col-md-3"><label class="pf-label">Price (INR) *</label><input type="number" class="pf-input" t-model="state.pkgForm.price"/></div>
+                            <div class="col-md-3"><label class="pf-label">Validity (Days) *</label><input type="number" class="pf-input" t-model="state.pkgForm.duration_days"/></div>
+                            <div class="col-md-3"><label class="pf-label">Pharmacy Disc. (%)</label><input type="number" class="pf-input" t-model="state.pkgForm.pharmacy_discount_pct"/></div>
+                            <div class="col-md-3"><label class="pf-label">Max Pause Days</label><input type="number" class="pf-input" t-model="state.pkgForm.max_pause_days"/></div>
+                            <div class="col-md-2"><label class="pf-label">Consults (-1=∞)</label><input type="number" class="pf-input" t-model="state.pkgForm.included_consultations"/></div>
+                            <div class="col-md-2"><label class="pf-label">Vaccines</label><input type="number" class="pf-input" t-model="state.pkgForm.included_vaccinations"/></div>
+                            <div class="col-md-3"><label class="pf-label">Deworming</label><input type="number" class="pf-input" t-model="state.pkgForm.included_deworming"/></div>
+                            <div class="col-md-2"><label class="pf-label">Grooming</label><input type="number" class="pf-input" t-model="state.pkgForm.included_grooming"/></div>
+                            <div class="col-md-3"><label class="pf-label">Boarding Nights</label><input type="number" class="pf-input" t-model="state.pkgForm.included_boarding_nights"/></div>
+                            <div class="col-12"><label class="pf-label">Included Benefits / Description</label><input type="text" class="pf-input" t-model="state.pkgForm.description"/></div>
+                            <div class="col-md-6"><label class="pf-label">Usage Limits</label><input type="text" class="pf-input" t-model="state.pkgForm.usage_limits_note"/></div>
+                            <div class="col-md-6"><label class="pf-label">Terms &amp; Conditions</label><input type="text" class="pf-input" t-model="state.pkgForm.terms_conditions"/></div>
+                            <div class="col-md-4"><label class="pf-check-wrap"><input type="checkbox" t-model="state.pkgForm.allow_pause"/><span>Allow Pause</span></label></div>
+                            <div class="col-md-4"><label class="pf-check-wrap"><input type="checkbox" t-model="state.pkgForm.allow_duplicate_active"/><span>Allow Duplicate Active</span></label></div>
+                            <div class="col-md-4"><label class="pf-check-wrap"><input type="checkbox" t-model="state.pkgForm.active"/><span>Active</span></label></div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showPkgModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitPackage">Save Package</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assign Membership Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showAssignModal and state.lookups">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-3">Assign Membership</h5>
+                        <div class="mb-2"><label class="pf-label">Pet Parent *</label><select class="pf-input" t-model="state.assignForm.partner_id"><option value="">Select parent...</option><option t-foreach="state.lookups.parents" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
+                        <div class="mb-2"><label class="pf-label">Linked Pet</label><select class="pf-input" t-model="state.assignForm.pet_id"><option value="">All / optional...</option><option t-foreach="filteredPets" t-as="pt" t-key="pt.id" t-att-value="String(pt.id)"><t t-esc="pt.name"/></option></select></div>
+                        <div class="mb-2"><label class="pf-label">Package *</label><select class="pf-input" t-att-value="state.assignForm.package_id" t-on-change="onAssignPkgChange"><option value="">Select package...</option><option t-foreach="state.lookups.packages" t-as="pk" t-key="pk.id" t-att-value="String(pk.id)"><t t-esc="pk.name"/> (<t t-esc="formatINR(pk.price)"/>)</option></select></div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="pf-label">Start Date</label><input type="date" class="pf-input" t-model="state.assignForm.start_date"/></div>
+                            <div class="col-6"><label class="pf-label">Total Price (INR)</label><input type="number" class="pf-input" t-model="state.assignForm.total_price"/></div>
+                        </div>
+                        <div class="d-flex gap-3 mb-3">
+                            <label class="pf-check-wrap"><input type="checkbox" t-model="state.assignForm.activate_now"/><span>Activate Immediately</span></label>
+                            <label class="pf-check-wrap"><input type="checkbox" t-model="state.assignForm.create_invoice"/><span>Create Invoice</span></label>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showAssignModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitAssign">Assign</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Redeem Service Credit Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showRedeemModal">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-3">Redeem Service Credit — <t t-esc="state.redeemForm.membership_ref"/></h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="pf-label">Service Type *</label><select class="pf-input" t-model="state.redeemForm.service_type"><option value="consultation">Consultation</option><option value="vaccination">Vaccination</option><option value="deworming">Deworming</option><option value="grooming">Grooming</option><option value="boarding">Boarding</option></select></div>
+                            <div class="col-6"><label class="pf-label">Service Date *</label><input type="date" class="pf-input" t-model="state.redeemForm.service_date"/></div>
+                        </div>
+                        <div class="mb-2"><label class="pf-label">Staff Member</label><input type="text" class="pf-input" placeholder="e.g. Dr. Mehta" t-model="state.redeemForm.staff_name"/></div>
+                        <div class="mb-2"><label class="pf-label">Notes / Reference</label><input type="text" class="pf-input" placeholder="Completed appointment/service ref" t-model="state.redeemForm.notes"/></div>
+                        <div class="mb-2"><label class="pf-check-wrap"><input type="checkbox" t-model="state.redeemForm.override"/><span>Manager Override (if expired or 0 balance)</span></label></div>
+                        <div class="mb-3" t-if="state.redeemForm.override"><label class="pf-label">Override Reason *</label><input type="text" class="pf-input" t-model="state.redeemForm.override_reason"/></div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showRedeemModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitRedeem">Redeem Credit</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pause / Cancel / Renew Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showReasonModal">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-3">
+                            <t t-if="state.reasonMode === 'pause'">Pause Membership</t>
+                            <t t-elif="state.reasonMode === 'cancel'">Cancel Membership</t>
+                            <t t-else="">Renew Membership</t>
+                            — <t t-esc="state.reasonMemRef"/>
+                        </h5>
+                        <div class="mb-3" t-if="state.reasonMode === 'renew'">
+                            <label class="pf-label">New Start Date</label>
+                            <input type="date" class="pf-input" t-model="state.renewStartDate"/>
+                        </div>
+                        <div class="mb-3" t-else="">
+                            <label class="pf-label">Reason *</label>
+                            <textarea class="pf-input" rows="3" t-model="state.reasonText" placeholder="Enter reason for audit log..."/>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showReasonModal = false">Close</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitReasonAction">Confirm</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

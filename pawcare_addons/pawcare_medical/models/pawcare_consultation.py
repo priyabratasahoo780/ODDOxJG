@@ -29,17 +29,34 @@ class PawcareConsultation(models.Model):
     weight = fields.Float(string='Weight (kg)', digits=(6, 2), tracking=True)
     temperature = fields.Float(string='Temperature (°C)', digits=(4, 1))
     heart_rate = fields.Integer(string='Heart Rate (bpm)')
+    respiratory_rate = fields.Integer(string='Respiratory Rate (rpm)')
     symptoms = fields.Text(string='Symptoms / Presenting Complaint', required=True)
+    physical_exam = fields.Text(string='Physical Examination')
     observations = fields.Text(string='Clinical Observations')
     observation_line_ids = fields.One2many(
         'pawcare.medical.observation',
         'consultation_id',
         string='Structured Observations',
     )
+    diagnosis_line_ids = fields.One2many(
+        'pawcare.diagnosis.line',
+        'consultation_id',
+        string='Diagnosis Entries',
+    )
     diagnosis = fields.Text(string='Diagnosis', tracking=True)
     treatment_plan = fields.Text(string='Treatment Plan')
+    advice = fields.Text(string='Advice & Follow-up Recommendations')
     follow_up_date = fields.Date(string='Follow-up Date', tracking=True)
     notes = fields.Text(string='Additional Notes')
+    attachment_ids = fields.Many2many(
+        'ir.attachment',
+        'pawcare_consultation_attachment_rel',
+        'consultation_id',
+        'attachment_id',
+        string='Reports & Clinical Images',
+    )
+    completed_at = fields.Datetime(string='Completed At', readonly=True, copy=False)
+    completed_by_id = fields.Many2one('res.users', string='Finalized By', readonly=True, copy=False)
     prescription_ids = fields.One2many('pawcare.prescription', 'consultation_id', string='Prescriptions')
     prescription_line_ids = fields.One2many(
         'pawcare.prescription.line',
@@ -90,6 +107,18 @@ class PawcareConsultation(models.Model):
         return records
 
     def write(self, vals):
+        # Clinical safety: only authorized vets/managers can modify medical records
+        if not (
+            self.env.user.has_group('pawcare_core.group_pawcare_vet')
+            or self.env.user.has_group('pawcare_core.group_pawcare_manager')
+            or self.env.su
+        ):
+            raise UserError(_('Only authorized veterinary staff may modify clinical consultation records.'))
+        clinical_fields = {'symptoms', 'physical_exam', 'observations', 'diagnosis', 'treatment_plan', 'advice'}
+        if any(f in vals for f in clinical_fields):
+            for rec in self:
+                if rec.state == 'done' and not self.env.user.has_group('pawcare_core.group_pawcare_manager') and not self.env.su:
+                    raise UserError(_('Finalized consultation %s is locked. Contact a Clinic Manager for audited amendments.', rec.name))
         res = super().write(vals)
         if 'weight' in vals:
             self._sync_pet_weight()
@@ -107,10 +136,19 @@ class PawcareConsultation(models.Model):
                 rec.appointment_id.state = 'in_progress'
 
     def action_complete(self):
-        self.write({'state': 'done'})
         for rec in self:
+            if not (rec.diagnosis or rec.diagnosis_line_ids):
+                raise UserError(_('Please record at least one diagnosis before completing the consultation.'))
+            vals = {
+                'state': 'done',
+                'completed_at': fields.Datetime.now(),
+                'completed_by_id': self.env.user.id,
+            }
+            if rec.diagnosis_line_ids and not rec.diagnosis:
+                vals['diagnosis'] = '; '.join(rec.diagnosis_line_ids.mapped('name'))
+            rec.write(vals)
             if rec.appointment_id and rec.appointment_id.state != 'completed':
-                rec.appointment_id.state = 'completed'
+                rec.appointment_id.sudo().write({'state': 'completed'})
             if rec.prescription_line_ids and not rec.prescription_ids:
                 rx = self.env['pawcare.prescription'].create({
                     'consultation_id': rec.id,
@@ -118,6 +156,7 @@ class PawcareConsultation(models.Model):
                     'partner_id': rec.partner_id.id,
                     'vet_id': rec.vet_id.id,
                     'notes': rec.treatment_plan or '',
+                    'state': 'active',
                 })
                 rec.prescription_line_ids.write({'prescription_id': rx.id})
 
@@ -180,3 +219,18 @@ class PawcareMedicalObservation(models.Model):
         string='Severity',
         default='normal',
     )
+
+
+class PawcareDiagnosisLine(models.Model):
+    _name = 'pawcare.diagnosis.line'
+    _description = 'Structured Consultation Diagnosis Entry'
+    _order = 'id asc'
+
+    consultation_id = fields.Many2one('pawcare.consultation', required=True, ondelete='cascade')
+    name = fields.Char(string='Diagnosis', required=True)
+    severity = fields.Selection(
+        [('mild', 'Mild'), ('moderate', 'Moderate'), ('severe', 'Severe'), ('chronic', 'Chronic')],
+        string='Severity',
+        default='mild',
+    )
+    notes = fields.Char(string='Clinical Notes')

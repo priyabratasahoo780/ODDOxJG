@@ -1,0 +1,205 @@
+// PawCare CRM & Enquiries Styles (Exact Warm Peach & Orange Palette)
+.pcrm-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.pcrm-kanban-board {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(215px, 1fr));
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
+
+.pcrm-col {
+    background: #FFEBD6;
+    border: 1px solid #F5DCC5;
+    border-radius: 14px;
+    padding: 10px;
+    min-height: 290px;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s ease, background 0.15s ease;
+
+    &.drag-over {
+        background: #FFE0BF;
+        border-color: #FF861B;
+    }
+}
+
+.pcrm-col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: #24212B;
+    padding: 2px 4px 10px;
+    border-bottom: 1.5px solid #F5DCC5;
+    margin-bottom: 8px;
+}
+
+.pcrm-count-pill {
+    background: #FFFFFF;
+    color: #E96A12;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #F5DCC5;
+}
+
+.pcrm-col-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+}
+
+.pcrm-empty-col {
+    font-size: 0.75rem;
+    color: #77716B;
+    text-align: center;
+    padding: 20px 6px;
+    border: 1px dashed #EFCBA8;
+    border-radius: 10px;
+}
+
+.pcrm-card {
+    background: #FFFFFF;
+    border: 1px solid #F5DCC5;
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: 0 4px 12px -8px rgba(120, 64, 16, 0.18);
+    cursor: grab;
+    &:active { cursor: grabbing; }
+    &:hover { border-color: #FF861B; }
+}
+
+.pcrm-card-name {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #24212B;
+    cursor: pointer;
+    &:hover { color: #E96A12; }
+}
+
+.pcrm-prio {
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    &.pcrm-prio-urgent { background: #FEE2E2; color: #991B1B; }
+    &.pcrm-prio-high { background: #FFE0BF; color: #E96A12; }
+    &.pcrm-prio-normal { background: #FEF3C7; color: #92400E; }
+    &.pcrm-prio-low { background: #EFECE9; color: #77716B; }
+}
+
+.pcrm-src-pill {
+    display: inline-block;
+    background: #FFF0DF;
+    color: #77716B;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #F5DCC5;
+}
+
+.pcrm-card-actions {
+    display: flex;
+    gap: 4px;
+    border-top: 1px solid #FBEBDD;
+    padding-top: 6px;
+
+    button {
+        flex: 1;
+        border: 1px solid #F5DCC5;
+        background: #FFF9F2;
+        color: #24212B;
+        border-radius: 7px;
+        height: 26px;
+        font-size: 0.72rem;
+        cursor: pointer;
+        &:hover { background: #FFE0BF; color: #E96A12; }
+        &.convert:hover { background: #FF861B; color: #FFFFFF; border-color: #FF861B; }
+    }
+}
+
+.pcrm-bar {
+    height: 8px;
+    background: #FFEBD6;
+    border-radius: 999px;
+    overflow: hidden;
+    .pcrm-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #FF861B 0%, #E96A12 100%);
+    }
+}
+
+.pcrm-act-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #FFF9F2;
+    border: 1px solid #F5DCC5;
+    cursor: pointer;
+    font-size: 0.8rem;
+    &:hover { background: #FFEBD6; }
+}
+
+.pcrm-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    font-size: 0.83rem;
+    .grid-span-2 { grid-column: span 2; }
+}
+
+.pcrm-msg {
+    background: #FFF9F2;
+    border: 1px solid #F5DCC5;
+    border-radius: 10px;
+    padding: 9px 12px;
+}
+
+.pcrm-fu-card {
+    background: #FFF9F2;
+    border: 1px solid #F5DCC5;
+    border-radius: 11px;
+    padding: 10px 12px;
+}
+
+.pcrm-success-banner {
+    background: #DCFCE7;
+    border: 1px solid #BBF7D0;
+    color: #166534;
+    border-radius: 12px;
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.84rem;
+}
+
+.pcrm-modal-lg {
+    width: 720px;
+    max-width: 95vw;
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+@media (max-width: 1200px) {
+    .pcrm-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+    .pcrm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pcrm-info-grid { grid-template-columns: 1fr; .grid-span-2 { grid-column: span 1; } }
+}

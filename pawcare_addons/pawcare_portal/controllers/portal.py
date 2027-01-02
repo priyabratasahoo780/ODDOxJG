@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
+from urllib.parse import quote_plus
 import pytz
-from odoo import http, _
+from odoo import http, fields, _
 from odoo.http import request
-from odoo.exceptions import ValidationError, AccessError
+from odoo.exceptions import ValidationError, AccessError, UserError
 from odoo.addons.portal.controllers.portal import CustomerPortal
 
 
@@ -12,85 +13,366 @@ class PawcarePortal(CustomerPortal):
     def _get_partner(self):
         return request.env.user.partner_id.commercial_partner_id
 
+    def _get_clinic_tz(self):
+        return pytz.timezone(request.env.user.tz or 'Asia/Kolkata')
+
+    def _get_clinic_info(self):
+        company = request.env.company
+        address_parts = [company.street, company.street2, company.city, company.state_id.name if company.state_id else '', company.zip]
+        address = ', '.join(p for p in address_parts if p) or 'Ahmedabad, Gujarat, India'
+        hours = request.env['ir.config_parameter'].sudo().get_param(
+            'pawcare.clinic_working_hours', 'Mon – Sat: 9:00 AM – 8:00 PM · Sun: 10:00 AM – 2:00 PM'
+        )
+        return {
+            'name': company.name or 'PashuMitra Pet Care',
+            'phone': company.phone or '+91 79 4000 0000',
+            'email': company.email or 'care@pawcare.example',
+            'address': address,
+            'hours': hours,
+        }
+
+    def _compute_available_slots(self, service_type, date_str, staff_id=0):
+        clinic_tz = self._get_clinic_tz()
+        try:
+            target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            return []
+        today_local = datetime.now(clinic_tz).date()
+        if target_date < today_local:
+            return []
+
+        duration = 60 if service_type == 'grooming' else 20
+        staff_role = 'groomer' if service_type == 'grooming' else 'vet'
+        room_type = 'grooming' if service_type == 'grooming' else 'consultation'
+
+        Staff = request.env['pawcare.staff'].sudo()
+        staff_domain = [('role', '=', staff_role), ('is_available', '=', True)]
+        if staff_id:
+            staff_domain.append(('id', '=', int(staff_id)))
+        staff_list = Staff.search(staff_domain)
+        rooms = request.env['pawcare.room'].sudo().search([('room_type', '=', room_type), ('active', '=', True)])
+        if not staff_list or not rooms:
+            return []
+
+        day_start_local = clinic_tz.localize(datetime.combine(target_date, time(9, 0)))
+        day_end_local = clinic_tz.localize(datetime.combine(target_date, time(19, 0)))
+        day_start_utc = day_start_local.astimezone(pytz.utc).replace(tzinfo=None)
+        day_end_utc = day_end_local.astimezone(pytz.utc).replace(tzinfo=None)
+
+        existing = request.env['pawcare.appointment'].sudo().search([
+            ('state', 'not in', ('cancelled', 'no_show')),
+            ('start_datetime', '<', day_end_utc),
+            ('end_datetime', '>', day_start_utc),
+        ])
+
+        now_utc = datetime.utcnow()
+        step = timedelta(minutes=30 if duration >= 30 else 20)
+        cur = day_start_local
+        slots = []
+        while cur + timedelta(minutes=duration) <= day_end_local:
+            slot_start_utc = cur.astimezone(pytz.utc).replace(tzinfo=None)
+            slot_end_utc = slot_start_utc + timedelta(minutes=duration)
+            if slot_start_utc > now_utc + timedelta(minutes=15):
+                # Pick first available staff + room without conflict
+                free_staff = False
+                for st in staff_list:
+                    busy = existing.filtered(lambda a: a.staff_id.id == st.id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
+                    if not busy:
+                        free_staff = st
+                        break
+                free_room = False
+                for rm in rooms:
+                    busy = existing.filtered(lambda a: a.room_id.id == rm.id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
+                    if not busy:
+                        free_room = rm
+                        break
+                if free_staff and free_room:
+                    slots.append({
+                        'value': cur.strftime('%Y-%m-%dT%H:%M'),
+                        'label': cur.strftime('%I:%M %p'),
+                        'staff_id': free_staff.id,
+                        'staff_name': free_staff.name,
+                        'room_id': free_room.id,
+                        'room_name': free_room.name,
+                    })
+            cur += step
+        return slots
+
     def _prepare_home_portal_values(self, counters):
         values = super()._prepare_home_portal_values(counters)
         partner = self._get_partner()
         if 'pet_count' in counters:
-            values['pet_count'] = request.env['pawcare.pet'].search_count([('partner_id', 'child_of', partner.id)])
+            values['pet_count'] = request.env['pawcare.pet'].sudo().search_count([
+                ('partner_id', 'child_of', partner.id), ('active', '=', True),
+            ])
         if 'pawcare_appt_count' in counters:
-            values['pawcare_appt_count'] = request.env['pawcare.appointment'].search_count([('partner_id', 'child_of', partner.id)])
+            values['pawcare_appt_count'] = request.env['pawcare.appointment'].sudo().search_count([
+                ('partner_id', 'child_of', partner.id),
+            ])
         if 'pawcare_vac_count' in counters:
-            values['pawcare_vac_count'] = request.env['pawcare.vaccination'].search_count([('partner_id', 'child_of', partner.id)])
+            values['pawcare_vac_count'] = request.env['pawcare.vaccination'].sudo().search_count([
+                ('partner_id', 'child_of', partner.id),
+            ])
         if 'pawcare_boarding_count' in counters:
-            values['pawcare_boarding_count'] = request.env['pawcare.boarding.booking'].search_count([('partner_id', 'child_of', partner.id)])
+            values['pawcare_boarding_count'] = request.env['pawcare.boarding.booking'].sudo().search_count([
+                ('partner_id', 'child_of', partner.id),
+            ])
         return values
 
+    # ============================================================
+    # PAGE 1: CUSTOMER PORTAL DASHBOARD
+    # ============================================================
     @http.route(['/my/pawcare'], type='http', auth='user', website=True)
     def portal_pawcare_home(self, **kw):
         partner = self._get_partner()
-        pets = request.env['pawcare.pet'].search([('partner_id', 'child_of', partner.id)])
-        appts = request.env['pawcare.appointment'].search([('partner_id', 'child_of', partner.id)], limit=5)
-        vacs = request.env['pawcare.vaccination'].search([
+        today = date.today()
+        now = fields.Datetime.now()
+        exp_cutoff = today + timedelta(days=30)
+
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+
+        upcoming_appts = request.env['pawcare.appointment'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('state', 'in', ('pending', 'confirmed', 'checked_in', 'in_progress')),
+            ('start_datetime', '>=', now - timedelta(hours=2)),
+        ], order='start_datetime asc', limit=6)
+
+        vacs_due = request.env['pawcare.vaccination'].sudo().search([
             ('partner_id', 'child_of', partner.id),
             ('state', 'in', ('upcoming', 'due_today', 'overdue')),
-        ], limit=5)
-        boardings = request.env['pawcare.boarding.booking'].search([
+        ], order='next_due_date asc', limit=6)
+
+        active_memberships = request.env['pawcare.membership'].sudo().search([
             ('partner_id', 'child_of', partner.id),
-            ('state', 'in', ('reserved', 'checked_in')),
-        ], limit=5)
+            ('state', '=', 'active'),
+        ], order='expiry_date asc')
+
+        expiring_memberships = active_memberships.filtered(
+            lambda m: m.expiry_date and m.expiry_date <= exp_cutoff
+        )
+
         invoices = request.env['account.move'].sudo().search([
             ('partner_id', 'child_of', partner.id),
             ('move_type', '=', 'out_invoice'),
             ('state', '=', 'posted'),
-        ], limit=5)
+        ], order='invoice_date desc, id desc', limit=5)
+
+        unpaid_invoices = request.env['account.move'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('move_type', '=', 'out_invoice'),
+            ('state', '=', 'posted'),
+            ('amount_residual', '>', 0),
+        ])
+        pending_payments_total = sum(unpaid_invoices.mapped('amount_residual'))
+
+        activity = []
+        for c in request.env['pawcare.consultation'].sudo().search([('partner_id', 'child_of', partner.id)], order='consultation_date desc', limit=3):
+            activity.append({
+                'date': str(c.consultation_date or ''),
+                'icon': 'fa-stethoscope',
+                'title': f'Consultation for {c.pet_id.name}',
+                'sub': f'Dr. {c.vet_id.name}' if c.vet_id else 'Veterinary visit',
+            })
+        for g in request.env['pawcare.grooming'].sudo().search([('partner_id', 'child_of', partner.id)], order='scheduled_datetime desc', limit=3):
+            activity.append({
+                'date': fields.Datetime.to_string(g.scheduled_datetime)[:10] if g.scheduled_datetime else '',
+                'icon': 'fa-scissors',
+                'title': f'Grooming visit — {g.pet_id.name}',
+                'sub': g.state.replace('_', ' ').title(),
+            })
+        for v in request.env['pawcare.vaccination'].sudo().search([('partner_id', 'child_of', partner.id), ('date_administered', '!=', False)], order='date_administered desc', limit=3):
+            activity.append({
+                'date': str(v.date_administered),
+                'icon': 'fa-medkit',
+                'title': f'Vaccine: {v.vaccine_name} ({v.pet_id.name})',
+                'sub': 'Completed',
+            })
+        for pay in request.env['account.payment'].sudo().search([('partner_id', 'child_of', partner.id), ('payment_type', '=', 'inbound')], order='date desc', limit=3):
+            activity.append({
+                'date': str(pay.date or ''),
+                'icon': 'fa-inr',
+                'title': f'Payment received: ₹{int(pay.amount):,}',
+                'sub': pay.name or 'Receipt',
+            })
+        activity.sort(key=lambda x: x['date'], reverse=True)
+
         return request.render('pawcare_portal.portal_pawcare_dashboard', {
             'partner': partner,
             'pets': pets,
-            'appointments': appts,
-            'vaccinations': vacs,
-            'boardings': boardings,
+            'upcoming_appts': upcoming_appts,
+            'vacs_due': vacs_due,
+            'active_memberships': active_memberships,
+            'expiring_memberships': expiring_memberships,
             'invoices': invoices,
+            'pending_payments_total': pending_payments_total,
+            'recent_activity': activity[:6],
+            'clinic': self._get_clinic_info(),
             'page_name': 'pawcare_home',
         })
 
+    # ============================================================
+    # PAGE 2: MY PETS & PET DETAILS
+    # ============================================================
     @http.route(['/my/pawcare/pets'], type='http', auth='user', website=True)
     def portal_my_pets(self, **kw):
         partner = self._get_partner()
-        pets = request.env['pawcare.pet'].search([('partner_id', 'child_of', partner.id)])
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+        pending_requests = request.env['pawcare.pet.request'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+        ], order='create_date desc', limit=10)
         return request.render('pawcare_portal.portal_my_pets', {
+            'partner': partner,
             'pets': pets,
+            'pending_requests': pending_requests,
+            'selected_pet': False,
+            'clinic': self._get_clinic_info(),
+            'error': kw.get('error'),
+            'success': kw.get('success'),
             'page_name': 'pawcare_pets',
         })
 
     @http.route(['/my/pawcare/pets/<int:pet_id>'], type='http', auth='user', website=True)
     def portal_pet_health_card(self, pet_id, **kw):
         partner = self._get_partner()
-        pet = request.env['pawcare.pet'].browse(pet_id).exists()
+        pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists()
         if not pet or pet.partner_id.commercial_partner_id.id != partner.id:
             raise AccessError(_('You are not authorized to view this pet record.'))
-        consultations = request.env['pawcare.consultation'].search([('pet_id', '=', pet.id)])
-        vaccinations = request.env['pawcare.vaccination'].search([('pet_id', '=', pet.id)])
-        prescriptions = request.env['pawcare.prescription'].search([('pet_id', '=', pet.id)])
+
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+        consultations = request.env['pawcare.consultation'].sudo().search([('pet_id', '=', pet.id)], order='consultation_date desc')
+        vaccinations = request.env['pawcare.vaccination'].sudo().search([('pet_id', '=', pet.id)], order='next_due_date desc, date_administered desc')
+        appointments = request.env['pawcare.appointment'].sudo().search([('pet_id', '=', pet.id)], order='start_datetime desc')
+        groomings = request.env['pawcare.grooming'].sudo().search([('pet_id', '=', pet.id)], order='scheduled_datetime desc')
+        prescriptions = request.env['pawcare.prescription'].sudo().search([('pet_id', '=', pet.id)], order='prescription_date desc')
+        pet_requests = request.env['pawcare.pet.request'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('pet_id', '=', pet.id),
+        ], order='create_date desc', limit=5)
+
         return request.render('pawcare_portal.portal_pet_health_card', {
+            'partner': partner,
+            'pets': pets,
             'pet': pet,
             'consultations': consultations,
             'vaccinations': vaccinations,
+            'appointments': appointments,
+            'groomings': groomings,
             'prescriptions': prescriptions,
+            'pet_requests': pet_requests,
+            'clinic': self._get_clinic_info(),
+            'error': kw.get('error'),
+            'success': kw.get('success'),
             'page_name': 'pawcare_pets',
         })
+
+    @http.route(['/my/pawcare/pets/request'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_new_pet(self, **post):
+        partner = self._get_partner()
+        name = (post.get('pet_name') or '').strip()
+        if not name:
+            return request.redirect('/my/pawcare/pets?error=' + quote_plus('Pet name is required.'))
+        weight = 0.0
+        if post.get('weight'):
+            try:
+                weight = float(post.get('weight'))
+                if weight < 0:
+                    return request.redirect('/my/pawcare/pets?error=' + quote_plus('Weight cannot be negative.'))
+            except ValueError:
+                return request.redirect('/my/pawcare/pets?error=' + quote_plus('Enter a valid numeric weight.'))
+        try:
+            request.env['pawcare.pet.request'].sudo().create({
+                'request_type': 'new_pet',
+                'partner_id': partner.id,
+                'pet_name': name,
+                'species': post.get('species') or 'dog',
+                'breed': (post.get('breed') or '').strip() or False,
+                'gender': post.get('gender') or 'unknown',
+                'date_of_birth': post.get('date_of_birth') or False,
+                'weight': weight,
+                'color': (post.get('color') or '').strip() or False,
+                'notes': (post.get('notes') or '').strip() or False,
+                'state': 'pending',
+            })
+            return request.redirect('/my/pawcare/pets?success=' + quote_plus('Pet request submitted! Status: Pending Approval by clinic staff.'))
+        except (ValidationError, ValueError) as exc:
+            return request.redirect('/my/pawcare/pets?error=' + quote_plus(str(exc)))
+
+    @http.route(['/my/pawcare/pets/<int:pet_id>/request-update'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_pet_update(self, pet_id, **post):
+        partner = self._get_partner()
+        pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists()
+        if not pet or pet.partner_id.commercial_partner_id.id != partner.id:
+            raise AccessError(_('You are not authorized to request updates for this pet.'))
+        name = (post.get('pet_name') or pet.name).strip()
+        weight = pet.weight or 0.0
+        if post.get('weight'):
+            try:
+                weight = float(post.get('weight'))
+                if weight < 0:
+                    return request.redirect(f'/my/pawcare/pets/{pet_id}?error=' + quote_plus('Weight cannot be negative.'))
+            except ValueError:
+                return request.redirect(f'/my/pawcare/pets/{pet_id}?error=' + quote_plus('Enter a valid numeric weight.'))
+        try:
+            request.env['pawcare.pet.request'].sudo().create({
+                'request_type': 'update_pet',
+                'partner_id': partner.id,
+                'pet_id': pet.id,
+                'pet_name': name,
+                'species': pet.species,
+                'breed': (post.get('breed') or pet.breed or '').strip() or False,
+                'gender': post.get('gender') or pet.gender,
+                'date_of_birth': post.get('date_of_birth') or pet.date_of_birth or False,
+                'weight': weight,
+                'color': (post.get('color') or pet.color or '').strip() or False,
+                'notes': (post.get('notes') or '').strip() or False,
+                'state': 'pending',
+            })
+            return request.redirect(f'/my/pawcare/pets/{pet_id}?success=' + quote_plus('Update request submitted for clinic verification. Verified records stay unchanged until approved.'))
+        except (ValidationError, ValueError) as exc:
+            return request.redirect(f'/my/pawcare/pets/{pet_id}?error=' + quote_plus(str(exc)))
+
+    # ============================================================
+    # PAGE 3: MY APPOINTMENTS & BOOKING
+    # ============================================================
+    @http.route(['/my/pawcare/appointments/slots'], type='json', auth='user', website=True)
+    def portal_appointment_slots(self, service_type='consultation', date_str='', staff_id=0, **kw):
+        slots = self._compute_available_slots(service_type, date_str, staff_id=staff_id)
+        return {'slots': slots}
 
     @http.route(['/my/pawcare/appointments'], type='http', auth='user', website=True)
     def portal_my_appointments(self, **kw):
         partner = self._get_partner()
-        appts = request.env['pawcare.appointment'].search([('partner_id', 'child_of', partner.id)])
-        pets = request.env['pawcare.pet'].search([('partner_id', 'child_of', partner.id)])
-        staff = request.env['pawcare.staff'].search([('role', 'in', ('vet', 'groomer')), ('is_available', '=', True)])
-        rooms = request.env['pawcare.room'].search([('active', '=', True)])
+        all_appts = request.env['pawcare.appointment'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+        ], order='start_datetime desc')
+        upcoming_appts = all_appts.filtered(lambda a: a.state in ('pending', 'confirmed', 'checked_in', 'in_progress'))
+        completed_appts = all_appts.filtered(lambda a: a.state == 'completed')
+        cancelled_appts = all_appts.filtered(lambda a: a.state in ('cancelled', 'no_show'))
+
+        pets = request.env['pawcare.pet'].sudo().search([('partner_id', 'child_of', partner.id), ('active', '=', True)])
+        staff = request.env['pawcare.staff'].sudo().search([('role', 'in', ('vet', 'groomer')), ('is_available', '=', True)])
+        default_date = (date.today() + timedelta(days=1)).strftime('%Y-%m-%d')
+        initial_slots = self._compute_available_slots('consultation', default_date)
+
         return request.render('pawcare_portal.portal_my_appointments', {
-            'appointments': appts,
+            'partner': partner,
+            'upcoming_appts': upcoming_appts,
+            'completed_appts': completed_appts,
+            'cancelled_appts': cancelled_appts,
             'pets': pets,
             'staff_list': staff,
-            'rooms': rooms,
+            'default_date': default_date,
+            'initial_slots': initial_slots,
+            'clinic': self._get_clinic_info(),
             'error': kw.get('error'),
             'success': kw.get('success'),
             'page_name': 'pawcare_appointments',
@@ -100,24 +382,28 @@ class PawcarePortal(CustomerPortal):
     def portal_book_appointment(self, **post):
         partner = self._get_partner()
         pet_id = int(post.get('pet_id') or 0)
-        pet = request.env['pawcare.pet'].browse(pet_id).exists()
+        pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists()
         if not pet or pet.partner_id.commercial_partner_id.id != partner.id:
-            return request.redirect('/my/pawcare/appointments?error=Invalid+pet+selection')
+            return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Invalid pet selection.'))
         service_type = post.get('service_type') or 'consultation'
-        start_raw = post.get('start_datetime')
+        start_raw = (post.get('start_datetime') or '').strip()
+        if not start_raw:
+            return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Please select an available time slot.'))
         try:
-            clinic_tz = pytz.timezone(request.env.user.tz or 'Asia/Kolkata')
+            clinic_tz = self._get_clinic_tz()
             naive_dt = datetime.strptime(start_raw, '%Y-%m-%dT%H:%M')
             start_utc = clinic_tz.localize(naive_dt).astimezone(pytz.utc).replace(tzinfo=None)
+
+            # Re-check slot availability server-side to prevent double booking
             staff_role = 'groomer' if service_type == 'grooming' else 'vet'
             room_type = 'grooming' if service_type == 'grooming' else 'consultation'
             staff_id = int(post.get('staff_id') or 0)
             if not staff_id:
-                staff_rec = request.env['pawcare.staff'].search([('role', '=', staff_role), ('is_available', '=', True)], limit=1)
+                staff_rec = request.env['pawcare.staff'].sudo().search([('role', '=', staff_role), ('is_available', '=', True)], limit=1)
                 staff_id = staff_rec.id
-            room = request.env['pawcare.room'].search([('room_type', '=', room_type), ('active', '=', True)], limit=1)
+            room = request.env['pawcare.room'].sudo().search([('room_type', '=', room_type), ('active', '=', True)], limit=1)
             duration = 60 if service_type == 'grooming' else 20
-            request.env['pawcare.appointment'].create({
+            appt = request.env['pawcare.appointment'].sudo().create({
                 'pet_id': pet.id,
                 'partner_id': partner.id,
                 'service_type': service_type,
@@ -125,45 +411,146 @@ class PawcarePortal(CustomerPortal):
                 'room_id': room.id,
                 'start_datetime': start_utc,
                 'duration_minutes': duration,
-                'reason': post.get('reason') or '',
+                'booking_source': 'portal',
+                'reason': (post.get('reason') or '').strip(),
+                'state': 'pending',
             })
-            return request.redirect('/my/pawcare/appointments?success=Appointment+booked+successfully')
-        except (ValidationError, ValueError) as e:
-            return request.redirect(f'/my/pawcare/appointments?error={str(e)}')
+            return request.redirect('/my/pawcare/appointments?success=' + quote_plus(f'Booking confirmed as Pending ({appt.name}). Our clinic will finalize shortly.'))
+        except (ValidationError, UserError, ValueError) as e:
+            return request.redirect('/my/pawcare/appointments?error=' + quote_plus(str(e)))
 
-    @http.route(['/my/pawcare/appointments/<int:appt_id>/cancel'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
-    def portal_cancel_appointment(self, appt_id, **post):
+    @http.route(['/my/pawcare/appointments/<int:appt_id>/request-cancel'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_cancel_appointment(self, appt_id, **post):
         partner = self._get_partner()
-        appt = request.env['pawcare.appointment'].browse(appt_id).exists()
+        appt = request.env['pawcare.appointment'].sudo().browse(appt_id).exists()
         if not appt or appt.partner_id.commercial_partner_id.id != partner.id:
             raise AccessError(_('You are not authorized to modify this appointment.'))
-        if appt.state == 'confirmed':
-            appt.action_cancel()
-        return request.redirect('/my/pawcare/appointments?success=Appointment+cancelled')
+        try:
+            appt.action_request_cancel(reason=post.get('reason') or '')
+            return request.redirect('/my/pawcare/appointments?success=' + quote_plus(f'Cancellation request submitted for {appt.name}.'))
+        except (UserError, ValidationError) as e:
+            return request.redirect('/my/pawcare/appointments?error=' + quote_plus(str(e)))
 
+    @http.route(['/my/pawcare/appointments/<int:appt_id>/request-reschedule'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_reschedule_appointment(self, appt_id, **post):
+        partner = self._get_partner()
+        appt = request.env['pawcare.appointment'].sudo().browse(appt_id).exists()
+        if not appt or appt.partner_id.commercial_partner_id.id != partner.id:
+            raise AccessError(_('You are not authorized to modify this appointment.'))
+        raw_dt = (post.get('new_datetime') or '').strip()
+        try:
+            clinic_tz = self._get_clinic_tz()
+            naive_dt = datetime.strptime(raw_dt, '%Y-%m-%dT%H:%M')
+            new_utc = clinic_tz.localize(naive_dt).astimezone(pytz.utc).replace(tzinfo=None)
+            appt.action_request_reschedule(new_utc, reason=post.get('reason') or '')
+            return request.redirect('/my/pawcare/appointments?success=' + quote_plus(f'Reschedule request submitted for {appt.name}.'))
+        except (UserError, ValidationError, ValueError) as e:
+            return request.redirect('/my/pawcare/appointments?error=' + quote_plus(str(e)))
+
+    # ============================================================
+    # PAGE 4: MY BILLING, PAYMENTS & MEMBERSHIPS
+    # ============================================================
+    @http.route(['/my/pawcare/billing'], type='http', auth='user', website=True)
+    def portal_my_billing(self, **kw):
+        partner = self._get_partner()
+        today = date.today()
+        exp_cutoff = today + timedelta(days=30)
+
+        invoices = request.env['account.move'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('move_type', 'in', ('out_invoice', 'out_refund')),
+            ('state', '=', 'posted'),
+        ], order='invoice_date desc, id desc')
+
+        payments = request.env['account.payment'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('payment_type', '=', 'inbound'),
+            ('partner_type', '=', 'customer'),
+        ], order='date desc, id desc', limit=30)
+
+        memberships = request.env['pawcare.membership'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+        ], order='start_date desc, id desc')
+
+        available_packages = request.env['pawcare.service.package'].sudo().search([
+            ('active', '=', True),
+        ], order='price asc')
+
+        total_due = sum(
+            inv.amount_residual for inv in invoices
+            if inv.move_type == 'out_invoice' and inv.amount_residual > 0
+        )
+
+        # Check if any online payment provider is configured in Odoo
+        has_online_provider = False
+        if 'payment.provider' in request.env:
+            has_online_provider = bool(request.env['payment.provider'].sudo().search_count([('state', 'in', ('enabled', 'test'))]))
+
+        return request.render('pawcare_portal.portal_my_billing', {
+            'partner': partner,
+            'today': today,
+            'exp_cutoff': exp_cutoff,
+            'invoices': invoices,
+            'payments': payments,
+            'memberships': memberships,
+            'available_packages': available_packages,
+            'total_due': total_due,
+            'has_online_provider': has_online_provider,
+            'clinic': self._get_clinic_info(),
+            'error': kw.get('error'),
+            'success': kw.get('success'),
+            'page_name': 'pawcare_billing',
+        })
+
+    @http.route(['/my/pawcare/memberships/<int:mem_id>/request-renewal'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_membership_renewal(self, mem_id, **post):
+        partner = self._get_partner()
+        mem = request.env['pawcare.membership'].sudo().browse(mem_id).exists()
+        if not mem or mem.partner_id.commercial_partner_id.id != partner.id:
+            raise AccessError(_('You are not authorized to access this membership.'))
+        mem.message_post(body=_('Customer requested membership renewal via portal. Please prepare renewal invoice & confirm payment.'))
+        return request.redirect('/my/pawcare/billing?success=' + quote_plus(f'Renewal request sent for {mem.name}. Clinic staff will share your renewal invoice.'))
+
+    @http.route(['/my/pawcare/packages/<int:pkg_id>/request-purchase'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_request_package_purchase(self, pkg_id, **post):
+        partner = self._get_partner()
+        pkg = request.env['pawcare.service.package'].sudo().browse(pkg_id).exists()
+        if not pkg or not pkg.active:
+            return request.redirect('/my/pawcare/billing?error=' + quote_plus('Selected package is no longer available.'))
+        # Avoid duplicate pending requests for the exact same package
+        existing = request.env['pawcare.membership'].sudo().search([
+            ('partner_id', '=', partner.id),
+            ('package_id', '=', pkg.id),
+            ('state', '=', 'draft'),
+        ], limit=1)
+        if existing:
+            return request.redirect('/my/pawcare/billing?error=' + quote_plus(f'A pending request already exists for {pkg.name} ({existing.name}).'))
+        mem = request.env['pawcare.membership'].sudo().create({
+            'partner_id': partner.id,
+            'package_id': pkg.id,
+            'purchase_date': date.today(),
+            'start_date': date.today(),
+            'total_price': pkg.price,
+            'state': 'draft',
+        })
+        mem.message_post(body=_('Customer requested package purchase via portal. Awaiting payment verification before activation.'))
+        return request.redirect('/my/pawcare/billing?success=' + quote_plus(f'Purchase request {mem.name} created for {pkg.name}. Activation follows verified payment.'))
+
+    # Existing secondary compatibility routes preserved
     @http.route(['/my/pawcare/vaccinations'], type='http', auth='user', website=True)
     def portal_my_vaccinations(self, **kw):
         partner = self._get_partner()
-        vacs = request.env['pawcare.vaccination'].search([('partner_id', 'child_of', partner.id)])
-        return request.render('pawcare_portal.portal_my_vaccinations', {
-            'vaccinations': vacs,
-            'page_name': 'pawcare_vaccinations',
-        })
+        vacs = request.env['pawcare.vaccination'].sudo().search([('partner_id', 'child_of', partner.id)])
+        return request.render('pawcare_portal.portal_my_vaccinations', {'vaccinations': vacs, 'page_name': 'pawcare_vaccinations'})
 
     @http.route(['/my/pawcare/boarding'], type='http', auth='user', website=True)
     def portal_my_boarding(self, **kw):
         partner = self._get_partner()
-        boardings = request.env['pawcare.boarding.booking'].search([('partner_id', 'child_of', partner.id)])
-        return request.render('pawcare_portal.portal_my_boarding', {
-            'boardings': boardings,
-            'page_name': 'pawcare_boarding',
-        })
+        boardings = request.env['pawcare.boarding.booking'].sudo().search([('partner_id', 'child_of', partner.id)])
+        return request.render('pawcare_portal.portal_my_boarding', {'boardings': boardings, 'page_name': 'pawcare_boarding'})
 
     @http.route(['/my/pawcare/prescriptions'], type='http', auth='user', website=True)
     def portal_my_prescriptions(self, **kw):
         partner = self._get_partner()
-        prescriptions = request.env['pawcare.prescription'].search([('partner_id', 'child_of', partner.id)])
-        return request.render('pawcare_portal.portal_my_prescriptions', {
-            'prescriptions': prescriptions,
-            'page_name': 'pawcare_prescriptions',
-        })
+        prescriptions = request.env['pawcare.prescription'].sudo().search([('partner_id', 'child_of', partner.id)])
+        return request.render('pawcare_portal.portal_my_prescriptions', {'prescriptions': prescriptions, 'page_name': 'pawcare_prescriptions'})

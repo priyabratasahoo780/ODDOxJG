@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareBillingUI">
+        <div class="pf-shell">
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div><div class="pf-brand-name">PawCare</div><div class="pf-brand-sub">Complete Pet Care</div></div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}" t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/><span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <header class="pf-topbar">
+                    <div class="papt-page-tabs">
+                        <button t-attf-class="#{state.page === 'dashboard' ? 'active' : ''}" t-on-click="loadDashboard">Billing Dashboard</button>
+                        <button t-attf-class="#{state.page === 'details' ? 'active' : ''}" t-on-click="() => this.openInvoiceDetail()">Invoice Details &amp; Payments</button>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="pf-btn-outline sm" t-on-click="downloadReport"><i class="fa fa-download me-1"/> Download Reports</button>
+                        <button class="pf-btn-primary sm" t-on-click="openCreateInvoice"><i class="fa fa-plus me-1"/> Create Invoice</button>
+                    </div>
+                </header>
+
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3"><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/></div>
+
+                <!-- ==================== PAGE 1: BILLING & PAYMENTS DASHBOARD ==================== -->
+                <t t-if="state.page === 'dashboard'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Billing &amp; Payments</h1>
+                            <p class="pf-subtitle">Invoices, GST tax breakdown, collections, reconciliation &amp; credit notes via Odoo Accounting</p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="viewOverdueOnly">View Overdue</button>
+                            <button class="pf-btn-primary sm" t-on-click="() => this.openPayModal()">Record Payment</button>
+                        </div>
+                    </div>
+
+                    <div t-if="state.loading or !state.dash" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <section class="pbill-kpi-grid mb-3">
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.total_revenue)"/></div><div class="pf-kpi-lbl">Total Revenue</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.amount_collected)"/></div><div class="pf-kpi-lbl">Amount Collected</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-hourglass-half"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.pending_payments)"/></div><div class="pf-kpi-lbl">Pending Payments</div></div></div>
+                            <div class="pf-kpi-card" t-on-click="viewOverdueOnly"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.overdue_count"/></div><div class="pf-kpi-lbl">Overdue (<t t-esc="formatINR(state.dash.kpis.overdue_amount)"/>)</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-pie-chart"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.partial_count"/></div><div class="pf-kpi-lbl">Partially Paid</div></div></div>
+                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-undo"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.refund_amount)"/></div><div class="pf-kpi-lbl">Refunds (<t t-esc="state.dash.kpis.refund_count"/>)</div></div></div>
+                        </section>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-lg-6">
+                                <div class="pf-card h-100">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="pf-section-title mb-0">Revenue Overview</h5>
+                                        <div class="pf-tabs">
+                                            <button t-attf-class="#{state.period === 'daily' ? 'active' : ''}" t-on-click="() => this.setPeriod('daily')">Daily</button>
+                                            <button t-attf-class="#{state.period === 'weekly' ? 'active' : ''}" t-on-click="() => this.setPeriod('weekly')">Weekly</button>
+                                            <button t-attf-class="#{state.period === 'monthly' ? 'active' : ''}" t-on-click="() => this.setPeriod('monthly')">Monthly</button>
+                                        </div>
+                                    </div>
+                                    <div t-if="!state.dash.revenue_chart.length" class="text-center py-5 pf-muted small">No posted revenue in selected period.</div>
+                                    <div class="pbill-rev-bars" t-else="">
+                                        <div t-foreach="state.dash.revenue_chart" t-as="rv" t-key="rv.key" class="pbill-bar-col">
+                                            <div class="pbill-bar-val"><t t-esc="formatINR(rv.amount)"/></div>
+                                            <div class="pbill-bar-track"><div class="pbill-bar-fill" t-attf-style="height:#{rv.pct}%;"/></div>
+                                            <div class="pbill-bar-lbl"><t t-esc="rv.label"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Payment Methods</h5>
+                                    <div t-if="!state.dash.method_chart.length" class="small pf-muted">No recorded payments yet.</div>
+                                    <div class="d-flex flex-column gap-2" t-else="">
+                                        <div t-foreach="state.dash.method_chart" t-as="mc" t-key="mc.label">
+                                            <div class="d-flex justify-content-between small mb-1"><strong><t t-esc="mc.label"/></strong><span><t t-esc="formatINR(mc.amount)"/></span></div>
+                                            <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{mc.pct}%;"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Invoice Status</h5>
+                                    <div t-if="!state.dash.status_chart.length" class="small pf-muted">No invoices yet.</div>
+                                    <div class="d-flex flex-column gap-2" t-else="">
+                                        <div t-foreach="state.dash.status_chart" t-as="sc" t-key="sc.label">
+                                            <div class="d-flex justify-content-between small mb-1"><strong><t t-esc="sc.label"/></strong><span><t t-esc="sc.count"/> (<t t-esc="sc.pct"/>%)</span></div>
+                                            <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{sc.pct}%;"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-lg-6">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Outstanding Overdue Alerts</h5>
+                                    <div t-if="!state.dash.overdue_alerts.length" class="small pf-muted">No overdue invoices.</div>
+                                    <div t-foreach="state.dash.overdue_alerts" t-as="od" t-key="od.id" class="pcrm-msg mb-2 small">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div><strong><t t-esc="od.name"/></strong> — <t t-esc="od.partner_name"/><div class="pf-tiny text-danger">Due <t t-esc="od.due_date"/> · Balance <t t-esc="formatINR(od.amount_residual)"/></div></div>
+                                            <button class="pf-btn-primary sm" t-on-click="() => this.openPayModal(od)">Collect</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Recent Transactions</h5>
+                                    <div t-if="!state.dash.recent_transactions.length" class="small pf-muted">No payments recorded yet.</div>
+                                    <div t-foreach="state.dash.recent_transactions" t-as="tx" t-key="tx.id" class="pcrm-msg mb-2 small">
+                                        <div class="d-flex justify-content-between">
+                                            <strong><t t-esc="tx.partner_name"/></strong>
+                                            <strong style="color:#E96A12;"><t t-esc="formatINR(tx.amount)"/></strong>
+                                        </div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="tx.method"/> · <t t-esc="tx.date"/> <span t-if="tx.tx_ref">· Ref: <t t-esc="tx.tx_ref"/></span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Invoices Table -->
+                        <section class="pf-card">
+                            <div class="pf-filter-bar">
+                                <input type="text" class="pf-select" style="min-width:220px;" placeholder="Search invoice #, parent or pet..." t-att-value="state.search" t-on-input="(ev) => this.onDashFilter('search', ev)"/>
+                                <select class="pf-select" t-att-value="state.statusFilter" t-on-change="(ev) => this.onDashFilter('statusFilter', ev)">
+                                    <option value="all">All Statuses</option>
+                                    <option value="draft">Draft</option>
+                                    <option value="posted">Posted</option>
+                                    <option value="paid">Paid</option>
+                                    <option value="partial">Partially Paid</option>
+                                    <option value="overdue">Overdue</option>
+                                    <option value="credit_note">Credit Note</option>
+                                    <option value="cancelled">Cancelled</option>
+                                </select>
+                                <select class="pf-select" t-att-value="state.methodFilter" t-on-change="(ev) => this.onDashFilter('methodFilter', ev)">
+                                    <option value="all">All Methods</option>
+                                    <option value="cash">Cash</option>
+                                    <option value="upi">UPI</option>
+                                    <option value="card">Card</option>
+                                    <option value="bank">Bank Transfer</option>
+                                </select>
+                                <input type="date" class="pf-select" title="From Date" t-att-value="state.dateFrom" t-on-change="(ev) => this.onDashFilter('dateFrom', ev)"/>
+                                <input type="date" class="pf-select" title="To Date" t-att-value="state.dateTo" t-on-change="(ev) => this.onDashFilter('dateTo', ev)"/>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="pf-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('name')">Invoice #</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('partner_name')">Pet Parent</th>
+                                            <th>Pet</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('invoice_date')">Date</th>
+                                            <th class="sortable" t-on-click="() => this.toggleSort('due_date')">Due Date</th>
+                                            <th class="sortable text-end" t-on-click="() => this.toggleSort('amount_total')">Total</th>
+                                            <th class="text-end">Paid</th>
+                                            <th class="sortable text-end" t-on-click="() => this.toggleSort('amount_residual')">Balance</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-if="!state.dash.rows.length"><td colspan="10" class="text-center py-4 pf-muted">No invoices found.</td></tr>
+                                        <tr t-foreach="state.dash.rows" t-as="inv" t-key="inv.id" style="cursor:pointer;" t-on-click="() => this.openInvoiceDetail(inv.id)">
+                                            <td><strong><t t-esc="inv.name"/></strong></td>
+                                            <td><t t-esc="inv.partner_name"/></td>
+                                            <td><t t-esc="inv.pet_name"/></td>
+                                            <td><t t-esc="inv.invoice_date"/></td>
+                                            <td><t t-esc="inv.due_date"/></td>
+                                            <td class="text-end"><strong><t t-esc="formatINR(inv.amount_total)"/></strong></td>
+                                            <td class="text-end"><t t-esc="formatINR(inv.amount_paid)"/></td>
+                                            <td class="text-end"><t t-esc="formatINR(inv.amount_residual)"/></td>
+                                            <td><span t-attf-class="pf-badge #{statusBadgeCls(inv.status)}"><t t-esc="inv.status_label"/></span></td>
+                                            <td class="text-end" t-on-click.stop="() => {}">
+                                                <div class="pf-actions">
+                                                    <button class="pf-act-btn" title="Open Details" t-on-click="() => this.openInvoiceDetail(inv.id)"><i class="fa fa-eye"/></button>
+                                                    <button class="pf-act-btn" title="Post" t-if="inv.state === 'draft' and state.dash.can_post_or_refund" t-on-click="() => this.postInvoice(inv.id)"><i class="fa fa-check"/></button>
+                                                    <button class="pf-act-btn" title="Record Payment" t-if="inv.state === 'posted' and inv.amount_residual &gt; 0" t-on-click="() => this.openPayModal(inv)"><i class="fa fa-inr"/></button>
+                                                    <button class="pf-act-btn" title="Print PDF" t-on-click="() => this.printPdf(inv.id)"><i class="fa fa-file-pdf-o"/></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="pf-pagination" t-if="state.dash.pagination.total_records">
+                                <span class="small pf-muted">Page <strong><t t-esc="state.dash.pagination.page"/></strong> of <strong><t t-esc="state.dash.pagination.total_pages"/></strong> · <t t-esc="state.dash.pagination.total_records"/> invoices</span>
+                                <div class="d-flex gap-2">
+                                    <button class="pf-btn-outline sm" t-att-disabled="state.dash.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.dash.pagination.page - 1)">← Previous</button>
+                                    <button class="pf-btn-outline sm" t-att-disabled="state.dash.pagination.page &gt;= state.dash.pagination.total_pages" t-on-click="() => this.goPage(state.dash.pagination.page + 1)">Next →</button>
+                                </div>
+                            </div>
+                        </section>
+                    </t>
+                </t>
+
+                <!-- ==================== PAGE 2: INVOICE DETAILS & PAYMENT MANAGEMENT ==================== -->
+                <t t-if="state.page === 'details'">
+                    <div t-if="state.loading or !state.detail" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <div t-elif="!state.detail.invoice" class="pf-card text-center py-5">
+                        <p class="pf-muted mb-3">No customer invoices exist yet.</p>
+                        <button class="pf-btn-primary sm" t-on-click="openCreateInvoice">Create First Invoice</button>
+                    </div>
+                    <t t-else="">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <button class="pf-btn-outline sm" t-on-click="loadDashboard">← Dashboard</button>
+                                <select class="pf-select" t-att-value="String(state.detail.invoice.id)" t-on-change="onSelectInvoiceDropdown">
+                                    <option t-foreach="state.detail.invoices_list" t-as="item" t-key="item.id" t-att-value="String(item.id)">
+                                        <t t-esc="item.name"/> — <t t-esc="item.partner_name"/> (<t t-esc="formatINR(item.amount_total)"/>)
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline sm" t-if="state.detail.invoice.state === 'draft'" t-on-click="openEditDraft"><i class="fa fa-pencil me-1"/> Edit Draft</button>
+                                <button class="pf-btn-primary sm" t-if="state.detail.invoice.state === 'draft' and state.detail.can_post_or_refund" t-on-click="() => this.postInvoice(state.detail.invoice.id)">Post Invoice</button>
+                                <button class="pf-btn-primary sm" t-if="state.detail.invoice.state === 'posted' and state.detail.invoice.amount_residual &gt; 0" t-on-click="() => this.openPayModal(state.detail.invoice)"><i class="fa fa-inr me-1"/> Record Payment</button>
+                                <button class="pf-btn-outline sm" t-on-click="() => this.printPdf(state.detail.invoice.id)"><i class="fa fa-print me-1"/> PDF</button>
+                                <button class="pf-btn-outline sm" t-on-click="() => this.sendInvoice(state.detail.invoice.id)"><i class="fa fa-envelope-o me-1"/> Send</button>
+                                <button class="pf-btn-outline sm" t-if="state.detail.invoice.state === 'posted' and state.detail.invoice.move_type === 'out_invoice' and state.detail.can_post_or_refund" t-on-click="openRefundModal">Credit Note / Refund</button>
+                                <button class="pf-btn-outline sm" t-if="state.detail.invoice.state === 'draft' and state.detail.can_post_or_refund" t-on-click="() => this.cancelInvoice(state.detail.invoice.id)">Cancel</button>
+                            </div>
+                        </div>
+
+                        <section class="pbill-inv-hero mb-3">
+                            <div class="d-flex flex-wrap justify-content-between gap-3">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <h2 class="pf-title mb-0"><t t-esc="state.detail.invoice.name"/></h2>
+                                        <span t-attf-class="pf-badge #{statusBadgeCls(state.detail.invoice.status)}"><t t-esc="state.detail.invoice.status_label"/></span>
+                                    </div>
+                                    <div class="small mb-1"><strong>Pet Parent:</strong> <t t-esc="state.detail.invoice.partner_name"/> · <strong>Pet:</strong> <t t-esc="state.detail.invoice.pet_name"/></div>
+                                    <div class="small pf-muted"><strong>Invoice Date:</strong> <t t-esc="state.detail.invoice.invoice_date"/> · <strong>Due Date:</strong> <t t-esc="state.detail.invoice.due_date"/> · <strong>Service:</strong> <t t-esc="state.detail.invoice.service_type_label"/></div>
+                                    <div class="small pf-muted" t-if="state.detail.invoice.source_ref"><strong>Source Ref:</strong> <t t-esc="state.detail.invoice.source_ref"/></div>
+                                </div>
+                                <div class="pbill-summary-box">
+                                    <div class="pbill-summary-row"><span>Subtotal</span><strong><t t-esc="formatINR(state.detail.invoice.amount_untaxed)"/></strong></div>
+                                    <div class="pbill-summary-row" t-if="state.detail.invoice.discount_total &gt; 0"><span>Discounts</span><span>-<t t-esc="formatINR(state.detail.invoice.discount_total)"/></span></div>
+                                    <div class="pbill-summary-row"><span>GST / Taxes</span><strong><t t-esc="formatINR(state.detail.invoice.amount_tax)"/></strong></div>
+                                    <div class="pbill-summary-row" t-foreach="state.detail.tax_breakdown" t-as="tb" t-key="tb.label"><span class="pf-tiny pf-muted"><t t-esc="tb.label"/></span><span class="pf-tiny"><t t-esc="formatINR(tb.amount)"/></span></div>
+                                    <div class="pbill-summary-row total"><span>Total</span><span><t t-esc="formatINR(state.detail.invoice.amount_total)"/></span></div>
+                                    <div class="pbill-summary-row"><span>Paid</span><span><t t-esc="formatINR(state.detail.invoice.amount_paid)"/></span></div>
+                                    <div class="pbill-summary-row"><span>Balance Due</span><strong style="color:#E96A12;"><t t-esc="formatINR(state.detail.invoice.amount_residual)"/></strong></div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <div class="pf-card mb-3">
+                            <h5 class="pf-section-title mb-2">Invoice Line Items</h5>
+                            <table class="pf-table">
+                                <thead><tr><th>Product / Service</th><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit Price</th><th class="text-end">Disc %</th><th>Tax</th><th class="text-end">Line Total</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="state.detail.lines" t-as="ln" t-key="ln.id">
+                                        <td><strong><t t-esc="ln.product_name"/></strong></td>
+                                        <td><t t-esc="ln.description"/></td>
+                                        <td class="text-end"><t t-esc="ln.quantity"/></td>
+                                        <td class="text-end"><t t-esc="formatINR(ln.price_unit)"/></td>
+                                        <td class="text-end"><t t-esc="ln.discount"/>%</td>
+                                        <td><span class="pf-soft-pill"><t t-esc="ln.tax_names"/></span></td>
+                                        <td class="text-end"><strong><t t-esc="formatINR(ln.price_total)"/></strong></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-lg-6">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Payment Timeline &amp; Refunds</h5>
+                                    <div t-if="!state.detail.payments.length and !state.detail.refunds.length" class="small pf-muted">No payments or credit notes recorded yet.</div>
+                                    <div t-foreach="state.detail.payments" t-as="p" t-key="p.id" class="pbill-timeline-item">
+                                        <div class="d-flex justify-content-between"><strong><t t-esc="p.method"/></strong><strong style="color:#E96A12;"><t t-esc="formatINR(p.amount)"/></strong></div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="p.date"/> <span t-if="p.ref">· Ref: <t t-esc="p.ref"/></span> <span t-if="p.received_by">· By <t t-esc="p.received_by"/></span></div>
+                                    </div>
+                                    <div t-foreach="state.detail.refunds" t-as="rf" t-key="rf.id" class="pbill-timeline-item" style="border-left-color:#E96A12;">
+                                        <div class="d-flex justify-content-between"><strong>Credit Note: <t t-esc="rf.name"/></strong><span class="text-danger">-<t t-esc="formatINR(rf.amount_total)"/></span></div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="rf.invoice_date"/> · <t t-esc="rf.status_label"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Accounting Audit Trail</h5>
+                                    <div t-if="!state.detail.activity.length" class="small pf-muted">No audit messages yet.</div>
+                                    <div t-foreach="state.detail.activity" t-as="a" t-key="a.id" class="pcrm-msg mb-2 small">
+                                        <div><t t-esc="a.body"/></div>
+                                        <div class="pf-tiny pf-muted"><t t-esc="a.author"/> · <t t-esc="a.date"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- Create / Edit Draft Invoice Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showInvModal and state.lookups">
+                    <div class="pf-modal pcrm-modal-lg">
+                        <h5 class="fw-bold mb-3"><t t-esc="state.invForm.id ? 'Edit Draft Invoice' : 'Create Customer Invoice'"/></h5>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-5"><label class="pf-label">Pet Parent *</label><select class="pf-input" t-model="state.invForm.partner_id"><option value="">Select parent...</option><option t-foreach="state.lookups.parents" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Linked Pet</label><select class="pf-input" t-model="state.invForm.pet_id"><option value="">Optional...</option><option t-foreach="filteredPets" t-as="pt" t-key="pt.id" t-att-value="String(pt.id)"><t t-esc="pt.name"/></option></select></div>
+                            <div class="col-md-3"><label class="pf-label">Service Type</label><select class="pf-input" t-model="state.invForm.service_type"><option value="consultation">Consultation</option><option value="vaccination">Vaccination</option><option value="grooming">Grooming</option><option value="boarding">Boarding</option><option value="pharmacy">Pharmacy</option><option value="package">Package</option><option value="membership">Membership</option><option value="other">Other</option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Invoice Date</label><input type="date" class="pf-input" t-model="state.invForm.invoice_date"/></div>
+                            <div class="col-md-4"><label class="pf-label">Due Date</label><input type="date" class="pf-input" t-model="state.invForm.due_date"/></div>
+                            <div class="col-md-4"><label class="pf-label">Source Ref (Unique)</label><input type="text" class="pf-input" placeholder="e.g. APT-00012" t-model="state.invForm.source_ref"/></div>
+                        </div>
+                        <div class="small fw-bold mb-1">Line Items (uses configured Odoo taxes)</div>
+                        <div t-foreach="state.invForm.lines" t-as="ln" t-key="ln_index" class="row g-2 mb-2 align-items-end">
+                            <div class="col-md-3"><select class="pf-input" t-att-value="ln.product_id" t-on-change="(ev) => this.onLineProductChange(ln, ev)"><option value="">Product/Service...</option><option t-foreach="state.lookups.products" t-as="pr" t-key="pr.id" t-att-value="String(pr.id)"><t t-esc="pr.name"/></option></select></div>
+                            <div class="col-md-2"><input type="text" class="pf-input" placeholder="Desc" t-model="ln.description"/></div>
+                            <div class="col-md-1"><input type="number" min="1" class="pf-input" placeholder="Qty" t-model="ln.quantity"/></div>
+                            <div class="col-md-2"><input type="number" min="0" class="pf-input" placeholder="Price" t-model="ln.price_unit"/></div>
+                            <div class="col-md-1"><input type="number" min="0" max="100" class="pf-input" placeholder="%" t-model="ln.discount"/></div>
+                            <div class="col-md-2"><select class="pf-input" t-model="ln.tax_id"><option value="">No Tax</option><option t-foreach="state.lookups.taxes" t-as="t" t-key="t.id" t-att-value="String(t.id)"><t t-esc="t.name"/></option></select></div>
+                            <div class="col-md-1"><button class="pf-act-btn warn" t-on-click="() => this.removeInvoiceLine(ln_index)"><i class="fa fa-trash"/></button></div>
+                        </div>
+                        <button class="pf-btn-outline sm mb-3" t-on-click="addInvoiceLine">+ Add Line</button>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showInvModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitInvoice">Save Draft Invoice</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Record Payment Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showPayModal and state.payTargetMove and state.lookups">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-2">Record Payment — <t t-esc="state.payTargetMove.name"/></h5>
+                        <div class="small pf-muted mb-3">Balance Due: <strong><t t-esc="formatINR(state.payTargetMove.amount_residual)"/></strong></div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="pf-label">Amount (INR) *</label><input type="number" class="pf-input" t-model="state.payForm.amount"/></div>
+                            <div class="col-6"><label class="pf-label">Payment Date *</label><input type="date" class="pf-input" t-model="state.payForm.payment_date"/></div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="pf-label">Journal *</label><select class="pf-input" t-model="state.payForm.journal_id"><option t-foreach="state.lookups.journals" t-as="j" t-key="j.id" t-att-value="String(j.id)"><t t-esc="j.name"/></option></select></div>
+                            <div class="col-6"><label class="pf-label">Method</label><select class="pf-input" t-model="state.payForm.method"><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank Transfer</option><option value="other">Other</option></select></div>
+                        </div>
+                        <div class="mb-2"><label class="pf-label">Transaction / UTR Reference</label><input type="text" class="pf-input" placeholder="Unique ref to prevent duplicates" t-model="state.payForm.tx_ref"/></div>
+                        <div class="mb-3"><label class="pf-label">Notes</label><input type="text" class="pf-input" t-model="state.payForm.notes"/></div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showPayModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitPayment">Confirm &amp; Reconcile</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Credit Note / Refund Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showRefundModal and state.detail and state.detail.invoice">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-2">Issue Credit Note / Refund</h5>
+                        <div class="small pf-muted mb-3">Invoice <strong><t t-esc="state.detail.invoice.name"/></strong> (<t t-esc="formatINR(state.detail.invoice.amount_total)"/>) will remain preserved in Accounting.</div>
+                        <div class="mb-3"><label class="pf-label">Reason for Credit Note *</label><textarea class="pf-input" rows="3" t-model="state.refundReason" placeholder="Enter reason for audit log..."/></div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showRefundModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitRefund">Post Credit Note</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

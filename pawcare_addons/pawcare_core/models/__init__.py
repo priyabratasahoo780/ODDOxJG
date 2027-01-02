@@ -5,4 +5,5 @@ from . import pawcare_room
 from . import pawcare_staff
 from . import pawcare_enquiry
 from . import crm_lead
+from . import account_move
 from . import res_config_settings

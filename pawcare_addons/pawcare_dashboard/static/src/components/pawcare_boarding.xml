@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareBoardingUI">
+        <div class="pf-shell">
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div><div class="pf-brand-name">PawCare</div><div class="pf-brand-sub">Complete Pet Care</div></div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}" t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/><span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <header class="pf-topbar">
+                    <div class="papt-page-tabs">
+                        <button t-attf-class="#{state.page === 'board' ? 'active' : ''}" t-on-click="() => this.switchPage('board')"><i class="fa fa-th-large me-1"/> Kennel Board</button>
+                        <button t-attf-class="#{state.page === 'bookings' ? 'active' : ''}" t-on-click="() => this.switchPage('bookings')"><i class="fa fa-list me-1"/> Boarding Bookings</button>
+                    </div>
+                    <button class="pf-btn-primary sm" t-on-click="() => this.openNewBooking('')"><i class="fa fa-plus me-1"/> New Boarding Booking</button>
+                </header>
+
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3"><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/></div>
+
+                <!-- ==================== PAGE 1: KENNEL BOARD ==================== -->
+                <t t-if="state.page === 'board'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Kennel Board</h1>
+                            <p class="pf-subtitle">Monitor kennel availability and manage pet accommodation · Occupancy: <strong><t t-esc="state.boardKpis.occupancy_pct"/>%</strong></p>
+                        </div>
+                    </div>
+
+                    <section class="papt-summary-grid mb-3">
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-home"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.total"/></div><div class="pf-kpi-lbl">Total Kennels</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-bed"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.occupied"/></div><div class="pf-kpi-lbl">Occupied</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.available"/></div><div class="pf-kpi-lbl">Available</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.reserved"/></div><div class="pf-kpi-lbl">Reserved</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-tint"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.cleaning"/></div><div class="pf-kpi-lbl">Cleaning</div></div></div>
+                    </section>
+
+                    <section class="pf-card py-2 mb-3">
+                        <div class="pf-filter-bar mb-0">
+                            <input type="text" class="pf-select" placeholder="Filter by pet name..." t-model="state.kSearchPet" t-on-input="loadBoard"/>
+                            <select class="pf-select" t-model="state.kFilterType" t-on-change="loadBoard"><option value="all">All Types</option><option value="dog">Dog Kennels</option><option value="cat">Cat Kennels</option></select>
+                            <select class="pf-select" t-model="state.kFilterStatus" t-on-change="loadBoard"><option value="all">All Status</option><option value="available">Available</option><option value="occupied">Occupied</option><option value="reserved">Reserved</option><option value="cleaning">Cleaning</option><option value="maintenance">Maintenance</option></select>
+                        </div>
+                    </section>
+
+                    <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <h5 class="pf-section-title" t-if="state.dogKennels.length"><i class="fa fa-paw me-2"/>Dog Kennels (<t t-esc="state.dogKennels.length"/>)</h5>
+                        <div class="pbrd-grid mb-4" t-if="state.dogKennels.length">
+                            <div t-foreach="state.dogKennels" t-as="k" t-key="k.id" t-attf-class="pbrd-card #{k.status}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong><t t-esc="k.name"/></strong>
+                                    <span t-attf-class="pf-badge #{kennelBadgeCls(k.status)}"><t t-esc="k.status"/></span>
+                                </div>
+                                <div class="pf-tiny pf-muted mb-2"><t t-esc="k.code"/> · <t t-esc="k.size"/></div>
+                                <t t-if="k.booking_id">
+                                    <div class="d-flex align-items-center gap-2 mb-2" style="cursor:pointer;" t-on-click="() => this.openDetail(k.booking_id)">
+                                        <img class="pf-table-photo" t-att-src="petPhoto(k)" alt=""/>
+                                        <div>
+                                            <strong class="small"><t t-esc="k.pet_name"/></strong>
+                                            <div class="pf-tiny pf-muted"><t t-esc="k.partner_name"/></div>
+                                        </div>
+                                    </div>
+                                    <div class="pf-tiny pf-muted mb-2"><t t-esc="k.check_in_date"/> → <t t-esc="k.check_out_date"/></div>
+                                </t>
+                                <div t-else="" class="small pf-muted py-3 text-center">Ready for guest</div>
+                                <div class="d-flex flex-wrap gap-1 mt-auto">
+                                    <button t-if="k.booking_id" class="pf-btn-outline sm flex-grow-1" t-on-click="() => this.openDetail(k.booking_id)">View Stay</button>
+                                    <button t-if="k.status === 'available'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.openNewBooking(k.id)">Assign Pet</button>
+                                    <button t-if="k.status === 'cleaning' or k.status === 'maintenance'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.setKennelStatus(k.id, 'available')">Mark Available</button>
+                                    <button t-if="k.status === 'available'" class="pf-act-btn" title="Start Cleaning" t-on-click="() => this.setKennelStatus(k.id, 'cleaning')"><i class="fa fa-tint"/></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="pf-section-title" t-if="state.catKennels.length"><i class="fa fa-star me-2"/>Cat Kennels (<t t-esc="state.catKennels.length"/>)</h5>
+                        <div class="pbrd-grid" t-if="state.catKennels.length">
+                            <div t-foreach="state.catKennels" t-as="k" t-key="k.id" t-attf-class="pbrd-card #{k.status}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong><t t-esc="k.name"/></strong>
+                                    <span t-attf-class="pf-badge #{kennelBadgeCls(k.status)}"><t t-esc="k.status"/></span>
+                                </div>
+                                <div class="pf-tiny pf-muted mb-2"><t t-esc="k.code"/> · <t t-esc="k.size"/></div>
+                                <t t-if="k.booking_id">
+                                    <div class="d-flex align-items-center gap-2 mb-2" style="cursor:pointer;" t-on-click="() => this.openDetail(k.booking_id)">
+                                        <img class="pf-table-photo" t-att-src="petPhoto(k)" alt=""/>
+                                        <div><strong class="small"><t t-esc="k.pet_name"/></strong><div class="pf-tiny pf-muted"><t t-esc="k.partner_name"/></div></div>
+                                    </div>
+                                    <div class="pf-tiny pf-muted mb-2"><t t-esc="k.check_in_date"/> → <t t-esc="k.check_out_date"/></div>
+                                </t>
+                                <div t-else="" class="small pf-muted py-3 text-center">Ready for guest</div>
+                                <div class="d-flex flex-wrap gap-1 mt-auto">
+                                    <button t-if="k.booking_id" class="pf-btn-outline sm flex-grow-1" t-on-click="() => this.openDetail(k.booking_id)">View Stay</button>
+                                    <button t-if="k.status === 'available'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.openNewBooking(k.id)">Assign Pet</button>
+                                    <button t-if="k.status === 'cleaning' or k.status === 'maintenance'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.setKennelStatus(k.id, 'available')">Mark Available</button>
+                                    <button t-if="k.status === 'available'" class="pf-act-btn" title="Start Cleaning" t-on-click="() => this.setKennelStatus(k.id, 'cleaning')"><i class="fa fa-tint"/></button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- ==================== PAGE 2: BOARDING BOOKINGS ==================== -->
+                <t t-if="state.page === 'bookings'">
+                    <div class="pf-header">
+                        <div><h1 class="pf-title">Boarding Bookings</h1><p class="pf-subtitle">Manage pet stays, reservations and check-in/check-out</p></div>
+                        <button class="pf-btn-outline sm" t-on-click="exportCsv"><i class="fa fa-download me-1"/> Export</button>
+                    </div>
+
+                    <section class="papt-summary-grid mb-3">
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-list"/></div><div><div class="pf-kpi-val"><t t-esc="state.bookKpis.total"/></div><div class="pf-kpi-lbl">Total Bookings</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-bed"/></div><div><div class="pf-kpi-val"><t t-esc="state.bookKpis.boarding"/></div><div class="pf-kpi-lbl">Currently Boarding</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-sign-in"/></div><div><div class="pf-kpi-val"><t t-esc="state.bookKpis.arrivals_today"/></div><div class="pf-kpi-lbl">Arrivals Today</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-sign-out"/></div><div><div class="pf-kpi-val"><t t-esc="state.bookKpis.checkouts_today"/></div><div class="pf-kpi-lbl">Check-outs Today</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.bookKpis.upcoming"/></div><div class="pf-kpi-lbl">Upcoming</div></div></div>
+                    </section>
+
+                    <section class="pf-card">
+                        <div class="pf-filter-bar">
+                            <input type="text" class="pf-select" placeholder="Search ID, pet, parent, phone..." t-att-value="state.search" t-on-input="(ev) => this.onBFilter('search', ev)"/>
+                            <select class="pf-select" t-att-value="state.bState" t-on-change="(ev) => this.onBFilter('bState', ev)"><option value="all">All Status</option><option value="draft">Enquiry</option><option value="reserved">Reserved</option><option value="confirmed">Confirmed</option><option value="checked_in">Checked In</option><option value="checked_out">Checked Out</option><option value="cancelled">Cancelled</option></select>
+                            <select class="pf-select" t-att-value="state.bKennelType" t-on-change="(ev) => this.onBFilter('bKennelType', ev)"><option value="all">All Kennels</option><option value="dog">Dog</option><option value="cat">Cat</option></select>
+                            <select class="pf-select" t-att-value="state.bPayStatus" t-on-change="(ev) => this.onBFilter('bPayStatus', ev)"><option value="all">All Payments</option><option value="paid">Paid</option><option value="partial">Partial</option><option value="unpaid">Unpaid</option></select>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="pf-table">
+                                <thead><tr><th class="sortable" t-on-click="() => this.toggleSort('name')">ID</th><th>Photo</th><th>Pet</th><th>Parent</th><th>Check-in</th><th>Check-out</th><th>Nights</th><th>Kennel</th><th>50% Adv.</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.bookRows.length"><td colspan="11" class="text-center py-4 pf-muted">No boarding bookings found.</td></tr>
+                                    <tr t-foreach="state.bookRows" t-as="r" t-key="r.id">
+                                        <td><span class="pf-soft-pill"><t t-esc="r.name"/></span></td>
+                                        <td><img class="pf-table-photo" t-att-src="petPhoto(r)" alt=""/></td>
+                                        <td><strong><t t-esc="r.pet_name"/></strong><div class="pf-tiny pf-muted"><t t-esc="r.pet_species"/></div></td>
+                                        <td><t t-esc="r.partner_name"/></td>
+                                        <td><t t-esc="r.check_in_date"/></td>
+                                        <td><t t-esc="r.check_out_date"/></td>
+                                        <td><t t-esc="r.nights"/></td>
+                                        <td><t t-esc="r.kennel_name"/></td>
+                                        <td><t t-esc="formatINR(r.advance_required)"/></td>
+                                        <td><span t-attf-class="pf-badge #{kennelBadgeCls(r.state === 'checked_in' ? 'occupied' : (r.state === 'checked_out' ? 'available' : 'reserved'))}"><t t-esc="r.state_label"/></span></td>
+                                        <td class="text-end">
+                                            <div class="pf-actions">
+                                                <button class="pf-act-btn" title="Details &amp; Care" t-on-click="() => this.openDetail(r.id)"><i class="fa fa-eye"/></button>
+                                                <button class="pf-act-btn" title="Edit" t-on-click="() => this.openEditBooking(r)"><i class="fa fa-pencil"/></button>
+                                                <button t-if="r.state === 'reserved' or r.state === 'confirmed'" class="pf-act-btn ok" title="Check In" t-on-click="() => this.doTransition(r.id, 'check_in')"><i class="fa fa-sign-in"/></button>
+                                                <button t-if="r.state === 'checked_in'" class="pf-act-btn ok" title="Check Out" t-on-click="() => this.doTransition(r.id, 'check_out')"><i class="fa fa-sign-out"/></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== PAGE 3: BOARDING DETAILS & CARE ==================== -->
+                <t t-if="state.page === 'detail'">
+                    <div t-if="state.loading or !state.detail" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <t t-set="bk" t-value="state.detail"/>
+                        <div class="pf-header">
+                            <div>
+                                <button class="pf-back-link" t-on-click="() => this.switchPage('board')">← Back to Kennel Board</button>
+                                <h1 class="pf-title"><t t-esc="bk.name"/> — <t t-esc="bk.pet_name"/> (<t t-esc="bk.kennel_name"/>)</h1>
+                                <p class="pf-subtitle"><t t-esc="bk.check_in_date"/> → <t t-esc="bk.check_out_date"/> · <t t-esc="bk.nights"/> nights · Total <t t-esc="formatINR(bk.total_amount)"/> · Due <t t-esc="formatINR(bk.outstanding_amount)"/></p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline sm" t-on-click="() => this.openPetProfile(bk.pet_id)">Pet Profile</button>
+                                <button t-if="bk.state === 'reserved'" class="pf-btn-outline sm" t-on-click="() => this.doTransition(bk.id, 'confirm', true)">Confirm</button>
+                                <button t-if="bk.state === 'reserved' or bk.state === 'confirmed'" class="pf-btn-outline sm" t-on-click="() => this.doTransition(bk.id, 'check_in', true)">Check In</button>
+                                <button t-if="bk.state === 'checked_in'" class="pf-btn-primary sm" t-on-click="() => this.doTransition(bk.id, 'check_out', true)">Check Out</button>
+                                <button class="pf-btn-outline sm" t-on-click="generateInvoice"><t t-esc="bk.invoice_name || 'Generate Invoice'"/></button>
+                            </div>
+                        </div>
+
+                        <div class="pf-tabs mb-3">
+                            <button t-attf-class="#{state.detailTab === 'overview' ? 'active' : ''}" t-on-click="() => state.detailTab = 'overview'">Stay Overview</button>
+                            <button t-attf-class="#{state.detailTab === 'checklist' ? 'active' : ''}" t-on-click="() => state.detailTab = 'checklist'">Daily Care Checklist</button>
+                            <button t-attf-class="#{state.detailTab === 'feeding' ? 'active' : ''}" t-on-click="() => state.detailTab = 'feeding'">Feeding &amp; Medication</button>
+                            <button t-attf-class="#{state.detailTab === 'health' ? 'active' : ''}" t-on-click="() => state.detailTab = 'health'">Health Updates</button>
+                            <button t-attf-class="#{state.detailTab === 'photos' ? 'active' : ''}" t-on-click="() => state.detailTab = 'photos'">Photos (<t t-esc="state.photos.length"/>)</button>
+                            <button t-attf-class="#{state.detailTab === 'timeline' ? 'active' : ''}" t-on-click="() => state.detailTab = 'timeline'">Activity Timeline</button>
+                        </div>
+
+                        <div t-if="state.detailTab === 'overview'" class="row g-3">
+                            <div class="col-md-7"><div class="pf-card">
+                                <h5 class="pf-section-title mb-2">Stay &amp; Payment Summary</h5>
+                                <div class="pcrm-info-grid">
+                                    <div><strong>Pet:</strong> <t t-esc="bk.pet_name"/> (<t t-esc="bk.pet_species"/>)</div>
+                                    <div><strong>Parent:</strong> <t t-esc="bk.partner_name"/> (<t t-esc="bk.partner_phone"/>)</div>
+                                    <div><strong>Emergency Contact:</strong> <t t-esc="bk.emergency_contact || '—'"/></div>
+                                    <div><strong>Caretaker:</strong> <t t-esc="bk.caretaker_name"/></div>
+                                    <div><strong>Total Charge:</strong> <t t-esc="formatINR(bk.total_amount)"/></div>
+                                    <div><strong>50% Advance:</strong> <t t-esc="formatINR(bk.advance_required)"/></div>
+                                    <div><strong>Paid:</strong> <t t-esc="formatINR(bk.paid_amount)"/></div>
+                                    <div><strong>Outstanding:</strong> <strong class="text-danger"><t t-esc="formatINR(bk.outstanding_amount)"/></strong></div>
+                                </div>
+                            </div></div>
+                            <div class="col-md-5"><div class="pf-card">
+                                <h5 class="pf-section-title mb-2">Change Kennel</h5>
+                                <div class="d-flex gap-2">
+                                    <select class="pf-input" t-model="state.newKennelId">
+                                        <option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="String(k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option>
+                                    </select>
+                                    <button class="pf-btn-primary sm" t-on-click="applyChangeKennel">Apply</button>
+                                </div>
+                            </div></div>
+                        </div>
+
+                        <div t-if="state.detailTab === 'checklist'" class="pf-card">
+                            <div t-if="!state.tasks.length" class="small pf-muted py-3">No daily checklists generated yet.</div>
+                            <table class="pf-table" t-if="state.tasks.length">
+                                <thead><tr><th>Date</th><th>AM Feed</th><th>PM Feed</th><th>Evening</th><th>Walk</th><th>Cleaned</th><th>Toilet</th><th>Meds</th><th>Water</th><th>Updated</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="state.tasks" t-as="t" t-key="t.id">
+                                        <td><strong><t t-esc="t.task_date"/></strong></td>
+                                        <td><input type="checkbox" t-att-checked="t.morning_feeding" t-on-change="() => this.toggleTask(t, 'morning_feeding')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.afternoon_feeding" t-on-change="() => this.toggleTask(t, 'afternoon_feeding')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.evening_feeding" t-on-change="() => this.toggleTask(t, 'evening_feeding')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.morning_walk" t-on-change="() => this.toggleTask(t, 'morning_walk')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.kennel_cleaned" t-on-change="() => this.toggleTask(t, 'kennel_cleaned')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.toilet_checked" t-on-change="() => this.toggleTask(t, 'toilet_checked')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.medication_given" t-on-change="() => this.toggleTask(t, 'medication_given')"/></td>
+                                        <td><input type="checkbox" t-att-checked="t.water_check" t-on-change="() => this.toggleTask(t, 'water_check')"/></td>
+                                        <td class="pf-tiny pf-muted"><t t-esc="t.updated_by || '—'"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div t-if="state.detailTab === 'feeding'" class="pf-card">
+                            <h5 class="pf-section-title mb-2">Feeding &amp; Vet-Approved Medication Instructions</h5>
+                            <p class="small"><strong>Special Diet:</strong> <t t-esc="bk.special_diet || 'Standard clinic diet'"/></p>
+                            <p class="small"><strong>Allergies:</strong> <span class="text-danger"><t t-esc="bk.pet_allergies || 'None recorded'"/></span></p>
+                            <p class="small mb-0"><strong>Medication Instructions:</strong> <t t-esc="bk.medication_instructions || 'None prescribed'"/></p>
+                        </div>
+
+                        <div t-if="state.detailTab === 'health'" class="pf-card">
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-2"><select class="pf-input" t-model="state.healthForm.appetite"><option value="normal">Normal Appetite</option><option value="reduced">Reduced</option><option value="none">Not Eating</option></select></div>
+                                <div class="col-md-2"><select class="pf-input" t-model="state.healthForm.activity_level"><option value="active">Active</option><option value="calm">Calm</option><option value="lethargic">Lethargic</option></select></div>
+                                <div class="col-md-4"><input type="text" class="pf-input" placeholder="Behaviour / symptoms observed..." t-model="state.healthForm.symptoms"/></div>
+                                <div class="col-md-2 d-flex align-items-center"><label class="pf-check-wrap pb-0"><input type="checkbox" t-model="state.healthForm.escalated_to_vet"/><span>Escalate to Vet</span></label></div>
+                                <div class="col-md-2"><button class="pf-btn-primary sm w-100" t-on-click="submitHealthLog">Log Update</button></div>
+                            </div>
+                            <div t-foreach="state.healthLogs" t-as="h" t-key="h.id" class="pcrm-msg mb-2">
+                                <div class="d-flex justify-content-between pf-tiny pf-muted"><strong><t t-esc="h.logged_by"/></strong><span><t t-esc="h.date"/></span></div>
+                                <div class="small">Appetite: <strong><t t-esc="h.appetite"/></strong> · Activity: <strong><t t-esc="h.activity_level"/></strong> <span t-if="h.escalated_to_vet" class="pf-badge pf-badge-danger ms-1">Escalated to Vet</span></div>
+                                <div class="small" t-if="h.symptoms"><t t-esc="h.symptoms"/></div>
+                            </div>
+                        </div>
+
+                        <div t-if="state.detailTab === 'photos'" class="pf-card">
+                            <div class="d-flex gap-2 mb-3">
+                                <input type="text" class="pf-input" placeholder="Caption (e.g. Happy morning walk!)" t-model="state.photoCaption"/>
+                                <label class="pf-btn-primary sm mb-0 text-nowrap" style="cursor:pointer;">Upload Photo<input type="file" accept="image/*" hidden="hidden" t-on-change="onPhotoUpload"/></label>
+                            </div>
+                            <div class="row g-3">
+                                <div t-foreach="state.photos" t-as="ph" t-key="ph.id" class="col-md-3">
+                                    <div class="pbrd-photo-card">
+                                        <img t-att-src="boardingPhotoUrl(ph.id)" alt="Daily Photo"/>
+                                        <div class="p-2 small"><strong><t t-esc="ph.caption"/></strong><div class="pf-tiny pf-muted"><t t-esc="ph.uploaded_at"/> · <t t-esc="ph.uploaded_by"/></div></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div t-if="state.detailTab === 'timeline'" class="pf-card">
+                            <div t-foreach="state.timeline" t-as="m" t-key="m.id" class="pcrm-msg mb-2">
+                                <div class="d-flex justify-content-between pf-tiny pf-muted"><strong><t t-esc="m.author"/></strong><span><t t-esc="m.date"/></span></div>
+                                <div class="small"><t t-esc="m.body"/></div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- Booking Create / Edit Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showBookingModal">
+                    <div class="pf-modal pcrm-modal-lg">
+                        <h5 class="fw-bold mb-3"><t t-esc="state.form.id ? 'Edit Boarding Booking' : 'New Boarding Booking'"/></h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.form.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.species"/> · <t t-esc="p.partner_name"/>)</option></select></div>
+                            <div class="col-md-6"><label class="pf-label">Compatible Kennel *</label><select class="pf-input" t-model="state.form.kennel_id"><option value="">Select kennel...</option><option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="String(k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Check-in Date *</label><input type="date" class="pf-input" t-model="state.form.check_in_date"/></div>
+                            <div class="col-md-4"><label class="pf-label">Check-out Date *</label><input type="date" class="pf-input" t-model="state.form.check_out_date"/></div>
+                            <div class="col-md-4"><label class="pf-label">Caretaker</label><select class="pf-input" t-model="state.form.caretaker_id"><option value="">Unassigned</option><option t-foreach="state.meta.caretakers" t-as="c" t-key="c.id" t-att-value="String(c.id)"><t t-esc="c.name"/></option></select></div>
+                            <div class="col-md-12">
+                                <div class="pf-readonly-box">
+                                    <t t-esc="estimatedCharges.nights"/> night(s) × ₹<t t-esc="state.form.nightly_rate"/> = <strong><t t-esc="formatINR(estimatedCharges.total)"/></strong> · 50% Advance: <strong><t t-esc="formatINR(estimatedCharges.advance)"/></strong>
+                                </div>
+                            </div>
+                            <div class="col-md-6"><label class="pf-label">Special Diet</label><textarea class="pf-input" rows="2" t-model="state.form.special_diet"/></div>
+                            <div class="col-md-6"><label class="pf-label">Medication Instructions</label><textarea class="pf-input" rows="2" t-model="state.form.medication_instructions"/></div>
+                            <div class="col-md-6"><label class="pf-label">Emergency Contact</label><input type="text" class="pf-input" t-model="state.form.emergency_contact"/></div>
+                            <div class="col-md-6 d-flex align-items-end"><label class="pf-check-wrap" t-if="state.meta.is_manager"><input type="checkbox" t-model="state.form.advance_override"/><span>Manager Advance Override</span></label></div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showBookingModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitBooking"><t t-esc="state.form.id ? 'Update Booking' : 'Save Reservation'"/></button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

@@ -14,6 +14,18 @@ class PawcarePrescription(models.Model):
     partner_id = fields.Many2one('res.partner', string='Pet Parent', required=True, index=True)
     vet_id = fields.Many2one('pawcare.staff', string='Prescribing Vet', required=True, domain=[('role', '=', 'vet')])
     prescription_date = fields.Date(string='Date', default=fields.Date.context_today, required=True)
+    state = fields.Selection(
+        [
+            ('draft', 'Draft'),
+            ('active', 'Active'),
+            ('dispensed', 'Dispensed'),
+            ('cancelled', 'Cancelled'),
+        ],
+        string='Status',
+        default='active',
+        required=True,
+        tracking=True,
+    )
     line_ids = fields.One2many('pawcare.prescription.line', 'prescription_id', string='Medicines')
     notes = fields.Text(string='Instructions / Notes')
 
@@ -36,4 +48,18 @@ class PawcarePrescriptionLine(models.Model):
     dosage = fields.Char(string='Dosage', required=True, help='e.g. 1 tablet, 5 ml')
     frequency = fields.Char(string='Frequency', required=True, help='e.g. Twice daily (BD)')
     duration = fields.Char(string='Duration', required=True, help='e.g. 7 days')
+    route = fields.Selection(
+        [
+            ('oral', 'Oral'),
+            ('topical', 'Topical'),
+            ('injection', 'Injection'),
+            ('eye_drops', 'Eye Drops'),
+            ('ear_drops', 'Ear Drops'),
+            ('inhalation', 'Inhalation'),
+            ('other', 'Other'),
+        ],
+        string='Route',
+        default='oral',
+        required=True,
+    )
     instructions = fields.Char(string='Notes', help='e.g. After meals')

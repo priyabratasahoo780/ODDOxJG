@@ -3,7 +3,7 @@
     <data noupdate="1">
         <!-- 5 Boarding Reservations (non-overlapping, species-matched kennels) -->
         <record id="brd_01" model="pawcare.boarding.booking">
-            <field name="pet_id" ref="pawcare_core.pet_03"/><field name="partner_id" ref="pawcare_core.parent_02"/>
+            <field name="pet_id" ref="pawcare_core.pet_02"/><field name="partner_id" ref="pawcare_core.parent_01"/>
             <field name="kennel_id" ref="kennel_dog_1"/><field name="caretaker_id" ref="pawcare_core.staff_caretaker_1"/>
             <field name="check_in_date" eval="DateTime.today().strftime('%Y-%m-%d')"/>
             <field name="check_out_date" eval="(DateTime.today() + relativedelta(days=4)).strftime('%Y-%m-%d')"/>
@@ -17,7 +17,7 @@
             <field name="state">checked_in</field>
         </record>
         <record id="brd_03" model="pawcare.boarding.booking">
-            <field name="pet_id" ref="pawcare_core.pet_02"/><field name="partner_id" ref="pawcare_core.parent_01"/>
+            <field name="pet_id" ref="pawcare_core.pet_04"/><field name="partner_id" ref="pawcare_core.parent_03"/>
             <field name="kennel_id" ref="kennel_cat_1"/><field name="caretaker_id" ref="pawcare_core.staff_caretaker_2"/>
             <field name="check_in_date" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d')"/>
             <field name="check_out_date" eval="(DateTime.today() + relativedelta(days=5)).strftime('%Y-%m-%d')"/>
@@ -31,7 +31,7 @@
             <field name="state">reserved</field>
         </record>
         <record id="brd_05" model="pawcare.boarding.booking">
-            <field name="pet_id" ref="pawcare_core.pet_09"/><field name="partner_id" ref="pawcare_core.parent_07"/>
+            <field name="pet_id" ref="pawcare_core.pet_03"/><field name="partner_id" ref="pawcare_core.parent_02"/>
             <field name="kennel_id" ref="kennel_cat_3"/><field name="caretaker_id" ref="pawcare_core.staff_caretaker_2"/>
             <field name="check_in_date" eval="(DateTime.today() - relativedelta(days=5)).strftime('%Y-%m-%d')"/>
             <field name="check_out_date" eval="(DateTime.today() - relativedelta(days=2)).strftime('%Y-%m-%d')"/>

@@ -33,8 +33,9 @@ class PawcareBoardingBooking(models.Model):
     task_ids = fields.One2many('pawcare.boarding.task', 'booking_id', string='Daily Care Checklist')
     state = fields.Selection(
         [
-            ('draft', 'Draft'),
+            ('draft', 'Enquiry'),
             ('reserved', 'Reserved'),
+            ('confirmed', 'Confirmed'),
             ('checked_in', 'Checked In'),
             ('checked_out', 'Checked Out'),
             ('cancelled', 'Cancelled'),
@@ -45,6 +46,10 @@ class PawcareBoardingBooking(models.Model):
         tracking=True,
         index=True,
     )
+    emergency_contact = fields.Char(string='Emergency Contact')
+    advance_override = fields.Boolean(string='Manager Advance Override', default=False, tracking=True)
+    health_log_ids = fields.One2many('pawcare.boarding.health.log', 'booking_id', string='Health Updates')
+    photo_ids = fields.One2many('pawcare.boarding.photo', 'booking_id', string='Daily Photos')
     reminder_sent = fields.Boolean(string='Check-In Reminder Sent', default=False)
     checkout_reminder_sent = fields.Boolean(string='Check-Out Reminder Sent', default=False)
     notes = fields.Text(string='Notes')
@@ -101,7 +106,7 @@ class PawcareBoardingBooking(models.Model):
             overlap = self.search([
                 ('id', '!=', rec.id),
                 ('kennel_id', '=', rec.kennel_id.id),
-                ('state', 'in', ('reserved', 'checked_in')),
+                ('state', 'in', ('reserved', 'confirmed', 'checked_in')),
                 ('check_in_date', '<', rec.check_out_date),
                 ('check_out_date', '>', rec.check_in_date),
             ], limit=1)
@@ -231,15 +236,47 @@ class PawcareBoardingTask(models.Model):
     task_date = fields.Date(string='Date', required=True)
     caretaker_id = fields.Many2one('pawcare.staff', string='Caretaker', domain=[('role', '=', 'caretaker')])
     morning_feeding = fields.Boolean(string='Morning Feeding')
+    afternoon_feeding = fields.Boolean(string='Afternoon Feeding')
     evening_feeding = fields.Boolean(string='Evening Feeding')
-    morning_walk = fields.Boolean(string='Morning Walk (Dogs)')
+    morning_walk = fields.Boolean(string='Exercise / Playtime / Walk')
+    kennel_cleaned = fields.Boolean(string='Kennel Cleaned')
+    toilet_checked = fields.Boolean(string='Toilet Routine Checked')
     medication_given = fields.Boolean(string='Medication Given')
     water_check = fields.Boolean(string='Fresh Water Check')
-    health_observation = fields.Text(string='Health Observation')
+    health_observation = fields.Text(string='Health / Behaviour Observation')
     daily_photo = fields.Image(string='Daily Photo Update', max_width=1024, max_height=1024)
+    updated_by_id = fields.Many2one('res.users', string='Last Updated By', readonly=True)
+    updated_at = fields.Datetime(string='Last Updated At', readonly=True)
     is_completed = fields.Boolean(string='Day Completed', compute='_compute_is_completed', store=True)
 
     @api.depends('morning_feeding', 'evening_feeding', 'morning_walk', 'water_check')
     def _compute_is_completed(self):
         for rec in self:
             rec.is_completed = bool(rec.morning_feeding and rec.evening_feeding and rec.morning_walk and rec.water_check)
+
+
+class PawcareBoardingHealthLog(models.Model):
+    _name = 'pawcare.boarding.health.log'
+    _description = 'Boarding Daily Health Update'
+    _order = 'log_datetime desc'
+
+    booking_id = fields.Many2one('pawcare.boarding.booking', required=True, ondelete='cascade')
+    log_datetime = fields.Datetime(default=fields.Datetime.now, required=True)
+    appetite = fields.Selection([('normal', 'Normal'), ('reduced', 'Reduced'), ('none', 'Not Eating')], default='normal')
+    activity_level = fields.Selection([('active', 'Active'), ('calm', 'Calm'), ('lethargic', 'Lethargic')], default='active')
+    behaviour = fields.Char(string='Behaviour')
+    symptoms = fields.Text(string='Symptoms / Concerns')
+    escalated_to_vet = fields.Boolean(string='Escalated to Vet', default=False)
+    logged_by_id = fields.Many2one('res.users', default=lambda self: self.env.user, readonly=True)
+
+
+class PawcareBoardingPhoto(models.Model):
+    _name = 'pawcare.boarding.photo'
+    _description = 'Boarding Daily Photo Update'
+    _order = 'uploaded_at desc'
+
+    booking_id = fields.Many2one('pawcare.boarding.booking', required=True, ondelete='cascade')
+    image = fields.Image(string='Photo', max_width=1024, max_height=1024, required=True)
+    caption = fields.Char(string='Caption')
+    uploaded_at = fields.Datetime(default=fields.Datetime.now, readonly=True)
+    uploaded_by_id = fields.Many2one('res.users', default=lambda self: self.env.user, readonly=True)

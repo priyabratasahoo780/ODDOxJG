@@ -78,6 +78,12 @@
                     </div>
                 </header>
 
+                <!-- Error State -->
+                <div t-if="state.errorMessage" class="alert alert-danger rounded-4 d-flex justify-content-between align-items-center mb-3" role="alert">
+                    <span><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/></span>
+                    <button class="btn btn-sm btn-outline-danger" t-on-click="() => this.loadData()">Retry</button>
+                </div>
+
                 <!-- Loading Spinner -->
                 <div t-if="state.loading" class="text-center py-5">
                     <div class="spinner-border" style="color: #F97316;" role="status"/>
@@ -124,14 +130,15 @@
                             </div>
                         </div>
 
-                        <div class="pc-kpi-card" t-on-click="() => this.openAction('account.move', 'Posted Invoices', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted']])">
+                        <div class="pc-kpi-card" t-on-click="() => state.data.can_view_financial ? this.openAction('account.move', 'Posted Invoices', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted']]) : null">
                             <div class="pc-kpi-icon"><i class="fa fa-inr"/></div>
                             <div class="pc-kpi-body">
-                                <div class="pc-kpi-val"><t t-esc="formatINR(state.data.kpis.todays_revenue)"/></div>
+                                <div class="pc-kpi-val"><t t-esc="state.data.can_view_financial ? formatINR(state.data.kpis.todays_revenue) : 'Restricted'"/></div>
                                 <div class="pc-kpi-lbl">Today's Revenue</div>
-                                <div t-attf-class="pc-kpi-trend #{state.data.kpis.revenue_trend_pct &lt; 0 ? 'down' : ''}">
+                                <div t-if="state.data.can_view_financial" t-attf-class="pc-kpi-trend #{state.data.kpis.revenue_trend_pct &lt; 0 ? 'down' : ''}">
                                     <t t-esc="state.data.kpis.revenue_trend_pct &gt;= 0 ? '↑ +' : '↓ '"/><t t-esc="state.data.kpis.revenue_trend_pct"/>%
                                 </div>
+                                <div t-else="" class="pc-kpi-trend text-muted">Manager / Accounts only</div>
                             </div>
                         </div>
 
@@ -168,10 +175,11 @@
                                     <button t-attf-class="#{state.period === 'this_year' ? 'active' : ''}" t-on-click="() => this.loadData('this_year')">This Year</button>
                                 </div>
                             </div>
-                            <div class="pc-rev-total"><t t-esc="formatINR(state.data.revenue_overview.total)"/></div>
-                            <div t-attf-class="pc-rev-delta #{state.data.revenue_overview.delta_pct &lt; 0 ? 'down' : ''}">
+                            <div class="pc-rev-total"><t t-esc="state.data.can_view_financial ? formatINR(state.data.revenue_overview.total) : 'Restricted'"/></div>
+                            <div t-if="state.data.can_view_financial" t-attf-class="pc-rev-delta #{state.data.revenue_overview.delta_pct &lt; 0 ? 'down' : ''}">
                                 <t t-esc="state.data.revenue_overview.delta_pct &gt;= 0 ? '↑ +' : '↓ '"/><t t-esc="state.data.revenue_overview.delta_pct"/>% <t t-esc="state.data.revenue_overview.delta_label"/>
                             </div>
+                            <div t-else="" class="pc-rev-delta text-muted">Financial overview restricted to authorized roles.</div>
 
                             <t t-set="chart" t-value="revenueChart"/>
                             <svg class="pc-area-svg" t-attf-viewBox="0 0 #{chart.W} #{chart.H}" preserveAspectRatio="none">

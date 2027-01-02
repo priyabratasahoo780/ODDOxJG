@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ==================== PAGE 1: LOGIN ==================== -->
+    <template id="login_page" name="PawCare Login">
+        <t t-call="web.frontend_layout">
+            <t t-set="no_header" t-value="True"/>
+            <t t-set="no_footer" t-value="True"/>
+            <div class="pauth-page">
+                <div class="pauth-shell">
+                    <!-- Left Visual Panel -->
+                    <section class="pauth-left">
+                        <div class="pauth-brand">
+                            <div class="pauth-logo"><i class="fa fa-paw"/></div>
+                            <div>
+                                <div class="pauth-brand-name">PawCare</div>
+                                <div class="pauth-brand-sub">Complete Pet Care ERP</div>
+                            </div>
+                        </div>
+
+                        <img src="/pawcare_dashboard/static/src/img/hero_pets_banner.jpg" alt="Happy Dog and Cat" class="pauth-hero-img" onerror="this.style.display='none';"/>
+
+                        <div>
+                            <h1 class="pauth-left-title">Welcome Back to PawCare</h1>
+                            <p class="pauth-left-sub">Your smarter workspace for complete pet care</p>
+                            <div class="pauth-tagline"><i class="fa fa-heart"/> Complete Pet Care. One Smart Platform.</div>
+                        </div>
+                    </section>
+
+                    <!-- Right Form Panel -->
+                    <section class="pauth-right">
+                        <div t-if="error" class="alert alert-danger rounded-3 small py-2 mb-3" role="alert"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
+                        <div t-if="success" class="alert alert-success rounded-3 small py-2 mb-3" role="status"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
+
+                        <!-- LOGIN MODE -->
+                        <div t-if="mode == 'login'" id="pauthLoginBox">
+                            <h2 class="pauth-title">Welcome Back</h2>
+                            <p class="pauth-subtitle">Sign in to access your authorized PawCare workspace</p>
+                            <form action="/pawcare/login" method="post" class="pauth-form">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <input type="hidden" name="redirect" t-att-value="redirect"/>
+
+                                <div class="mb-3">
+                                    <label class="pauth-label" for="loginEmail">Email or Username</label>
+                                    <input id="loginEmail" name="login" type="text" class="pauth-input" placeholder="you@example.com" required="required" autocomplete="username" t-att-value="login_val"/>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="pauth-label" for="loginPassword">Password</label>
+                                    <div class="pauth-input-wrap">
+                                        <input id="loginPassword" name="password" type="password" class="pauth-input" style="padding-right:42px;" placeholder="Enter your password" required="required" autocomplete="current-password"/>
+                                        <button type="button" class="pauth-eye-btn" aria-label="Toggle password visibility" data-toggle-target="loginPassword"><i class="fa fa-eye"/></button>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center mb-3 small">
+                                    <label class="d-flex align-items-center gap-2 mb-0">
+                                        <input type="checkbox" name="remember_me" value="1"/><span>Remember Me</span>
+                                    </label>
+                                    <button type="button" class="btn btn-link p-0 pauth-link small" onclick="document.getElementById('pauthLoginBox').classList.add('d-none');document.getElementById('pauthForgotBox').classList.remove('d-none');">Forgot Password?</button>
+                                </div>
+
+                                <button type="submit" class="pauth-btn-primary">Login to PawCare</button>
+                            </form>
+
+                            <div class="pauth-secure-note"><i class="fa fa-lock"/> Protected by Odoo 19 encrypted session &amp; CSRF security</div>
+                            <div class="text-center small mt-3">
+                                New pet parent? <a href="/pawcare/signup" class="pauth-link">Create an Account</a>
+                            </div>
+                        </div>
+
+                        <!-- INLINE FORGOT PASSWORD PANEL (no extra page!) -->
+                        <div t-attf-class="#{mode == 'forgot' ? '' : 'd-none'}" id="pauthForgotBox">
+                            <h2 class="pauth-title">Reset Password</h2>
+                            <p class="pauth-subtitle">Enter your registered email to receive a single-use reset link (valid 30 minutes).</p>
+                            <form action="/pawcare/forgot-password" method="post" class="pauth-form">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <div class="mb-3">
+                                    <label class="pauth-label" for="forgotEmail">Registered Email</label>
+                                    <input id="forgotEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required"/>
+                                </div>
+                                <button type="submit" class="pauth-btn-primary mb-3">Send Reset Link</button>
+                                <div class="text-center small">
+                                    <button type="button" class="btn btn-link p-0 pauth-link small" onclick="document.getElementById('pauthForgotBox').classList.add('d-none');document.getElementById('pauthLoginBox').classList.remove('d-none');">← Back to Login</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- INLINE PASSWORD RESET TOKEN CONFIRMATION PANEL -->
+                        <div t-if="mode == 'reset'">
+                            <h2 class="pauth-title">Set New Password</h2>
+                            <p class="pauth-subtitle">Choose a strong password (8+ chars, uppercase, lowercase &amp; number).</p>
+                            <form action="/pawcare/reset-password" method="post" class="pauth-form">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <input type="hidden" name="token" t-att-value="reset_token"/>
+                                <div class="mb-3">
+                                    <label class="pauth-label" for="resetPw">New Password</label>
+                                    <div class="pauth-input-wrap">
+                                        <input id="resetPw" name="password" type="password" class="pauth-input" required="required"/>
+                                        <button type="button" class="pauth-eye-btn" data-toggle-target="resetPw"><i class="fa fa-eye"/></button>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="pauth-label" for="resetPw2">Confirm New Password</label>
+                                    <input id="resetPw2" name="confirm_password" type="password" class="pauth-input" required="required"/>
+                                </div>
+                                <button type="submit" class="pauth-btn-primary">Update Password</button>
+                            </form>
+                        </div>
+                    </section>
+                </div>
+            </div>
+            <script type="text/javascript">
+                document.querySelectorAll('[data-toggle-target]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var inp = document.getElementById(btn.getAttribute('data-toggle-target'));
+                        if (!inp) return;
+                        var isPw = inp.type === 'password';
+                        inp.type = isPw ? 'text' : 'password';
+                        btn.innerHTML = isPw ? '&lt;i class="fa fa-eye-slash"/&gt;' : '&lt;i class="fa fa-eye"/&gt;';
+                    });
+                });
+                document.querySelectorAll('.pauth-form').forEach(function (form) {
+                    form.addEventListener('submit', function () {
+                        var submitBtn = form.querySelector('button[type="submit"]');
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.textContent = 'Processing...';
+                        }
+                    });
+                });
+            </script>
+        </t>
+    </template>
+
+    <!-- ==================== PAGE 2: SIGN UP (Pet Parent ONLY) ==================== -->
+    <template id="signup_page" name="PawCare Sign Up">
+        <t t-call="web.frontend_layout">
+            <t t-set="no_header" t-value="True"/>
+            <t t-set="no_footer" t-value="True"/>
+            <div class="pauth-page">
+                <div class="pauth-shell">
+                    <!-- Left Visual Panel -->
+                    <section class="pauth-left">
+                        <div class="pauth-brand">
+                            <div class="pauth-logo"><i class="fa fa-paw"/></div>
+                            <div>
+                                <div class="pauth-brand-name">PawCare</div>
+                                <div class="pauth-brand-sub">Pet Parent Portal</div>
+                            </div>
+                        </div>
+
+                        <img src="/pawcare_dashboard/static/src/img/hero_pets_banner.jpg" alt="Join PawCare" class="pauth-hero-img" onerror="this.style.display='none';"/>
+
+                        <div>
+                            <h1 class="pauth-left-title">Join the PawCare Family!</h1>
+                            <p class="pauth-left-sub">Create your account and give your pets the care they deserve.</p>
+                            <div class="pauth-highlights">
+                                <div><i class="fa fa-calendar-check-o me-2" style="color:#E96A12;"/>Easy Appointments</div>
+                                <div><i class="fa fa-heartbeat me-2" style="color:#E96A12;"/>Digital Health Records</div>
+                                <div><i class="fa fa-bell me-2" style="color:#E96A12;"/>Vaccination Reminders</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Right Registration Form -->
+                    <section class="pauth-right">
+                        <h2 class="pauth-title">Create Pet Parent Account</h2>
+                        <p class="pauth-subtitle">Public registration is for pet parents only. Staff accounts are provisioned by clinic administrators.</p>
+
+                        <div t-if="error" class="alert alert-danger rounded-3 small py-2 mb-3" role="alert"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
+                        <div t-if="success" class="alert alert-success rounded-3 small py-2 mb-3" role="status"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
+
+                        <form action="/pawcare/signup" method="post" class="pauth-form" id="pauthSignupForm">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label class="pauth-label" for="suName">Full Name *</label>
+                                    <input id="suName" name="full_name" type="text" class="pauth-input" required="required" t-att-value="form.get('full_name', '')"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="pauth-label" for="suMobile">Mobile Number *</label>
+                                    <input id="suMobile" name="mobile" type="tel" class="pauth-input" placeholder="+91 9876543210" required="required" t-att-value="form.get('mobile', '')"/>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="pauth-label" for="suEmail">Email Address *</label>
+                                <input id="suEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required" t-att-value="form.get('email', '')"/>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label class="pauth-label" for="suPassword">Password *</label>
+                                    <div class="pauth-input-wrap">
+                                        <input id="suPassword" name="password" type="password" class="pauth-input" style="padding-right:38px;" required="required"/>
+                                        <button type="button" class="pauth-eye-btn" data-toggle-target="suPassword"><i class="fa fa-eye"/></button>
+                                    </div>
+                                    <div class="pauth-strength-bar"><div class="pauth-strength-fill" id="suStrengthFill"/></div>
+                                    <div class="small" id="suStrengthLbl" style="color:#77716B;font-size:11px;">8+ chars, upper, lower &amp; number</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="pauth-label" for="suConfirm">Confirm Password *</label>
+                                    <input id="suConfirm" name="confirm_password" type="password" class="pauth-input" required="required"/>
+                                    <div class="small" id="suMatchLbl" style="font-size:11px;"/>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="pauth-label" for="suAddr">Address (Optional)</label>
+                                <input id="suAddr" name="address" type="text" class="pauth-input" t-att-value="form.get('address', '')"/>
+                            </div>
+                            <label class="d-flex align-items-center gap-2 small mb-3">
+                                <input type="checkbox" name="terms" value="1" required="required"/>
+                                <span>I agree to the PawCare Terms &amp; Conditions and Privacy Policy.</span>
+                            </label>
+                            <button type="submit" class="pauth-btn-primary">Create Account</button>
+                        </form>
+                        <div class="text-center small mt-3">
+                            Already have an account? <a href="/pawcare/login" class="pauth-link">Sign In</a>
+                        </div>
+                    </section>
+                </div>
+            </div>
+            <script type="text/javascript">
+                document.querySelectorAll('[data-toggle-target]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var inp = document.getElementById(btn.getAttribute('data-toggle-target'));
+                        if (!inp) return;
+                        var isPw = inp.type === 'password';
+                        inp.type = isPw ? 'text' : 'password';
+                        btn.innerHTML = isPw ? '&lt;i class="fa fa-eye-slash"/&gt;' : '&lt;i class="fa fa-eye"/&gt;';
+                    });
+                });
+                var pw = document.getElementById('suPassword');
+                var pw2 = document.getElementById('suConfirm');
+                var fill = document.getElementById('suStrengthFill');
+                var lbl = document.getElementById('suStrengthLbl');
+                var matchLbl = document.getElementById('suMatchLbl');
+                if (pw) {
+                    pw.addEventListener('input', function () {
+                        var v = pw.value || '';
+                        var s = 0;
+                        if (v.length &gt;= 8) s++;
+                        if (/[A-Z]/.test(v)) s++;
+                        if (/[a-z]/.test(v)) s++;
+                        if (/[0-9]/.test(v)) s++;
+                        if (/[^A-Za-z0-9]/.test(v)) s++;
+                        var pct = Math.min(s * 20, 100);
+                        fill.style.width = pct + '%';
+                        lbl.textContent = s &lt;= 2 ? 'Weak password' : (s === 3 ? 'Fair password' : (s === 4 ? 'Good password' : 'Strong password'));
+                    });
+                }
+                if (pw2 &amp;&amp; pw) {
+                    pw2.addEventListener('input', function () {
+                        if (!pw2.value) { matchLbl.textContent = ''; return; }
+                        matchLbl.textContent = pw.value === pw2.value ? 'Passwords match' : 'Passwords do not match';
+                        matchLbl.style.color = pw.value === pw2.value ? '#1F7A3E' : '#B42318';
+                    });
+                }
+            </script>
+        </t>
+    </template>
+</odoo>

@@ -1,188 +1,541 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Add PawCare Portal entry to /my -->
+    <!-- Portal /my entry cards -->
     <template id="portal_my_home_pawcare" name="PawCare Family Portal" inherit_id="portal.portal_my_home" priority="20">
         <xpath expr="//div[hasclass('o_portal_docs')]" position="inside">
             <t t-call="portal.portal_docs_entry">
-                <t t-set="title">PawCare Family Dashboard</t>
+                <t t-set="title">PawCare Customer Portal</t>
                 <t t-set="url" t-value="'/my/pawcare'"/>
                 <t t-set="placeholder_count" t-value="'pet_count'"/>
-                <t t-set="text">View pets, health cards, appointments, vaccinations &amp; boarding updates</t>
+                <t t-set="text">Welcome dashboard, pet profiles, health summaries, reminders &amp; invoices</t>
             </t>
             <t t-call="portal.portal_docs_entry">
-                <t t-set="title">Pet Appointments</t>
+                <t t-set="title">My Pets &amp; Health Cards</t>
+                <t t-set="url" t-value="'/my/pawcare/pets'"/>
+                <t t-set="placeholder_count" t-value="'pet_count'"/>
+                <t t-set="text">View linked pets, verified clinic records, vaccinations &amp; update requests</t>
+            </t>
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">My Appointments &amp; Booking</t>
                 <t t-set="url" t-value="'/my/pawcare/appointments'"/>
                 <t t-set="placeholder_count" t-value="'pawcare_appt_count'"/>
-                <t t-set="text">Book, view, or cancel clinic visits</t>
+                <t t-set="text">Book available slots, track visits, and request reschedules or cancellations</t>
             </t>
             <t t-call="portal.portal_docs_entry">
-                <t t-set="title">Vaccinations</t>
-                <t t-set="url" t-value="'/my/pawcare/vaccinations'"/>
-                <t t-set="placeholder_count" t-value="'pawcare_vac_count'"/>
-                <t t-set="text">Track completed and upcoming vaccines</t>
-            </t>
-            <t t-call="portal.portal_docs_entry">
-                <t t-set="title">Boarding Updates</t>
-                <t t-set="url" t-value="'/my/pawcare/boarding'"/>
-                <t t-set="placeholder_count" t-value="'pawcare_boarding_count'"/>
-                <t t-set="text">Daily care checklists and kennel stays</t>
+                <t t-set="title">Billing, Payments &amp; Memberships</t>
+                <t t-set="url" t-value="'/my/pawcare/billing'"/>
+                <t t-set="text">Invoices, PDF downloads, payment history, active packages &amp; renewals</t>
             </t>
         </xpath>
     </template>
 
-    <!-- Family Dashboard -->
-    <template id="portal_pawcare_dashboard" name="PawCare Family Dashboard">
+    <!-- Reusable Customer-Facing Portal Sidebar Wrapper -->
+    <template id="pawcare_portal_shell" name="PawCare Portal Shell">
         <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <div class="p-4 rounded-4 text-white mb-4" style="background: linear-gradient(135deg, #4338CA 0%, #312E81 100%);">
-                    <h2 class="mb-1">Welcome, <t t-esc="partner.name"/></h2>
-                    <p class="mb-0 opacity-75">PashuMitra Pet Care — Your Family Health Portal</p>
-                </div>
-                <div class="row g-3 mb-4">
-                    <div class="col-6 col-md-3"><a href="/my/pawcare/pets" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">My Pets</div><div class="fs-3 fw-bold" style="color:#4338CA;"><t t-esc="len(pets)"/></div></a></div>
-                    <div class="col-6 col-md-3"><a href="/my/pawcare/appointments" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">Appointments</div><div class="fs-3 fw-bold" style="color:#0D9488;"><t t-esc="len(appointments)"/></div></a></div>
-                    <div class="col-6 col-md-3"><a href="/my/pawcare/vaccinations" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">Due Vaccines</div><div class="fs-3 fw-bold" style="color:#F97066;"><t t-esc="len(vaccinations)"/></div></a></div>
-                    <div class="col-6 col-md-3"><a href="/my/pawcare/boarding" class="card p-3 text-decoration-none shadow-sm"><div class="text-muted small">Active Boarding</div><div class="fs-3 fw-bold" style="color:#4338CA;"><t t-esc="len(boardings)"/></div></a></div>
-                </div>
-                <div class="d-flex flex-wrap gap-2 mb-4">
-                    <a href="/my/pawcare/pets" class="btn btn-outline-primary">My Pets</a>
-                    <a href="/my/pawcare/appointments" class="btn btn-primary">Book Appointment</a>
-                    <a href="/my/pawcare/vaccinations" class="btn btn-outline-secondary">Vaccinations</a>
-                    <a href="/my/pawcare/prescriptions" class="btn btn-outline-secondary">Prescriptions</a>
-                    <a href="/my/pawcare/boarding" class="btn btn-outline-secondary">Boarding</a>
-                    <a href="/my/invoices" class="btn btn-outline-secondary">Billing &amp; Invoices</a>
-                </div>
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <div class="card p-3 shadow-sm h-100">
-                            <h5 class="mb-3">My Pets</h5>
-                            <t t-if="not pets"><p class="text-muted mb-0">No pets registered yet.</p></t>
-                            <ul class="list-group list-group-flush">
-                                <li t-foreach="pets" t-as="p" class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                    <div>
-                                        <strong><t t-esc="p.name"/></strong>
-                                        <div class="small text-muted"><t t-esc="p.breed or p.species"/> · <t t-esc="p.age_display"/></div>
-                                    </div>
-                                    <a t-attf-href="/my/pawcare/pets/#{p.id}" class="btn btn-sm btn-outline-primary">Health Card</a>
-                                </li>
-                            </ul>
+            <div class="pcp-shell">
+                <aside class="pcp-sidebar">
+                    <div class="pcp-brand">
+                        <div class="pcp-logo"><i class="fa fa-paw"/></div>
+                        <div>
+                            <div class="pcp-brand-title">PawCare</div>
+                            <div class="pcp-brand-sub">Pet Parent Portal</div>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="card p-3 shadow-sm h-100">
-                            <h5 class="mb-3">Recent Invoices</h5>
-                            <t t-if="not invoices"><p class="text-muted mb-0">No posted invoices yet.</p></t>
-                            <ul class="list-group list-group-flush">
-                                <li t-foreach="invoices" t-as="inv" class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                    <div>
-                                        <strong><t t-esc="inv.name"/></strong>
-                                        <div class="small text-muted"><t t-esc="inv.invoice_date"/></div>
-                                    </div>
-                                    <span class="fw-semibold">₹<t t-esc="'%.2f' % inv.amount_total"/></span>
-                                </li>
-                            </ul>
-                        </div>
+                    <nav class="pcp-nav">
+                        <a href="/my/pawcare" t-attf-class="#{page_name == 'pawcare_home' ? 'active' : ''}">
+                            <i class="fa fa-home"/><span>Dashboard</span>
+                        </a>
+                        <a href="/my/pawcare/pets" t-attf-class="#{page_name == 'pawcare_pets' ? 'active' : ''}">
+                            <i class="fa fa-paw"/><span>My Pets</span>
+                        </a>
+                        <a href="/my/pawcare/appointments" t-attf-class="#{page_name == 'pawcare_appointments' ? 'active' : ''}">
+                            <i class="fa fa-calendar"/><span>Appointments</span>
+                        </a>
+                        <a href="/my/pawcare/billing" t-attf-class="#{page_name == 'pawcare_billing' ? 'active' : ''}">
+                            <i class="fa fa-credit-card"/><span>Billing &amp; Memberships</span>
+                        </a>
+                        <a href="/my/pawcare#clinic-contact">
+                            <i class="fa fa-phone"/><span>Contact Clinic</span>
+                        </a>
+                    </nav>
+                    <div class="mt-auto small" style="color:#77716B; padding: 0 6px;">
+                        <div class="fw-bold" style="color:#24212B;"><t t-esc="request.env.user.name"/></div>
+                        <div>Verified Pet Parent</div>
                     </div>
+                </aside>
+                <div class="pcp-main">
+                    <t t-out="0"/>
                 </div>
             </div>
         </t>
     </template>
 
+    <!-- ==================== PAGE 1: CUSTOMER PORTAL DASHBOARD ==================== -->
+    <template id="portal_pawcare_dashboard" name="PawCare Customer Portal Dashboard">
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <section class="pcp-hero mb-4">
+                <div>
+                    <div class="pcp-badge verified mb-2"><i class="fa fa-check-circle me-1"/> Verified Pet Parent Account</div>
+                    <h1 class="pcp-hero-title">Welcome back, <t t-esc="partner.name"/>!</h1>
+                    <p class="pcp-hero-sub">Track your pets' health, upcoming visits, vaccination reminders, memberships, and bills — all in one warm place.</p>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a href="/my/pawcare/appointments" class="pcp-btn-primary"><i class="fa fa-calendar-plus-o"/> Book Appointment</a>
+                        <a href="/my/pawcare/pets" class="pcp-btn-outline"><i class="fa fa-paw"/> View My Pets</a>
+                        <a href="/my/pawcare/vaccinations" class="pcp-btn-outline"><i class="fa fa-medkit"/> View Vaccinations</a>
+                        <a href="/my/invoices" class="pcp-btn-outline"><i class="fa fa-file-text-o"/> View Invoices</a>
+                        <a href="#clinic-contact" class="pcp-btn-outline"><i class="fa fa-phone"/> Contact Clinic</a>
+                    </div>
+                </div>
+                <img src="/pawcare_dashboard/static/src/img/hero_pets_banner.jpg" alt="PawCare Pets" class="pcp-hero-img d-none d-md-block" onerror="this.style.display='none';"/>
+            </section>
+
+            <!-- KPI Cards -->
+            <section class="pcp-kpi-grid mb-4">
+                <a href="/my/pawcare/pets" class="pcp-kpi">
+                    <div class="pcp-kpi-icon"><i class="fa fa-paw"/></div>
+                    <div><div class="pcp-kpi-val"><t t-esc="len(pets)"/></div><div class="pcp-kpi-lbl">My Pets</div></div>
+                </a>
+                <a href="/my/pawcare/appointments" class="pcp-kpi">
+                    <div class="pcp-kpi-icon"><i class="fa fa-calendar"/></div>
+                    <div><div class="pcp-kpi-val"><t t-esc="len(upcoming_appts)"/></div><div class="pcp-kpi-lbl">Upcoming Appointments</div></div>
+                </a>
+                <div class="pcp-kpi">
+                    <div class="pcp-kpi-icon"><i class="fa fa-id-card-o"/></div>
+                    <div><div class="pcp-kpi-val"><t t-esc="len(active_memberships)"/></div><div class="pcp-kpi-lbl">Active Memberships</div></div>
+                </div>
+                <a href="/my/invoices" class="pcp-kpi">
+                    <div class="pcp-kpi-icon"><i class="fa fa-inr"/></div>
+                    <div><div class="pcp-kpi-val">₹<t t-esc="'%s' % '{:,.0f}'.format(pending_payments_total or 0)"/></div><div class="pcp-kpi-lbl">Pending Payments</div></div>
+                </a>
+            </section>
+
+            <!-- Alerts: Vaccination Reminders & Membership Expiry -->
+            <div t-if="vacs_due or expiring_memberships" class="row g-3 mb-4">
+                <div class="col-lg-6" t-if="vacs_due">
+                    <div class="pcp-card h-100" style="border-color:#FF861B;">
+                        <h5 class="fw-bold mb-2"><i class="fa fa-bell me-2" style="color:#E96A12;"/>Vaccination Reminders</h5>
+                        <div t-foreach="vacs_due" t-as="v" class="pcp-item-row d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong><t t-esc="v.pet_id.name"/></strong> — <t t-esc="v.vaccine_name"/>
+                                <div class="small" style="color:#77716B;">Due: <t t-esc="v.next_due_date"/></div>
+                            </div>
+                            <span t-attf-class="pcp-badge #{v.state == 'overdue' ? 'alert' : 'pending'}"><t t-esc="v.state.replace('_', ' ').title()"/></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6" t-if="expiring_memberships">
+                    <div class="pcp-card h-100" style="border-color:#FF861B;">
+                        <h5 class="fw-bold mb-2"><i class="fa fa-clock-o me-2" style="color:#E96A12;"/>Membership Renewal Notices</h5>
+                        <div t-foreach="expiring_memberships" t-as="em" class="pcp-item-row d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong><t t-esc="em.package_id.name"/></strong> (<t t-esc="em.pet_id.name if em.pet_id else 'All Pets'"/>)
+                                <div class="small" style="color:#77716B;">Expires <t t-esc="em.expiry_date"/></div>
+                            </div>
+                            <span class="pcp-badge pending">Expiring Soon</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <!-- Upcoming Appointments -->
+                <div class="col-lg-6">
+                    <div class="pcp-card h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0">Upcoming Appointments</h5>
+                            <a href="/my/pawcare/appointments" class="small fw-bold" style="color:#E96A12;">View All →</a>
+                        </div>
+                        <t t-if="not upcoming_appts">
+                            <p class="small mb-0" style="color:#77716B;">No upcoming appointments scheduled.</p>
+                        </t>
+                        <div t-foreach="upcoming_appts" t-as="a" class="pcp-item-row d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong><t t-esc="a.pet_id.name"/></strong> — <t t-esc="(a.service_type or '').replace('_', ' ').title()"/>
+                                <div class="small" style="color:#77716B;">
+                                    <t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/>
+                                    <t t-if="a.staff_id"> · <t t-esc="a.staff_id.name"/></t>
+                                </div>
+                            </div>
+                            <span class="pcp-badge"><t t-esc="(a.state or '').replace('_', ' ').title()"/></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="col-lg-6">
+                    <div class="pcp-card h-100">
+                        <h5 class="fw-bold mb-3">Recent Activity</h5>
+                        <t t-if="not recent_activity">
+                            <p class="small mb-0" style="color:#77716B;">No recent consultations, grooming visits, or payments yet.</p>
+                        </t>
+                        <div t-foreach="recent_activity" t-as="act" class="pcp-item-row d-flex align-items-center gap-3">
+                            <div class="pcp-kpi-icon" style="width:36px;height:36px;font-size:15px;"><i t-attf-class="fa #{act['icon']}"/></div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold small"><t t-esc="act['title']"/></div>
+                                <div class="small" style="color:#77716B;"><t t-esc="act['sub']"/> · <t t-esc="act['date']"/></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <!-- Active Memberships -->
+                <div class="col-lg-6">
+                    <div class="pcp-card h-100">
+                        <h5 class="fw-bold mb-3">Active Packages &amp; Memberships</h5>
+                        <t t-if="not active_memberships">
+                            <p class="small mb-0" style="color:#77716B;">No active wellness memberships.</p>
+                        </t>
+                        <div t-foreach="active_memberships" t-as="m" class="pcp-item-row">
+                            <div class="d-flex justify-content-between">
+                                <strong><t t-esc="m.package_id.name"/></strong>
+                                <span class="pcp-badge verified">Active</span>
+                            </div>
+                            <div class="small" style="color:#77716B;">
+                                Pet: <t t-esc="m.pet_id.name if m.pet_id else 'All Pets'"/> · Valid till <t t-esc="m.expiry_date"/>
+                                <t t-if="m.pharmacy_discount_pct"> · <t t-esc="int(m.pharmacy_discount_pct)"/>% Rx Disc.</t>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Invoices -->
+                <div class="col-lg-6">
+                    <div class="pcp-card h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0">Recent Invoices</h5>
+                            <a href="/my/invoices" class="small fw-bold" style="color:#E96A12;">All Invoices →</a>
+                        </div>
+                        <t t-if="not invoices">
+                            <p class="small mb-0" style="color:#77716B;">No posted invoices yet.</p>
+                        </t>
+                        <div t-foreach="invoices" t-as="inv" class="pcp-item-row d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong><t t-esc="inv.name"/></strong>
+                                <div class="small" style="color:#77716B;"><t t-esc="inv.invoice_date"/></div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">₹<t t-esc="'%.2f' % inv.amount_total"/></div>
+                                <span t-if="inv.amount_residual &gt; 0" class="pcp-badge alert">Due ₹<t t-esc="'%.0f' % inv.amount_residual"/></span>
+                                <span t-else="" class="pcp-badge verified">Paid</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clinic Contact / Help Section -->
+            <section id="clinic-contact" class="pcp-card">
+                <h5 class="fw-bold mb-3"><i class="fa fa-hospital-o me-2" style="color:#E96A12;"/>Clinic Contact &amp; Help</h5>
+                <div class="row g-3 small">
+                    <div class="col-md-3"><strong><i class="fa fa-phone me-1" style="color:#FF861B;"/> Phone</strong><div><t t-esc="clinic['phone']"/></div></div>
+                    <div class="col-md-3"><strong><i class="fa fa-envelope me-1" style="color:#FF861B;"/> Email</strong><div><t t-esc="clinic['email']"/></div></div>
+                    <div class="col-md-3"><strong><i class="fa fa-map-marker me-1" style="color:#FF861B;"/> Address</strong><div><t t-esc="clinic['address']"/></div></div>
+                    <div class="col-md-3"><strong><i class="fa fa-clock-o me-1" style="color:#FF861B;"/> Working Hours</strong><div><t t-esc="clinic['hours']"/></div></div>
+                </div>
+            </section>
+        </t>
+    </template>
+
+    <!-- ==================== PAGE 2A: MY PETS LIST ==================== -->
     <template id="portal_my_pets" name="My Pets">
-        <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <h3 class="mb-3">My Pets</h3>
-                <div class="row g-3">
-                    <div t-foreach="pets" t-as="p" class="col-md-4">
-                        <div class="card p-3 shadow-sm h-100">
-                            <h5 class="mb-1"><t t-esc="p.name"/></h5>
-                            <div class="text-muted small mb-2"><t t-esc="p.code"/> · <t t-esc="p.species"/> · <t t-esc="p.breed"/></div>
-                            <p class="small mb-2"><strong>Age:</strong> <t t-esc="p.age_display"/> · <strong>Weight:</strong> <t t-esc="p.weight"/> kg</p>
-                            <p class="small mb-3" t-if="p.allergies"><strong>Allergies:</strong> <t t-esc="p.allergies"/></p>
-                            <a t-attf-href="/my/pawcare/pets/#{p.id}" class="btn btn-sm btn-primary mt-auto">Open Health Card</a>
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">My Pets</h2>
+                    <p class="small mb-0" style="color:#77716B;">All pets linked to <t t-esc="partner.name"/> · Verified clinic records &amp; update requests</p>
+                </div>
+                <button type="button" class="pcp-btn-primary" data-bs-toggle="collapse" data-bs-target="#newPetRequestForm">
+                    <i class="fa fa-plus"/> Request New Pet
+                </button>
+            </div>
+
+            <div t-if="error" class="alert alert-danger rounded-3"><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><t t-esc="success"/></div>
+
+            <!-- Collapsible Validated New Pet Request Form -->
+            <div class="collapse mb-4" id="newPetRequestForm">
+                <div class="pcp-card">
+                    <h5 class="fw-bold mb-2">Request to Add a New Pet</h5>
+                    <p class="small mb-3" style="color:#77716B;">Submitted requests show as <strong>Pending Approval</strong> until our clinic verifies and links your pet profile.</p>
+                    <form action="/my/pawcare/pets/request" method="post" class="row g-3">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div class="col-md-4"><label class="small fw-bold">Pet Name *</label><input type="text" name="pet_name" class="pcp-input" required="required"/></div>
+                        <div class="col-md-2"><label class="small fw-bold">Species *</label><select name="species" class="pcp-input"><option value="dog">Dog</option><option value="cat">Cat</option><option value="bird">Bird</option><option value="rabbit">Rabbit</option><option value="other">Other</option></select></div>
+                        <div class="col-md-3"><label class="small fw-bold">Breed</label><input type="text" name="breed" class="pcp-input"/></div>
+                        <div class="col-md-3"><label class="small fw-bold">Gender</label><select name="gender" class="pcp-input"><option value="male">Male</option><option value="female">Female</option><option value="unknown">Unknown</option></select></div>
+                        <div class="col-md-3"><label class="small fw-bold">Date of Birth</label><input type="date" name="date_of_birth" class="pcp-input"/></div>
+                        <div class="col-md-3"><label class="small fw-bold">Weight (kg)</label><input type="number" step="0.1" min="0" name="weight" class="pcp-input"/></div>
+                        <div class="col-md-3"><label class="small fw-bold">Coat / Color</label><input type="text" name="color" class="pcp-input"/></div>
+                        <div class="col-md-3"><label class="small fw-bold">Notes</label><input type="text" name="notes" class="pcp-input"/></div>
+                        <div class="col-12 d-flex justify-content-end gap-2">
+                            <button type="button" class="pcp-btn-outline" data-bs-toggle="collapse" data-bs-target="#newPetRequestForm">Cancel</button>
+                            <button type="submit" class="pcp-btn-primary">Submit for Approval</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Pet Cards Grid -->
+            <t t-if="not pets">
+                <div class="pcp-card text-center py-5 mb-4">
+                    <i class="fa fa-paw fa-2x mb-2" style="color:#FF861B;"/>
+                    <p class="mb-2">No verified pets linked to your account yet.</p>
+                </div>
+            </t>
+            <div t-else="" class="pcp-pet-grid mb-4">
+                <div t-foreach="pets" t-as="p" class="pcp-pet-card">
+                    <div class="d-flex align-items-center gap-3">
+                        <img t-if="p.image_128" t-att-src="image_data_uri(p.image_128)" class="pcp-pet-avatar" alt="Pet Photo"/>
+                        <div t-else="" class="pcp-pet-avatar"><i class="fa fa-paw"/></div>
+                        <div>
+                            <h5 class="fw-bold mb-0"><t t-esc="p.name"/></h5>
+                            <div class="small" style="color:#77716B;"><t t-esc="(p.species or '').title()"/> · <t t-esc="p.breed or 'Mixed'"/></div>
+                            <span class="pcp-badge verified mt-1"><i class="fa fa-check-circle me-1"/> Verified</span>
                         </div>
                     </div>
+                    <div class="small d-flex flex-wrap gap-2">
+                        <span><strong>Gender:</strong> <t t-esc="(p.gender or '').title()"/></span>
+                        <span><strong>Age:</strong> <t t-esc="p.age_display or 'N/A'"/></span>
+                        <span><strong>Weight:</strong> <t t-esc="p.weight or 0"/> kg</span>
+                    </div>
+                    <div t-if="p.allergies or p.medical_conditions" class="pcp-badge alert">
+                        <i class="fa fa-exclamation-triangle me-1"/>
+                        <t t-esc="p.allergies or p.medical_conditions"/>
+                    </div>
+                    <a t-attf-href="/my/pawcare/pets/#{p.id}" class="pcp-btn-primary mt-auto justify-content-center">View Details &amp; Health Card</a>
+                </div>
+            </div>
+
+            <!-- Customer-Submitted Pending Requests -->
+            <div t-if="pending_requests" class="pcp-card">
+                <h5 class="fw-bold mb-3">My Submitted Pet Requests</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Type</th><th>Pet</th><th>Species / Breed</th><th>Notes</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="pending_requests" t-as="req">
+                                <td><t t-esc="req.request_type.replace('_', ' ').title()"/></td>
+                                <td><strong><t t-esc="req.pet_name"/></strong></td>
+                                <td><t t-esc="req.species"/> / <t t-esc="req.breed or '—'"/></td>
+                                <td><t t-esc="req.notes or req.staff_notes or '—'"/></td>
+                                <td>
+                                    <span t-attf-class="pcp-badge #{req.state == 'approved' ? 'verified' : (req.state == 'rejected' ? 'alert' : 'pending')}">
+                                        <t t-esc="req.state == 'pending' ? 'Pending Approval' : req.state.title()"/>
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </t>
     </template>
 
-    <template id="portal_pet_health_card" name="Digital Pet Health Card">
-        <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <a href="/my/pawcare/pets" class="btn btn-sm btn-outline-secondary mb-3">← Back to My Pets</a>
-                <div class="card p-4 shadow-sm mb-4">
-                    <h3 style="color:#4338CA;"><t t-esc="pet.name"/> — Digital Health Card</h3>
-                    <div class="row mt-2">
-                        <div class="col-md-4"><strong>Pet ID:</strong> <t t-esc="pet.code"/></div>
-                        <div class="col-md-4"><strong>Species / Breed:</strong> <t t-esc="pet.species"/> / <t t-esc="pet.breed"/></div>
-                        <div class="col-md-4"><strong>Weight:</strong> <t t-esc="pet.weight"/> kg</div>
-                        <div class="col-md-4"><strong>Age:</strong> <t t-esc="pet.age_display"/></div>
-                        <div class="col-md-4"><strong>Microchip:</strong> <t t-esc="pet.microchip_number or 'N/A'"/></div>
+    <!-- ==================== PAGE 2B: PET DETAILS & TABS ==================== -->
+    <template id="portal_pet_health_card" name="Pet Details &amp; Health Card">
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <a href="/my/pawcare/pets" class="pcp-btn-outline">← Back to My Pets</a>
+                <button type="button" class="pcp-btn-primary" data-bs-toggle="collapse" data-bs-target="#updatePetRequestForm">
+                    <i class="fa fa-pencil"/> Request Profile Update
+                </button>
+            </div>
+
+            <div t-if="error" class="alert alert-danger rounded-3"><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><t t-esc="success"/></div>
+
+            <!-- Update Request Form (Non-medical fields only) -->
+            <div class="collapse mb-3" id="updatePetRequestForm">
+                <div class="pcp-card">
+                    <h5 class="fw-bold mb-1">Request Update for <t t-esc="pet.name"/></h5>
+                    <p class="small mb-3" style="color:#77716B;">Health &amp; vaccination records are read-only verified clinic records. Changes below will stay <strong>Pending Approval</strong> until verified by staff.</p>
+                    <form t-attf-action="/my/pawcare/pets/#{pet.id}/request-update" method="post" class="row g-3">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <div class="col-md-3"><label class="small fw-bold">Pet Name</label><input type="text" name="pet_name" class="pcp-input" t-att-value="pet.name" required="required"/></div>
+                        <div class="col-md-3"><label class="small fw-bold">Breed</label><input type="text" name="breed" class="pcp-input" t-att-value="pet.breed"/></div>
+                        <div class="col-md-2"><label class="small fw-bold">Weight (kg)</label><input type="number" step="0.1" min="0" name="weight" class="pcp-input" t-att-value="pet.weight"/></div>
+                        <div class="col-md-2"><label class="small fw-bold">Color</label><input type="text" name="color" class="pcp-input" t-att-value="pet.color"/></div>
+                        <div class="col-md-2"><label class="small fw-bold">DOB</label><input type="date" name="date_of_birth" class="pcp-input" t-att-value="pet.date_of_birth"/></div>
+                        <div class="col-md-9"><input type="text" name="notes" class="pcp-input" placeholder="Reason or note for clinic staff..."/></div>
+                        <div class="col-md-3"><button type="submit" class="pcp-btn-primary w-100 justify-content-center">Submit Update Request</button></div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Pet Header Card -->
+            <div class="pcp-card mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <img t-if="pet.image_128" t-att-src="image_data_uri(pet.image_128)" class="pcp-pet-avatar" style="width:84px;height:84px;" alt="Pet"/>
+                    <div t-else="" class="pcp-pet-avatar" style="width:84px;height:84px;font-size:34px;"><i class="fa fa-paw"/></div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h2 class="fw-bold mb-0"><t t-esc="pet.name"/></h2>
+                            <span class="pcp-badge verified"><i class="fa fa-shield me-1"/> Clinic Verified Record</span>
+                            <span class="pcp-badge"><t t-esc="(pet.health_status or 'healthy').replace('_', ' ').title()"/></span>
+                        </div>
+                        <div class="small" style="color:#77716B;">
+                            <strong>ID:</strong> <t t-esc="pet.code or '—'"/> ·
+                            <strong>Species/Breed:</strong> <t t-esc="(pet.species or '').title()"/> / <t t-esc="pet.breed or 'Mixed'"/> ·
+                            <strong>Gender:</strong> <t t-esc="(pet.gender or '').title()"/> ·
+                            <strong>Age:</strong> <t t-esc="pet.age_display or '—'"/> ·
+                            <strong>Weight:</strong> <t t-esc="pet.weight or 0"/> kg
+                        </div>
+                        <div t-if="pet.allergies or pet.medical_conditions or pet.special_care_instructions" class="mt-2 d-flex flex-wrap gap-2">
+                            <span t-if="pet.allergies" class="pcp-badge alert">Allergies: <t t-esc="pet.allergies"/></span>
+                            <span t-if="pet.medical_conditions" class="pcp-badge alert">Conditions: <t t-esc="pet.medical_conditions"/></span>
+                            <span t-if="pet.special_care_instructions" class="pcp-badge pending">Special Care: <t t-esc="pet.special_care_instructions"/></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive 6 Tabs -->
+            <ul class="nav gap-2 mb-3" role="tablist">
+                <li><button class="pcp-tab-btn active" data-bs-toggle="pill" data-bs-target="#tab-overview" type="button">Overview</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#tab-medical" type="button">Medical Summary</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#tab-vaccines" type="button">Vaccination Records</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#tab-appts" type="button">Appointment History</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#tab-grooming" type="button">Grooming History</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#tab-rx" type="button">Prescriptions</button></li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade show active pcp-card" id="tab-overview">
+                    <h5 class="fw-bold mb-3">Overview (Read-only Verified Profile)</h5>
+                    <div class="row g-3 small mb-3">
+                        <div class="col-md-4"><strong>Date of Birth:</strong> <t t-esc="pet.date_of_birth or 'Not recorded'"/></div>
+                        <div class="col-md-4"><strong>Color:</strong> <t t-esc="pet.color or 'Not recorded'"/></div>
+                        <div class="col-md-4"><strong>Microchip #:</strong> <t t-esc="pet.microchip_number or 'Not recorded'"/></div>
+                        <div class="col-md-4"><strong>Vaccination Status:</strong> <t t-esc="(pet.vaccination_status or 'up_to_date').replace('_', ' ').title()"/></div>
+                        <div class="col-md-4"><strong>Sterilized / Neutered:</strong> <t t-esc="'Yes' if pet.is_neutered else 'No'"/></div>
                         <div class="col-md-4"><strong>Allergies:</strong> <t t-esc="pet.allergies or 'None recorded'"/></div>
                     </div>
+                    <t t-if="pet_requests">
+                        <hr/>
+                        <h6 class="fw-bold">Customer-Submitted Update Requests</h6>
+                        <div t-foreach="pet_requests" t-as="pr" class="pcp-item-row small d-flex justify-content-between">
+                            <span><t t-esc="pr.notes or 'Profile update requested'"/> (<t t-esc="pr.create_date.strftime('%d %b %Y')"/>)</span>
+                            <span t-attf-class="pcp-badge #{pr.state == 'approved' ? 'verified' : (pr.state == 'rejected' ? 'alert' : 'pending')}"><t t-esc="pr.state == 'pending' ? 'Pending Approval' : pr.state.title()"/></span>
+                        </div>
+                    </t>
                 </div>
-                <div class="card p-3 shadow-sm mb-3">
-                    <h5>Vaccinations</h5>
-                    <table class="table table-sm">
+
+                <div class="tab-pane fade pcp-card" id="tab-medical">
+                    <h5 class="fw-bold mb-3">Medical Summary (Verified Clinic Records)</h5>
+                    <p t-if="not consultations" class="small mb-0" style="color:#77716B;">No medical consultations recorded yet.</p>
+                    <table t-else="" class="table table-sm mb-0">
+                        <thead><tr><th>Ref</th><th>Date</th><th>Veterinarian</th><th>Diagnosis</th><th>Follow-up</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="consultations" t-as="c">
+                                <td><strong><t t-esc="c.name"/></strong></td>
+                                <td><t t-esc="c.consultation_date"/></td>
+                                <td><t t-esc="c.vet_id.name if c.vet_id else '—'"/></td>
+                                <td><t t-esc="c.diagnosis or '—'"/></td>
+                                <td><t t-esc="c.follow_up_date or '—'"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="tab-pane fade pcp-card" id="tab-vaccines">
+                    <h5 class="fw-bold mb-3">Vaccination Records (Read-only Verified)</h5>
+                    <p t-if="not vaccinations" class="small mb-0" style="color:#77716B;">No vaccination records yet.</p>
+                    <table t-else="" class="table table-sm mb-0">
                         <thead><tr><th>Vaccine</th><th>Batch</th><th>Administered</th><th>Next Due</th><th>Status</th></tr></thead>
                         <tbody>
                             <tr t-foreach="vaccinations" t-as="v">
-                                <td><t t-esc="v.vaccine_name"/></td>
-                                <td><t t-esc="v.batch_number"/></td>
-                                <td><t t-esc="v.date_administered"/></td>
-                                <td><t t-esc="v.next_due_date"/></td>
-                                <td><span class="badge bg-secondary"><t t-esc="v.state"/></span></td>
+                                <td><strong><t t-esc="v.vaccine_name"/></strong></td>
+                                <td><t t-esc="v.batch_number or '—'"/></td>
+                                <td><t t-esc="v.date_administered or '—'"/></td>
+                                <td><t t-esc="v.next_due_date or '—'"/></td>
+                                <td><span t-attf-class="pcp-badge #{v.state == 'overdue' ? 'alert' : (v.state == 'completed' ? 'verified' : 'pending')}"><t t-esc="(v.state or '').replace('_', ' ').title()"/></span></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="card p-3 shadow-sm mb-3">
-                    <h5>Medical Consultations</h5>
-                    <table class="table table-sm">
-                        <thead><tr><th>Ref</th><th>Date</th><th>Vet</th><th>Diagnosis</th><th>Follow-up</th></tr></thead>
+
+                <div class="tab-pane fade pcp-card" id="tab-appts">
+                    <h5 class="fw-bold mb-3">Appointment History</h5>
+                    <p t-if="not appointments" class="small mb-0" style="color:#77716B;">No appointments found for this pet.</p>
+                    <table t-else="" class="table table-sm mb-0">
+                        <thead><tr><th>Ref</th><th>Date</th><th>Service</th><th>Staff</th><th>Status</th></tr></thead>
                         <tbody>
-                            <tr t-foreach="consultations" t-as="c">
-                                <td><t t-esc="c.name"/></td>
-                                <td><t t-esc="c.consultation_date"/></td>
-                                <td><t t-esc="c.vet_id.name"/></td>
-                                <td><t t-esc="c.diagnosis"/></td>
-                                <td><t t-esc="c.follow_up_date"/></td>
+                            <tr t-foreach="appointments" t-as="a">
+                                <td><strong><t t-esc="a.name"/></strong></td>
+                                <td><t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else '—'"/></td>
+                                <td><t t-esc="(a.service_type or '').replace('_', ' ').title()"/></td>
+                                <td><t t-esc="a.staff_id.name if a.staff_id else '—'"/></td>
+                                <td><span class="pcp-badge"><t t-esc="(a.state or '').replace('_', ' ').title()"/></span></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="card p-3 shadow-sm">
-                    <h5>Prescriptions</h5>
-                    <ul class="list-group list-group-flush">
-                        <li t-foreach="prescriptions" t-as="rx" class="list-group-item px-0">
-                            <strong><t t-esc="rx.name"/></strong> (<t t-esc="rx.prescription_date"/>) — Dr. <t t-esc="rx.vet_id.name"/>
-                        </li>
-                    </ul>
+
+                <div class="tab-pane fade pcp-card" id="tab-grooming">
+                    <h5 class="fw-bold mb-3">Grooming History</h5>
+                    <p t-if="not groomings" class="small mb-0" style="color:#77716B;">No grooming sessions found for this pet.</p>
+                    <table t-else="" class="table table-sm mb-0">
+                        <thead><tr><th>Ref</th><th>Date</th><th>Groomer</th><th>Next Recommended</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="groomings" t-as="g">
+                                <td><strong><t t-esc="g.name"/></strong></td>
+                                <td><t t-esc="g.scheduled_datetime.strftime('%d %b %Y') if g.scheduled_datetime else '—'"/></td>
+                                <td><t t-esc="g.groomer_id.name if g.groomer_id else '—'"/></td>
+                                <td><t t-esc="g.next_recommended_date or '—'"/></td>
+                                <td><span class="pcp-badge"><t t-esc="(g.state or '').replace('_', ' ').title()"/></span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="tab-pane fade pcp-card" id="tab-rx">
+                    <h5 class="fw-bold mb-3">Prescriptions</h5>
+                    <p t-if="not prescriptions" class="small mb-0" style="color:#77716B;">No prescriptions issued yet.</p>
+                    <div t-foreach="prescriptions" t-as="rx" class="pcp-item-row">
+                        <strong><t t-esc="rx.name"/></strong> — <t t-esc="rx.prescription_date"/> (<t t-esc="rx.vet_id.name if rx.vet_id else 'Clinic Vet'"/>)
+                        <ul class="small mb-0 mt-1" t-if="rx.line_ids">
+                            <li t-foreach="rx.line_ids" t-as="ln"><t t-esc="ln.product_id.name"/> — <t t-esc="ln.dosage"/> (<t t-esc="ln.frequency"/>, <t t-esc="ln.duration"/>)</li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </t>
     </template>
 
-    <template id="portal_my_appointments" name="My Appointments">
-        <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <h3 class="mb-3">Appointments</h3>
-                <div t-if="error" class="alert alert-danger"><t t-esc="error"/></div>
-                <div t-if="success" class="alert alert-success"><t t-esc="success"/></div>
-                <div class="card p-3 shadow-sm mb-4">
-                    <h5>Book New Appointment</h5>
-                    <form action="/my/pawcare/appointments/book" method="post" class="row g-3">
+    <!-- ==================== PAGE 3: MY APPOINTMENTS & BOOKING ==================== -->
+    <template id="portal_my_appointments" name="My Appointments &amp; Booking">
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">My Appointments &amp; Booking</h2>
+                    <p class="small mb-0" style="color:#77716B;">Book available slots or request changes according to clinic policy</p>
+                </div>
+                <button type="button" class="pcp-btn-primary" data-bs-toggle="collapse" data-bs-target="#bookApptCard">
+                    <i class="fa fa-calendar-plus-o"/> Book New Appointment
+                </button>
+            </div>
+
+            <div t-if="error" class="alert alert-danger rounded-3"><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><t t-esc="success"/></div>
+
+            <!-- Booking Form with Dynamic Slot Loader & Summary Confirmation -->
+            <div class="collapse show mb-4" id="bookApptCard">
+                <div class="pcp-card">
+                    <h5 class="fw-bold mb-3">Book a Clinic Visit</h5>
+                    <form action="/my/pawcare/appointments/book" method="post" id="pcpBookForm" class="row g-3">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <div class="col-md-3">
-                            <label class="form-label">Pet</label>
-                            <select name="pet_id" class="form-select" required="required">
+                            <label class="small fw-bold">Pet *</label>
+                            <select name="pet_id" id="pcpPetSel" class="pcp-input" required="required">
+                                <option t-if="not pets" value="">No pets linked yet</option>
                                 <option t-foreach="pets" t-as="p" t-att-value="p.id"><t t-esc="p.name"/></option>
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Service</label>
-                            <select name="service_type" class="form-select">
+                            <label class="small fw-bold">Service Type *</label>
+                            <select name="service_type" id="pcpServiceSel" class="pcp-input" required="required">
                                 <option value="consultation">Veterinary Consultation</option>
                                 <option value="vaccination">Vaccination</option>
                                 <option value="grooming">Grooming Session</option>
@@ -190,61 +543,305 @@
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Date &amp; Time (IST)</label>
-                            <input type="datetime-local" name="start_datetime" class="form-control" required="required"/>
+                            <label class="small fw-bold">Preferred Date *</label>
+                            <input type="date" id="pcpDateSel" class="pcp-input" t-att-value="default_date" required="required"/>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Staff Preference</label>
-                            <select name="staff_id" class="form-select">
+                            <label class="small fw-bold">Staff Preference</label>
+                            <select name="staff_id" id="pcpStaffSel" class="pcp-input">
                                 <option value="">Any Available</option>
                                 <option t-foreach="staff_list" t-as="s" t-att-value="s.id"><t t-esc="s.name"/> (<t t-esc="s.role"/>)</option>
                             </select>
                         </div>
-                        <div class="col-md-9">
-                            <input type="text" name="reason" class="form-control" placeholder="Reason for visit..."/>
+                        <div class="col-md-5">
+                            <label class="small fw-bold">Available Time Slot (IST) *</label>
+                            <select name="start_datetime" id="pcpSlotSel" class="pcp-input" required="required">
+                                <option t-if="not initial_slots" value="">No open slots on this date</option>
+                                <option t-foreach="initial_slots" t-as="sl" t-att-value="sl['value']">
+                                    <t t-esc="sl['label']"/> — <t t-esc="sl['staff_name']"/> (<t t-esc="sl['room_name']"/>)
+                                </option>
+                            </select>
                         </div>
-                        <div class="col-md-3">
-                            <button type="submit" class="btn btn-primary w-100">Confirm Booking</button>
+                        <div class="col-md-7">
+                            <label class="small fw-bold">Notes / Reason for Visit</label>
+                            <input type="text" name="reason" class="pcp-input" placeholder="Symptoms, vaccine due, grooming preference..."/>
+                        </div>
+                        <div class="col-12">
+                            <div class="pcp-item-row small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+                                <label class="d-flex align-items-center gap-2 mb-0">
+                                    <input type="checkbox" required="required"/>
+                                    <span>I confirm this booking request. Appointments are finalized once confirmed by clinic staff.</span>
+                                </label>
+                                <button type="submit" class="pcp-btn-primary" t-att-disabled="not pets">Confirm Booking Request</button>
+                            </div>
                         </div>
                     </form>
                 </div>
-                <table class="table table-hover shadow-sm bg-white rounded">
-                    <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Start</th><th>Staff</th><th>Status</th><th></th></tr></thead>
-                    <tbody>
-                        <tr t-foreach="appointments" t-as="a">
-                            <td><t t-esc="a.name"/></td>
-                            <td><t t-esc="a.pet_id.name"/></td>
-                            <td><t t-esc="a.service_type"/></td>
-                            <td><t t-esc="a.start_datetime"/></td>
-                            <td><t t-esc="a.staff_id.name"/></td>
-                            <td><span class="badge bg-primary"><t t-esc="a.state"/></span></td>
-                            <td>
-                                <form t-if="a.state == 'confirmed'" t-attf-action="/my/pawcare/appointments/#{a.id}/cancel" method="post">
-                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
-                                </form>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
             </div>
+
+            <!-- Tabs: Upcoming / Completed / Cancelled -->
+            <ul class="nav gap-2 mb-3" role="tablist">
+                <li><button class="pcp-tab-btn active" data-bs-toggle="pill" data-bs-target="#appts-upcoming" type="button">Upcoming (<t t-esc="len(upcoming_appts)"/>)</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#appts-completed" type="button">Completed (<t t-esc="len(completed_appts)"/>)</button></li>
+                <li><button class="pcp-tab-btn" data-bs-toggle="pill" data-bs-target="#appts-cancelled" type="button">Cancelled (<t t-esc="len(cancelled_appts)"/>)</button></li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="appts-upcoming">
+                    <div t-if="not upcoming_appts" class="pcp-card text-center py-4 small" style="color:#77716B;">No upcoming appointments scheduled.</div>
+                    <div t-foreach="upcoming_appts" t-as="a" class="pcp-card mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <img t-if="a.pet_id.image_128" t-att-src="image_data_uri(a.pet_id.image_128)" class="pcp-pet-avatar" style="width:52px;height:52px;" alt="Pet"/>
+                                <div t-else="" class="pcp-pet-avatar" style="width:52px;height:52px;font-size:20px;"><i class="fa fa-paw"/></div>
+                                <div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <strong><t t-esc="a.name"/></strong>
+                                        <span class="pcp-badge"><t t-esc="(a.state or '').replace('_', ' ').title()"/></span>
+                                        <span t-if="a.portal_request_status == 'cancel_requested'" class="pcp-badge alert">Cancellation Requested</span>
+                                        <span t-if="a.portal_request_status == 'reschedule_requested'" class="pcp-badge pending">Reschedule Requested</span>
+                                    </div>
+                                    <div class="fw-bold"><t t-esc="a.pet_id.name"/> — <t t-esc="(a.service_type or '').replace('_', ' ').title()"/></div>
+                                    <div class="small" style="color:#77716B;">
+                                        <t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/> ·
+                                        <t t-esc="a.staff_id.name if a.staff_id else 'Assigned Staff'"/> ·
+                                        <t t-esc="a.room_id.name if a.room_id else clinic['name']"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <div t-if="a.state in ('pending', 'confirmed') and a.portal_request_status == 'none'" class="d-flex gap-2">
+                                <button class="pcp-btn-outline" type="button" data-bs-toggle="collapse" t-attf-data-bs-target="#resch-#{a.id}">Request Reschedule</button>
+                                <button class="pcp-btn-outline" type="button" data-bs-toggle="collapse" t-attf-data-bs-target="#canc-#{a.id}">Request Cancel</button>
+                            </div>
+                        </div>
+                        <div class="collapse mt-3" t-attf-id="resch-#{a.id}">
+                            <form t-attf-action="/my/pawcare/appointments/#{a.id}/request-reschedule" method="post" class="row g-2 pcp-item-row mb-0">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <div class="col-md-4"><input type="datetime-local" name="new_datetime" class="pcp-input" required="required"/></div>
+                                <div class="col-md-5"><input type="text" name="reason" class="pcp-input" placeholder="Preferred reason or note..."/></div>
+                                <div class="col-md-3"><button type="submit" class="pcp-btn-primary w-100 justify-content-center">Send Request</button></div>
+                            </form>
+                        </div>
+                        <div class="collapse mt-3" t-attf-id="canc-#{a.id}">
+                            <form t-attf-action="/my/pawcare/appointments/#{a.id}/request-cancel" method="post" class="row g-2 pcp-item-row mb-0">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <div class="col-md-9"><input type="text" name="reason" class="pcp-input" placeholder="Reason for cancellation request..." required="required"/></div>
+                                <div class="col-md-3"><button type="submit" class="pcp-btn-primary w-100 justify-content-center">Request Cancel</button></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="appts-completed">
+                    <div class="pcp-card">
+                        <p t-if="not completed_appts" class="small mb-0" style="color:#77716B;">No completed appointments yet.</p>
+                        <table t-else="" class="table table-sm mb-0">
+                            <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Date</th><th>Staff</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="completed_appts" t-as="a">
+                                    <td><strong><t t-esc="a.name"/></strong></td><td><t t-esc="a.pet_id.name"/></td>
+                                    <td><t t-esc="(a.service_type or '').replace('_', ' ').title()"/></td>
+                                    <td><t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/></td>
+                                    <td><t t-esc="a.staff_id.name"/></td>
+                                    <td><span class="pcp-badge verified">Completed</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="appts-cancelled">
+                    <div class="pcp-card">
+                        <p t-if="not cancelled_appts" class="small mb-0" style="color:#77716B;">No cancelled appointments.</p>
+                        <table t-else="" class="table table-sm mb-0">
+                            <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Date</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="cancelled_appts" t-as="a">
+                                    <td><strong><t t-esc="a.name"/></strong></td><td><t t-esc="a.pet_id.name"/></td>
+                                    <td><t t-esc="(a.service_type or '').replace('_', ' ').title()"/></td>
+                                    <td><t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/></td>
+                                    <td><span class="pcp-badge alert"><t t-esc="(a.state or '').replace('_', ' ').title()"/></span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <script type="text/javascript">
+                (function () {
+                    const srv = document.getElementById('pcpServiceSel');
+                    const dt = document.getElementById('pcpDateSel');
+                    const stf = document.getElementById('pcpStaffSel');
+                    const slt = document.getElementById('pcpSlotSel');
+                    if (!srv || !dt || !slt) return;
+                    async function refreshSlots() {
+                        slt.innerHTML = '&lt;option value=""&gt;Loading open slots...&lt;/option&gt;';
+                        try {
+                            const resp = await fetch('/my/pawcare/appointments/slots', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service_type: srv.value, date_str: dt.value, staff_id: Number(stf.value || 0) } })
+                            });
+                            const data = await resp.json();
+                            const slots = (data.result &amp;&amp; data.result.slots) || [];
+                            if (!slots.length) {
+                                slt.innerHTML = '&lt;option value=""&gt;No open slots available on this date&lt;/option&gt;';
+                                return;
+                            }
+                            slt.innerHTML = slots.map(s =&gt; `&lt;option value="${s.value}"&gt;${s.label} — ${s.staff_name} (${s.room_name})&lt;/option&gt;`).join('');
+                        } catch (e) {
+                            slt.innerHTML = '&lt;option value=""&gt;Could not load slots&lt;/option&gt;';
+                        }
+                    }
+                    srv.addEventListener('change', refreshSlots);
+                    dt.addEventListener('change', refreshSlots);
+                    if (stf) stf.addEventListener('change', refreshSlots);
+                })();
+            </script>
+        </t>
+    </template>
+
+    <!-- ==================== PAGE 4: MY BILLING, PAYMENTS & MEMBERSHIPS ==================== -->
+    <template id="portal_my_billing" name="My Billing, Payments &amp; Memberships">
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">My Billing, Payments &amp; Memberships</h2>
+                    <p class="small mb-0" style="color:#77716B;">Official invoices, receipts, active wellness plans &amp; renewal options</p>
+                </div>
+                <div class="pcp-badge alert" t-if="total_due &gt; 0" style="font-size:13px;padding:7px 14px;">
+                    Outstanding Balance: ₹<t t-esc="'%s' % '{:,.2f}'.format(total_due)"/>
+                </div>
+            </div>
+
+            <div t-if="error" class="alert alert-danger rounded-3"><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><t t-esc="success"/></div>
+
+            <!-- Invoices Section -->
+            <section class="pcp-card mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0"><i class="fa fa-file-text-o me-2" style="color:#E96A12;"/>My Invoices</h5>
+                    <span class="small" style="color:#77716B;" t-if="not has_online_provider">Online payment gateway not enabled — pay at clinic desk or via UPI/Bank.</span>
+                </div>
+                <p t-if="not invoices" class="small mb-0" style="color:#77716B;">No posted invoices yet.</p>
+                <div t-else="" class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead><tr><th>Invoice #</th><th>Date</th><th>Due Date</th><th>Pet / Service</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="invoices" t-as="inv">
+                                <td><strong><t t-esc="inv.name"/></strong></td>
+                                <td><t t-esc="inv.invoice_date"/></td>
+                                <td><t t-esc="inv.invoice_date_due"/></td>
+                                <td><t t-esc="inv.pawcare_pet_id.name if inv.pawcare_pet_id else 'Clinic'"/></td>
+                                <td class="text-end">₹<t t-esc="'%.2f' % inv.amount_total"/></td>
+                                <td class="text-end">₹<t t-esc="'%.2f' % (inv.amount_total - inv.amount_residual)"/></td>
+                                <td class="text-end fw-bold">₹<t t-esc="'%.2f' % inv.amount_residual"/></td>
+                                <td>
+                                    <span t-if="inv.payment_state in ('paid', 'in_payment')" class="pcp-badge verified">Paid</span>
+                                    <span t-elif="inv.payment_state == 'partial'" class="pcp-badge pending">Partially Paid</span>
+                                    <span t-elif="inv.invoice_date_due and inv.invoice_date_due &lt; today" class="pcp-badge alert">Overdue</span>
+                                    <span t-else="" class="pcp-badge pending">Pending</span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <a t-attf-href="/my/invoices/#{inv.id}" class="pcp-btn-outline py-1 px-2">View</a>
+                                        <a t-attf-href="/my/invoices/#{inv.id}?report_type=pdf&amp;download=true" class="pcp-btn-outline py-1 px-2"><i class="fa fa-download"/></a>
+                                        <a t-if="has_online_provider and inv.amount_residual &gt; 0" t-attf-href="/my/invoices/#{inv.id}" class="pcp-btn-primary py-1 px-2">Pay Now</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Payment History -->
+            <section class="pcp-card mb-4">
+                <h5 class="fw-bold mb-3"><i class="fa fa-inr me-2" style="color:#E96A12;"/>Payment History</h5>
+                <p t-if="not payments" class="small mb-0" style="color:#77716B;">No payments recorded yet.</p>
+                <div t-else="" class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Payment Ref</th><th>Transaction / UTR</th><th>Date</th><th>Method</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="payments" t-as="p">
+                                <td><strong><t t-esc="p.name"/></strong></td>
+                                <td><t t-esc="p.pawcare_tx_ref or '—'"/></td>
+                                <td><t t-esc="p.date"/></td>
+                                <td><t t-esc="(p.pawcare_method_label or 'cash').upper()"/></td>
+                                <td class="text-end fw-bold">₹<t t-esc="'%.2f' % p.amount"/></td>
+                                <td><span class="pcp-badge verified"><t t-esc="(p.state or '').title()"/></span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Active & Expired Memberships -->
+            <section class="pcp-card mb-4">
+                <h5 class="fw-bold mb-3"><i class="fa fa-id-card-o me-2" style="color:#E96A12;"/>My Packages &amp; Memberships</h5>
+                <p t-if="not memberships" class="small mb-0" style="color:#77716B;">You do not have any memberships yet.</p>
+                <div t-foreach="memberships" t-as="m" class="pcp-item-row">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <strong><t t-esc="m.package_id.name"/></strong>
+                                <span class="small" style="color:#77716B;">(<t t-esc="m.name"/>)</span>
+                                <span t-attf-class="pcp-badge #{m.state == 'active' ? 'verified' : (m.state == 'expired' ? 'alert' : 'pending')}"><t t-esc="(m.state or '').title()"/></span>
+                                <span t-if="m.state == 'active' and m.expiry_date and m.expiry_date &lt;= exp_cutoff" class="pcp-badge alert">Expiring Soon</span>
+                            </div>
+                            <div class="small mt-1" style="color:#77716B;">
+                                Pet: <strong><t t-esc="m.pet_id.name if m.pet_id else 'All Pets'"/></strong> ·
+                                Valid: <t t-esc="m.start_date"/> to <t t-esc="m.expiry_date"/> ·
+                                Credits Remaining: <strong><t t-esc="'Unlimited Consults + %s' % m.remaining_credits if m.has_unlimited_consults else '%s / %s' % (m.remaining_credits, m.total_credits)"/></strong>
+                            </div>
+                        </div>
+                        <form t-if="m.state == 'expired' or (m.state == 'active' and m.expiry_date and m.expiry_date &lt;= exp_cutoff)" t-attf-action="/my/pawcare/memberships/#{m.id}/request-renewal" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <button type="submit" class="pcp-btn-primary">Request Renewal</button>
+                        </form>
+                    </div>
+                    <div t-if="m.redemption_ids" class="mt-2 pt-2 border-top small" style="border-color:#F5DCC5 !important;">
+                        <strong>Recent Redemptions:</strong>
+                        <span t-foreach="m.redemption_ids[:4]" t-as="rd" class="pcp-badge ms-1">
+                            <t t-esc="rd.service_type.title()"/> (<t t-esc="rd.service_date"/>)
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Available Packages -->
+            <section class="pcp-card" t-if="available_packages">
+                <h5 class="fw-bold mb-3"><i class="fa fa-gift me-2" style="color:#E96A12;"/>Available Care Packages</h5>
+                <div class="pcp-pet-grid">
+                    <div t-foreach="available_packages" t-as="pkg" class="pcp-pet-card">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-bold"><t t-esc="pkg.name"/></div>
+                                <div class="small" style="color:#77716B;">Valid <t t-esc="pkg.duration_days"/> days</div>
+                            </div>
+                            <span class="fw-bold" style="color:#E96A12;font-size:18px;">₹<t t-esc="'%s' % '{:,.0f}'.format(pkg.price)"/></span>
+                        </div>
+                        <p class="small mb-2" style="color:#77716B;"><t t-esc="pkg.description or 'Configured clinic care package.'"/></p>
+                        <form t-attf-action="/my/pawcare/packages/#{pkg.id}/request-purchase" method="post" class="mt-auto">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <button type="submit" class="pcp-btn-outline w-100 justify-content-center">Request Package</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
         </t>
     </template>
 
     <template id="portal_my_vaccinations" name="My Vaccinations">
-        <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <h3 class="mb-3">Vaccinations</h3>
-                <table class="table table-hover shadow-sm bg-white rounded">
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <h3 class="fw-bold mb-3">Vaccinations</h3>
+            <div class="pcp-card">
+                <table class="table table-hover mb-0">
                     <thead><tr><th>Pet</th><th>Vaccine</th><th>Batch</th><th>Administered</th><th>Next Due</th><th>Status</th></tr></thead>
                     <tbody>
                         <tr t-foreach="vaccinations" t-as="v">
-                            <td><t t-esc="v.pet_id.name"/></td>
-                            <td><t t-esc="v.vaccine_name"/></td>
-                            <td><t t-esc="v.batch_number"/></td>
-                            <td><t t-esc="v.date_administered"/></td>
-                            <td><t t-esc="v.next_due_date"/></td>
-                            <td><span class="badge bg-info text-dark"><t t-esc="v.state"/></span></td>
+                            <td><t t-esc="v.pet_id.name"/></td><td><t t-esc="v.vaccine_name"/></td><td><t t-esc="v.batch_number"/></td><td><t t-esc="v.date_administered"/></td><td><t t-esc="v.next_due_date"/></td><td><span class="pcp-badge"><t t-esc="v.state"/></span></td>
                         </tr>
                     </tbody>
                 </table>
@@ -253,54 +850,32 @@
     </template>
 
     <template id="portal_my_boarding" name="My Boarding Stays">
-        <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <h3 class="mb-3">Boarding Reservations &amp; Daily Updates</h3>
-                <div t-foreach="boardings" t-as="b" class="card p-3 shadow-sm mb-3">
-                    <div class="d-flex justify-content-between">
-                        <h5><t t-esc="b.name"/> — <t t-esc="b.pet_id.name"/> (<t t-esc="b.kennel_id.name"/>)</h5>
-                        <span class="badge bg-primary align-self-start"><t t-esc="b.state"/></span>
-                    </div>
-                    <p class="small text-muted mb-2"><t t-esc="b.check_in_date"/> to <t t-esc="b.check_out_date"/> · <t t-esc="b.nights"/> nights · Total: ₹<t t-esc="'%.2f' % b.total_amount"/> · Outstanding: ₹<t t-esc="'%.2f' % b.outstanding_amount"/></p>
-                    <table class="table table-sm mb-0" t-if="b.task_ids">
-                        <thead><tr><th>Date</th><th>AM Feed</th><th>PM Feed</th><th>Walk</th><th>Meds</th><th>Water</th><th>Notes</th></tr></thead>
-                        <tbody>
-                            <tr t-foreach="b.task_ids" t-as="t">
-                                <td><t t-esc="t.task_date"/></td>
-                                <td><t t-esc="'✓' if t.morning_feeding else '—'"/></td>
-                                <td><t t-esc="'✓' if t.evening_feeding else '—'"/></td>
-                                <td><t t-esc="'✓' if t.morning_walk else '—'"/></td>
-                                <td><t t-esc="'✓' if t.medication_given else '—'"/></td>
-                                <td><t t-esc="'✓' if t.water_check else '—'"/></td>
-                                <td><t t-esc="t.health_observation or ''"/></td>
-                            </tr>
-                        </tbody>
-                    </table>
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <h3 class="fw-bold mb-3">Boarding Reservations &amp; Daily Updates</h3>
+            <div t-foreach="boardings" t-as="b" class="pcp-card mb-3">
+                <div class="d-flex justify-content-between">
+                    <h5><t t-esc="b.name"/> — <t t-esc="b.pet_id.name"/> (<t t-esc="b.kennel_id.name"/>)</h5>
+                    <span class="pcp-badge align-self-start"><t t-esc="b.state"/></span>
                 </div>
+                <p class="small mb-2" style="color:#77716B;"><t t-esc="b.check_in_date"/> to <t t-esc="b.check_out_date"/> · <t t-esc="b.nights"/> nights · Total: ₹<t t-esc="'%.2f' % b.total_amount"/> · Outstanding: ₹<t t-esc="'%.2f' % b.outstanding_amount"/></p>
             </div>
         </t>
     </template>
 
     <template id="portal_my_prescriptions" name="My Prescriptions">
-        <t t-call="portal.portal_layout">
-            <div class="container py-4">
-                <h3 class="mb-3">Prescriptions</h3>
-                <div t-foreach="prescriptions" t-as="rx" class="card p-3 shadow-sm mb-3">
-                    <h5><t t-esc="rx.name"/> — <t t-esc="rx.pet_id.name"/> (<t t-esc="rx.prescription_date"/>)</h5>
-                    <p class="small text-muted">Prescribed by <t t-esc="rx.vet_id.name"/></p>
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
-                        <tbody>
-                            <tr t-foreach="rx.line_ids" t-as="line">
-                                <td><t t-esc="line.product_id.name"/></td>
-                                <td><t t-esc="line.dosage"/></td>
-                                <td><t t-esc="line.frequency"/></td>
-                                <td><t t-esc="line.duration"/></td>
-                                <td><t t-esc="line.instructions or ''"/></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <h3 class="fw-bold mb-3">Prescriptions</h3>
+            <div t-foreach="prescriptions" t-as="rx" class="pcp-card mb-3">
+                <h5><t t-esc="rx.name"/> — <t t-esc="rx.pet_id.name"/> (<t t-esc="rx.prescription_date"/>)</h5>
+                <p class="small" style="color:#77716B;">Prescribed by <t t-esc="rx.vet_id.name"/></p>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="rx.line_ids" t-as="line">
+                            <td><t t-esc="line.product_id.name"/></td><td><t t-esc="line.dosage"/></td><td><t t-esc="line.frequency"/></td><td><t t-esc="line.duration"/></td><td><t t-esc="line.instructions or ''"/></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </t>
     </template>

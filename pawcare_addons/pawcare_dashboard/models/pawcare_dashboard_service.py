@@ -1,12 +1,28 @@
 # -*- coding: utf-8 -*-
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 import pytz
-from odoo import api, fields, models
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError
 
 
 class PawcareDashboardService(models.AbstractModel):
     _name = 'pawcare.dashboard.service'
     _description = 'PawCare Dashboard ORM Data Service'
+
+    def _check_internal_access(self):
+        user = self.env.user
+        if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')) or (not user.has_group('base.group_user') and not self.env.su):
+            raise AccessError(_('Only authorized internal PawCare staff can access the clinic dashboard.'))
+
+    def _can_view_financial(self):
+        user = self.env.user
+        return (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('account.group_account_invoice')
+            or user.has_group('account.group_account_manager')
+        )
 
     def _pct_delta(self, current, previous):
         if not previous:
@@ -46,10 +62,23 @@ class PawcareDashboardService(models.AbstractModel):
 
     @api.model
     def get_dashboard_data(self, period='this_month'):
-        today = date.today()
+        self._check_internal_access()
+        if period not in ('this_month', 'last_month', 'this_year'):
+            period = 'this_month'
+        can_view_fin = self._can_view_financial()
+
         user = self.env.user
         clinic_tz = pytz.timezone(user.tz or 'Asia/Kolkata')
         now_local = datetime.now(clinic_tz)
+        today = now_local.date()
+
+        def _day_bounds_utc(d):
+            start_loc = clinic_tz.localize(datetime.combine(d, time.min))
+            end_loc = clinic_tz.localize(datetime.combine(d, time.max))
+            return (
+                start_loc.astimezone(pytz.utc).replace(tzinfo=None),
+                end_loc.astimezone(pytz.utc).replace(tzinfo=None),
+            )
 
         hour = now_local.hour
         if hour < 12:
@@ -73,15 +102,14 @@ class PawcareDashboardService(models.AbstractModel):
         total_pets = Pet.search_count([])
         last_month_start = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
         this_month_start = today.replace(day=1)
-        new_pets_this_month = Pet.search_count([('create_date', '>=', f'{this_month_start} 00:00:00')])
+        month_start_utc, _ = _day_bounds_utc(this_month_start)
+        new_pets_this_month = Pet.search_count([('create_date', '>=', month_start_utc)])
         pets_base = max(total_pets - new_pets_this_month, 1)
         pets_trend_pct = round((new_pets_this_month / pets_base) * 100.0, 0) if total_pets else 0
 
-        today_start = f'{today} 00:00:00'
-        today_end = f'{today} 23:59:59'
+        today_start, today_end = _day_bounds_utc(today)
         yesterday = today - timedelta(days=1)
-        yest_start = f'{yesterday} 00:00:00'
-        yest_end = f'{yesterday} 23:59:59'
+        yest_start, yest_end = _day_bounds_utc(yesterday)
 
         todays_appts_count = Appt.search_count([
             ('start_datetime', '>=', today_start),
@@ -95,27 +123,32 @@ class PawcareDashboardService(models.AbstractModel):
         ])
         appts_trend_pct = self._pct_delta(todays_appts_count, yest_appts_count)
 
-        todays_invoices = Invoice.search([
-            ('move_type', '=', 'out_invoice'),
-            ('state', '=', 'posted'),
-            ('invoice_date', '=', today),
-        ])
-        yest_invoices = Invoice.search([
-            ('move_type', '=', 'out_invoice'),
-            ('state', '=', 'posted'),
-            ('invoice_date', '=', yesterday),
-        ])
-        todays_revenue = round(sum(todays_invoices.mapped('amount_total')), 2)
-        yest_revenue = round(sum(yest_invoices.mapped('amount_total')), 2)
-        revenue_trend_pct = self._pct_delta(todays_revenue, yest_revenue)
+        if can_view_fin:
+            todays_invoices = Invoice.search([
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('invoice_date', '=', today),
+            ])
+            yest_invoices = Invoice.search([
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('invoice_date', '=', yesterday),
+            ])
+            todays_revenue = round(sum(todays_invoices.mapped('amount_total')), 2)
+            yest_revenue = round(sum(yest_invoices.mapped('amount_total')), 2)
+            revenue_trend_pct = self._pct_delta(todays_revenue, yest_revenue)
+        else:
+            todays_revenue = 0.0
+            revenue_trend_pct = 0.0
 
-        # Kennels
+        # Kennels (exclude maintenance/cleaning from usable occupancy denominator)
         total_kennels = Kennel.search_count([('active', '=', True)])
+        usable_kennels = Kennel.search_count([('active', '=', True), ('status', 'not in', ('maintenance', 'cleaning'))])
         dog_kennels = Kennel.search_count([('active', '=', True), ('kennel_type', '=', 'dog')])
         cat_kennels = Kennel.search_count([('active', '=', True), ('kennel_type', '=', 'cat')])
         occupied_kennels = Kennel.search_count([('active', '=', True), ('status', 'in', ('occupied', 'reserved'))])
-        available_kennels = max(total_kennels - occupied_kennels, 0)
-        occupancy_pct = round((occupied_kennels / total_kennels) * 100.0) if total_kennels else 0
+        available_kennels = max(usable_kennels - occupied_kennels, 0)
+        occupancy_pct = round((occupied_kennels / usable_kennels) * 100.0) if usable_kennels else 0
 
         # New Enquiries
         new_enquiries = Enquiry.search_count([('state', '=', 'new')])
@@ -146,21 +179,26 @@ class PawcareDashboardService(models.AbstractModel):
             delta_label = 'from last month'
             buckets = 6
 
-        period_invoices = Invoice.search([
-            ('move_type', '=', 'out_invoice'),
-            ('state', '=', 'posted'),
-            ('invoice_date', '>=', r_start),
-            ('invoice_date', '<=', r_end),
-        ])
-        prev_invoices = Invoice.search([
-            ('move_type', '=', 'out_invoice'),
-            ('state', '=', 'posted'),
-            ('invoice_date', '>=', prev_start),
-            ('invoice_date', '<=', prev_end),
-        ])
-        period_total = round(sum(period_invoices.mapped('amount_total')), 2)
-        prev_total = round(sum(prev_invoices.mapped('amount_total')), 2)
-        period_delta_pct = self._pct_delta(period_total, prev_total)
+        if can_view_fin:
+            period_invoices = Invoice.search([
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('invoice_date', '>=', r_start),
+                ('invoice_date', '<=', r_end),
+            ])
+            prev_invoices = Invoice.search([
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('invoice_date', '>=', prev_start),
+                ('invoice_date', '<=', prev_end),
+            ])
+            period_total = round(sum(period_invoices.mapped('amount_total')), 2)
+            prev_total = round(sum(prev_invoices.mapped('amount_total')), 2)
+            period_delta_pct = self._pct_delta(period_total, prev_total)
+        else:
+            period_invoices = Invoice.browse([])
+            period_total = 0.0
+            period_delta_pct = 0.0
 
         series = []
         if period == 'this_year':
@@ -169,7 +207,7 @@ class PawcareDashboardService(models.AbstractModel):
                 m_end = (m_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
                 amt = sum(period_invoices.filtered(
                     lambda inv, s=m_start, e=m_end: inv.invoice_date and s <= inv.invoice_date <= e
-                ).mapped('amount_total'))
+                ).mapped('amount_total')) if can_view_fin else 0.0
                 series.append({'label': m_start.strftime('%b'), 'amount': round(amt, 2)})
         else:
             total_days = max((r_end - r_start).days + 1, 1)
@@ -179,21 +217,7 @@ class PawcareDashboardService(models.AbstractModel):
                 b_end = min(cursor + timedelta(days=step - 1), r_end)
                 amt = sum(period_invoices.filtered(
                     lambda inv, s=cursor, e=b_end: inv.invoice_date and s <= inv.invoice_date <= e
-                ).mapped('amount_total'))
-                series.append({'label': cursor.strftime('%b %-d') if hasattr(cursor, 'strftime') else str(cursor), 'amount': round(amt, 2)})
-                cursor = b_end + timedelta(days=1)
-
-        # Ensure cross-platform strftime without %-d on Windows if run there
-        if period != 'this_year':
-            series = []
-            total_days = max((r_end - r_start).days + 1, 1)
-            step = max(total_days // buckets, 1)
-            cursor = r_start
-            while cursor <= r_end and len(series) < 8:
-                b_end = min(cursor + timedelta(days=step - 1), r_end)
-                amt = sum(period_invoices.filtered(
-                    lambda inv, s=cursor, e=b_end: inv.invoice_date and s <= inv.invoice_date <= e
-                ).mapped('amount_total'))
+                ).mapped('amount_total')) if can_view_fin else 0.0
                 series.append({'label': f"{cursor.strftime('%b')} {cursor.day}", 'amount': round(amt, 2)})
                 cursor = b_end + timedelta(days=1)
 
@@ -301,17 +325,18 @@ class PawcareDashboardService(models.AbstractModel):
                 'model': 'pawcare.appointment',
                 'res_id': recent_done_appt.id,
             })
-        recent_inv = Invoice.search([('move_type', '=', 'out_invoice')], order='create_date desc', limit=1)
-        if recent_inv:
-            activities.append({
-                'sort_dt': recent_inv.create_date,
-                'icon': 'fa-file-text-o',
-                'tone': 'amber',
-                'text': f'Invoice generated: {recent_inv.name}',
-                'time_ago': self._relative_time(recent_inv.create_date),
-                'model': 'account.move',
-                'res_id': recent_inv.id,
-            })
+        if can_view_fin:
+            recent_inv = Invoice.search([('move_type', '=', 'out_invoice')], order='create_date desc', limit=1)
+            if recent_inv:
+                activities.append({
+                    'sort_dt': recent_inv.create_date,
+                    'icon': 'fa-file-text-o',
+                    'tone': 'amber',
+                    'text': f'Invoice generated: {recent_inv.name}',
+                    'time_ago': self._relative_time(recent_inv.create_date),
+                    'model': 'account.move',
+                    'res_id': recent_inv.id,
+                })
         recent_vac = Vac.search([], order='write_date desc', limit=1)
         if recent_vac:
             activities.append({
@@ -367,6 +392,7 @@ class PawcareDashboardService(models.AbstractModel):
         return {
             'greeting': greeting,
             'today_label': now_local.strftime('%a, %b %d, %Y'),
+            'can_view_financial': can_view_fin,
             'user': {
                 'first_name': (user.name or 'Admin').split(' ')[0],
                 'full_name': user.name or 'Admin',
@@ -408,6 +434,7 @@ class PawcareDashboardService(models.AbstractModel):
 
     @api.model
     def global_search(self, query):
+        self._check_internal_access()
         q = (query or '').strip()
         if len(q) < 2:
             return []

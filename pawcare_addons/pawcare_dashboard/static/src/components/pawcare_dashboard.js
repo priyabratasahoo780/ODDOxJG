@@ -23,24 +23,25 @@ export class PawcareDashboard extends Component {
         this.imgBase = IMG_BASE;
         this.navItems = [
             { id: "dashboard", label: "Dashboard", icon: "fa-home", active: true },
-            { id: "parents", label: "Pet Parents", icon: "fa-users", model: "res.partner", domain: [["is_pet_parent", "=", true]], ctx: { default_is_pet_parent: true, default_customer_rank: 1 } },
-            { id: "pets", label: "Pets", icon: "fa-paw", model: "pawcare.pet" },
-            { id: "appointments", label: "Appointments", icon: "fa-calendar", model: "pawcare.appointment", viewModes: [[false, "calendar"], [false, "list"], [false, "form"]] },
-            { id: "consultations", label: "Consultations", icon: "fa-stethoscope", model: "pawcare.consultation" },
-            { id: "vaccinations", label: "Vaccinations", icon: "fa-medkit", model: "pawcare.vaccination" },
-            { id: "grooming", label: "Grooming", icon: "fa-scissors", model: "pawcare.grooming" },
-            { id: "boarding", label: "Boarding & Kennels", icon: "fa-bed", model: "pawcare.boarding.booking" },
-            { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-shopping-bag", model: "product.template", domain: [["is_pharmacy_product", "=", true]] },
-            { id: "memberships", label: "Packages & Memberships", icon: "fa-id-card-o", model: "pawcare.membership" },
-            { id: "billing", label: "Billing & Payments", icon: "fa-credit-card", model: "account.move", domain: [["move_type", "=", "out_invoice"]] },
-            { id: "enquiries", label: "CRM & Enquiries", icon: "fa-comments", model: "pawcare.enquiry" },
-            { id: "reports", label: "Reports & Analytics", icon: "fa-bar-chart", model: "account.move", domain: [["move_type", "=", "out_invoice"], ["state", "=", "posted"]], viewModes: [[false, "pivot"], [false, "graph"], [false, "list"]] },
+            { id: "parents", label: "Pet Parents", icon: "fa-users", clientAction: "pawcare_dashboard.pet_parents" },
+            { id: "pets", label: "Pet Profiles", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
+            { id: "appointments", label: "Appointments", icon: "fa-calendar", clientAction: "pawcare_dashboard.appointments" },
+            { id: "consultations", label: "Veterinary & Consultation", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
+            { id: "vaccinations", label: "Vaccination Management", icon: "fa-medkit", clientAction: "pawcare_dashboard.vaccinations" },
+            { id: "grooming", label: "Grooming Management", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
+            { id: "boarding", label: "Boarding & Kennels", icon: "fa-bed", clientAction: "pawcare_dashboard.boarding" },
+            { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-shopping-bag", clientAction: "pawcare_dashboard.pharmacy" },
+            { id: "memberships", label: "Packages & Memberships", icon: "fa-id-card-o", clientAction: "pawcare_dashboard.memberships" },
+            { id: "billing", label: "Billing & Payments", icon: "fa-credit-card", clientAction: "pawcare_dashboard.billing" },
+            { id: "enquiries", label: "CRM & Enquiries", icon: "fa-comments", clientAction: "pawcare_dashboard.crm_enquiries" },
+            { id: "reports", label: "Reports & Analytics", icon: "fa-bar-chart", clientAction: "pawcare_dashboard.reports" },
             { id: "staff", label: "Staff Management", icon: "fa-user-md", model: "pawcare.staff" },
             { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
         ];
 
         this.state = useState({
             loading: true,
+            errorMessage: "",
             period: "this_month",
             searchQuery: "",
             searchResults: [],
@@ -56,12 +57,15 @@ export class PawcareDashboard extends Component {
     async loadData(period = this.state.period) {
         this.state.period = period;
         this.state.loading = true;
+        this.state.errorMessage = "";
         try {
             this.state.data = await this.orm.call(
                 "pawcare.dashboard.service",
                 "get_dashboard_data",
                 [period]
             );
+        } catch (err) {
+            this.state.errorMessage = err?.data?.message || err?.message || "Unable to load PawCare dashboard data. Please try again.";
         } finally {
             this.state.loading = false;
         }
@@ -75,12 +79,17 @@ export class PawcareDashboard extends Component {
             this.state.showSearch = false;
             return;
         }
-        this.state.searchResults = await this.orm.call(
-            "pawcare.dashboard.service",
-            "global_search",
-            [q]
-        );
-        this.state.showSearch = this.state.searchResults.length > 0;
+        try {
+            this.state.searchResults = await this.orm.call(
+                "pawcare.dashboard.service",
+                "global_search",
+                [q]
+            );
+            this.state.showSearch = this.state.searchResults.length > 0;
+        } catch {
+            this.state.searchResults = [];
+            this.state.showSearch = false;
+        }
     }
 
     closeSearch() {
@@ -196,10 +205,34 @@ export class PawcareDashboard extends Component {
             this.loadData();
             return;
         }
+        if (item.clientAction) {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: item.clientAction,
+                name: item.label,
+            });
+            return;
+        }
         this.openAction(item.model, item.label, item.domain || [], item.viewModes || [[false, "list"], [false, "form"]], item.ctx || {});
     }
 
     openAction(resModel, name, domain = [], views = [[false, "list"], [false, "form"]], context = {}) {
+        if (resModel === "pawcare.pet" && !domain.length) {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.pets",
+                name: "Pet Profiles",
+            });
+            return;
+        }
+        if (resModel === "pawcare.enquiry") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.crm_enquiries",
+                name: "CRM & Enquiries",
+            });
+            return;
+        }
         this.action.doAction({
             type: "ir.actions.act_window",
             name,
@@ -212,6 +245,33 @@ export class PawcareDashboard extends Component {
     }
 
     openRecord(resModel, resId) {
+        if (resModel === "res.partner") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.pet_parents",
+                name: "Pet Parents",
+                params: { page: "detail", parent_id: resId },
+            });
+            return;
+        }
+        if (resModel === "pawcare.pet") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.pets",
+                name: "Pet Profiles",
+                params: { page: "detail", pet_id: resId },
+            });
+            return;
+        }
+        if (resModel === "pawcare.appointment") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.appointments",
+                name: "Appointment Management",
+                params: { page: "booking", appt_id: resId },
+            });
+            return;
+        }
         this.action.doAction({
             type: "ir.actions.act_window",
             res_model: resModel,
@@ -222,6 +282,15 @@ export class PawcareDashboard extends Component {
     }
 
     openCreate(resModel, name, context = {}) {
+        if (resModel === "pawcare.pet") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.pets",
+                name: "Add New Pet",
+                params: { page: "form" },
+            });
+            return;
+        }
         this.action.doAction({
             type: "ir.actions.act_window",
             name,

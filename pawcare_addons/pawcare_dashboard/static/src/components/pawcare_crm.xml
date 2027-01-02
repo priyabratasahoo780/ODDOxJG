@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareCrm">
+        <div class="pf-shell">
+            <!-- Shared PawCare Sidebar (#FFE7D0) -->
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pf-brand-name">PawCare</div>
+                        <div class="pf-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <!-- Main Workspace (#FFF0DF) -->
+            <main class="pf-main">
+                <!-- Shared Top Navbar -->
+                <header class="pf-topbar">
+                    <div class="pf-top-search">
+                        <i class="fa fa-search"/>
+                        <input type="text"
+                               placeholder="Search customer, phone, email, or pet name..."
+                               t-att-value="state.search"
+                               t-on-input="onSearchInput"/>
+                    </div>
+                    <div class="pf-top-right">
+                        <div class="pf-date-pill">
+                            <i class="fa fa-calendar-o"/>
+                            <span><t t-esc="state.todayLabel"/></span>
+                        </div>
+                    </div>
+                </header>
+
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3">
+                    <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/>
+                </div>
+
+                <!-- ==================== PAGE 1: ENQUIRY PIPELINE ==================== -->
+                <t t-if="state.page === 'pipeline'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">CRM &amp; Enquiries</h1>
+                            <p class="pf-subtitle">Manage customer enquiries, leads and follow-ups</p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="pf-btn-outline" t-on-click="exportCsv">
+                                <i class="fa fa-download me-1"/> Export
+                            </button>
+                            <button class="pf-btn-primary" t-on-click="openNewEnquiry">
+                                <i class="fa fa-plus me-1"/> New Enquiry
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 5 Live KPI Cards -->
+                    <section class="pcrm-kpi-grid mb-3">
+                        <div class="pf-kpi-card" t-on-click="resetFilters">
+                            <div class="pf-kpi-icon"><i class="fa fa-comments"/></div>
+                            <div><div class="pf-kpi-val"><t t-esc="state.kpis.total"/></div><div class="pf-kpi-lbl">Total Enquiries</div></div>
+                        </div>
+                        <div class="pf-kpi-card" t-on-click="() => { state.stageFilter = 'new'; this.loadPipeline(); }">
+                            <div class="pf-kpi-icon"><i class="fa fa-envelope-o"/></div>
+                            <div><div class="pf-kpi-val"><t t-esc="state.kpis.new"/></div><div class="pf-kpi-lbl">New Enquiries</div></div>
+                        </div>
+                        <div class="pf-kpi-card">
+                            <div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div>
+                            <div><div class="pf-kpi-val"><t t-esc="state.kpis.followups_today"/></div><div class="pf-kpi-lbl">Follow-ups Today</div></div>
+                        </div>
+                        <div class="pf-kpi-card" t-on-click="() => { state.stageFilter = 'converted'; this.loadPipeline(); }">
+                            <div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div>
+                            <div><div class="pf-kpi-val"><t t-esc="state.kpis.converted"/></div><div class="pf-kpi-lbl">Converted</div></div>
+                        </div>
+                        <div class="pf-kpi-card">
+                            <div class="pf-kpi-icon"><i class="fa fa-line-chart"/></div>
+                            <div><div class="pf-kpi-val"><t t-esc="state.kpis.conversion_rate"/>%</div><div class="pf-kpi-lbl">Conversion Rate</div></div>
+                        </div>
+                    </section>
+
+                    <!-- Filters Toolbar -->
+                    <section class="pf-card mb-3 py-2">
+                        <div class="pf-filter-bar mb-0">
+                            <select class="pf-select" t-att-value="state.stageFilter" t-on-change="(ev) => this.onFilterChange('stageFilter', ev)">
+                                <option value="all">All Status</option>
+                                <option value="new">New</option>
+                                <option value="contacted">Contacted</option>
+                                <option value="interested">Interested</option>
+                                <option value="follow_up">Follow-up</option>
+                                <option value="converted">Converted</option>
+                                <option value="lost">Lost</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.sourceFilter" t-on-change="(ev) => this.onFilterChange('sourceFilter', ev)">
+                                <option value="all">All Sources</option>
+                                <option value="whatsapp">WhatsApp</option>
+                                <option value="phone">Phone</option>
+                                <option value="website">Website</option>
+                                <option value="walk_in">Walk-in</option>
+                                <option value="instagram">Instagram</option>
+                                <option value="referral">Referral</option>
+                                <option value="email">Email</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.serviceFilter" t-on-change="(ev) => this.onFilterChange('serviceFilter', ev)">
+                                <option value="all">All Services</option>
+                                <option value="consultation">Veterinary Consultation</option>
+                                <option value="vaccination">Vaccination</option>
+                                <option value="grooming">Grooming</option>
+                                <option value="boarding">Boarding</option>
+                                <option value="puppy_pack">Puppy Starter Pack</option>
+                                <option value="wellness">Annual Wellness</option>
+                                <option value="pharmacy">Pharmacy / Food</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.userFilter" t-on-change="(ev) => this.onFilterChange('userFilter', ev)">
+                                <option value="all">All Staff</option>
+                                <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="String(u.id)"><t t-esc="u.name"/></option>
+                            </select>
+                            <input type="date" class="pf-select" t-att-value="state.dateFilter" t-on-change="(ev) => this.onFilterChange('dateFilter', ev)"/>
+                            <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
+                        </div>
+                    </section>
+
+                    <div t-if="state.loading" class="text-center py-5">
+                        <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                        <div class="pf-muted small mt-2">Loading CRM pipeline...</div>
+                    </div>
+
+                    <!-- Interactive Kanban Board (6 Columns) -->
+                    <section t-else="" class="pcrm-kanban-board mb-3">
+                        <div t-foreach="state.columns" t-as="col" t-key="col.code"
+                             t-attf-class="pcrm-col #{state.dragOverStage === col.code ? 'drag-over' : ''}"
+                             t-on-dragover="(ev) => this.onDragOver(col.code, ev)"
+                             t-on-dragleave="onDragLeave"
+                             t-on-drop="(ev) => this.onDrop(col.code, ev)">
+                            <div class="pcrm-col-head">
+                                <strong><t t-esc="col.label"/></strong>
+                                <span class="pcrm-count-pill"><t t-esc="col.count"/></span>
+                            </div>
+
+                            <div class="pcrm-col-body">
+                                <div t-if="!col.items.length" class="pcrm-empty-col">No enquiries</div>
+
+                                <div t-foreach="col.items" t-as="card" t-key="card.id"
+                                     class="pcrm-card"
+                                     draggable="true"
+                                     t-on-dragstart="(ev) => this.onDragStart(card.id, ev)">
+                                    <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+                                        <div class="pcrm-card-name" t-on-click="() => this.openDetail(card.id)">
+                                            <t t-esc="card.contact_name"/>
+                                        </div>
+                                        <span t-attf-class="pcrm-prio #{priorityBadgeClass(card.priority)}"><t t-esc="card.priority_label"/></span>
+                                    </div>
+                                    <div class="pf-tiny pf-muted mb-1"><i class="fa fa-phone me-1"/><t t-esc="card.phone || card.email || '—'"/></div>
+                                    <div class="small fw-semibold mb-1" t-if="card.pet_name">
+                                        <i class="fa fa-paw me-1" style="color:#FF861B;"/><t t-esc="card.pet_name"/>
+                                        <span class="pf-muted" t-if="card.species_label"> (<t t-esc="card.species_label"/>)</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        <span class="pf-soft-pill"><t t-esc="card.service_label"/></span>
+                                        <span class="pcrm-src-pill"><t t-esc="card.source_label"/></span>
+                                    </div>
+                                    <div class="pf-tiny pf-muted d-flex justify-content-between mb-2">
+                                        <span><i class="fa fa-user me-1"/><t t-esc="card.user_name"/></span>
+                                        <span t-if="card.next_followup"><i class="fa fa-calendar me-1"/><t t-esc="card.next_followup"/></span>
+                                    </div>
+                                    <div class="pcrm-card-actions">
+                                        <button title="Open Details" t-on-click="() => this.openDetail(card.id)"><i class="fa fa-eye"/></button>
+                                        <button title="Edit" t-on-click="() => this.openEditEnquiry(card)"><i class="fa fa-pencil"/></button>
+                                        <button title="Add Follow-up" t-on-click="() => this.openFollowupModal(card.id)"><i class="fa fa-clock-o"/></button>
+                                        <button t-if="card.stage !== 'converted'" title="Convert to Pet Parent" class="convert" t-on-click="() => this.openConvertModal(card)"><i class="fa fa-user-plus"/></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Bottom Summary Row: Source Breakdown + Recent Activity -->
+                    <section class="row g-3" t-if="!state.loading">
+                        <div class="col-md-5">
+                            <div class="pf-card h-100">
+                                <h5 class="pf-section-title mb-3"><i class="fa fa-pie-chart me-2"/>Enquiry Source Summary</h5>
+                                <div t-if="!state.sourceSummary.length" class="small pf-muted">No enquiries yet.</div>
+                                <div class="d-flex flex-column gap-2">
+                                    <div t-foreach="state.sourceSummary" t-as="src" t-key="src.code">
+                                        <div class="d-flex justify-content-between small mb-1">
+                                            <span class="fw-semibold"><t t-esc="src.label"/></span>
+                                            <span><strong><t t-esc="src.count"/></strong> (<t t-esc="src.pct"/>%)</span>
+                                        </div>
+                                        <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{src.pct}%;"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="pf-card h-100">
+                                <h5 class="pf-section-title mb-3"><i class="fa fa-heartbeat me-2"/>Recent CRM Activity</h5>
+                                <div t-if="!state.recentActivities.length" class="small pf-muted">No recent activity logged yet.</div>
+                                <div class="d-flex flex-column gap-2">
+                                    <div t-foreach="state.recentActivities" t-as="act" t-key="act.id"
+                                         class="pcrm-act-row" t-on-click="() => this.openDetail(act.lead_id)">
+                                        <div>
+                                            <strong><t t-esc="act.lead_name"/></strong>
+                                            <div class="pf-tiny pf-muted"><t t-esc="act.text"/></div>
+                                        </div>
+                                        <span class="pf-tiny pf-muted text-nowrap"><t t-esc="act.date"/></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== PAGE 2: ENQUIRY DETAILS ==================== -->
+                <t t-if="state.page === 'detail'">
+                    <div t-if="state.loading or !state.detail" class="text-center py-5">
+                        <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                    </div>
+
+                    <t t-else="">
+                        <t t-set="lead" t-value="state.detail.lead"/>
+                        <div class="pf-header">
+                            <div>
+                                <button class="pf-back-link" t-on-click="backToPipeline">← Back to Enquiry Pipeline</button>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <h1 class="pf-title"><t t-esc="lead.contact_name"/></h1>
+                                    <span t-attf-class="pf-badge #{stageBadgeClass(lead.stage)}"><t t-esc="lead.stage_label"/></span>
+                                    <span t-attf-class="pcrm-prio #{priorityBadgeClass(lead.priority)}"><t t-esc="lead.priority_label"/></span>
+                                </div>
+                                <p class="pf-subtitle"><span class="pf-soft-pill me-2"><t t-esc="lead.code"/></span>Created <t t-esc="lead.created_date || '—'"/></p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline" t-on-click="() => this.openEditEnquiry(lead)">
+                                    <i class="fa fa-pencil me-1"/> Edit Enquiry
+                                </button>
+                                <button class="pf-btn-outline" t-on-click="() => this.openFollowupModal(lead.id)">
+                                    <i class="fa fa-clock-o me-1"/> Add Follow-up
+                                </button>
+                                <button t-if="lead.stage !== 'converted'" class="pf-btn-primary" t-on-click="() => this.openConvertModal(lead)">
+                                    <i class="fa fa-user-plus me-1"/> Convert to Pet Parent
+                                </button>
+                                <button class="pf-btn-outline text-danger" t-on-click="() => this.archiveLead(lead.id)">
+                                    <i class="fa fa-archive me-1"/> Archive
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Conversion Confirmation Banner -->
+                        <div class="pcrm-success-banner mb-3" t-if="lead.partner_id">
+                            <div>
+                                <i class="fa fa-check-circle me-2"/>
+                                <strong>Linked Pet Parent:</strong> <t t-esc="lead.partner_name"/>
+                                <span t-if="lead.pet_id"> · <strong>Pet:</strong> <t t-esc="lead.pet_name"/> (<t t-esc="lead.pet_code"/>)</span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button class="pf-btn-outline sm" t-on-click="() => this.openParentProfile(lead.partner_id)">View Parent Profile →</button>
+                                <button t-if="lead.pet_id" class="pf-btn-outline sm" t-on-click="() => this.openPetProfile(lead.pet_id)">View Pet Profile →</button>
+                            </div>
+                        </div>
+
+                        <!-- Lost Reason Alert -->
+                        <div class="pf-alert-danger mb-3" t-if="lead.stage === 'lost' and lead.lost_reason">
+                            <strong><i class="fa fa-ban me-1"/> Lost Reason:</strong> <t t-esc="lead.lost_reason"/>
+                        </div>
+
+                        <div class="row g-3">
+                            <!-- Left Column: Info Sections -->
+                            <div class="col-lg-7 d-flex flex-column gap-3">
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2"><i class="fa fa-user me-2"/>Customer Information</h5>
+                                    <div class="pcrm-info-grid">
+                                        <div><strong>Full Name:</strong> <t t-esc="lead.contact_name"/></div>
+                                        <div><strong>Phone:</strong> <t t-esc="lead.phone || '—'"/></div>
+                                        <div><strong>Email:</strong> <t t-esc="lead.email || '—'"/></div>
+                                        <div><strong>Preferred Contact:</strong> <t t-esc="lead.preferred_contact_label || '—'"/></div>
+                                        <div class="grid-span-2"><strong>Address:</strong> <t t-esc="[lead.street, lead.city, lead.zip].filter(Boolean).join(', ') || '—'"/></div>
+                                    </div>
+                                </div>
+
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2"><i class="fa fa-paw me-2"/>Pet Information</h5>
+                                    <div class="pcrm-info-grid">
+                                        <div><strong>Pet Name:</strong> <t t-esc="lead.pet_name || '—'"/></div>
+                                        <div><strong>Species:</strong> <t t-esc="lead.species_label || '—'"/></div>
+                                        <div><strong>Breed:</strong> <t t-esc="lead.pet_breed || '—'"/></div>
+                                        <div><strong>Age:</strong> <t t-esc="lead.pet_age || '—'"/></div>
+                                    </div>
+                                    <button t-if="lead.pet_id" class="pf-btn-outline sm mt-2" t-on-click="() => this.openPetProfile(lead.pet_id)">
+                                        Open Existing Pet Profile →
+                                    </button>
+                                </div>
+
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2"><i class="fa fa-list-alt me-2"/>Enquiry Requirements</h5>
+                                    <div class="pcrm-info-grid">
+                                        <div><strong>Requested Service:</strong> <t t-esc="lead.service_label"/></div>
+                                        <div><strong>Package / Plan:</strong> <t t-esc="lead.package_name || '—'"/></div>
+                                        <div><strong>Expected Date:</strong> <t t-esc="lead.expected_date || '—'"/></div>
+                                        <div><strong>Budget:</strong> <t t-esc="lead.budget ? formatINR(lead.budget) : '—'"/></div>
+                                        <div><strong>Source:</strong> <t t-esc="lead.source_label"/></div>
+                                        <div><strong>Preferences:</strong> <t t-esc="lead.preferences || '—'"/></div>
+                                        <div class="grid-span-2"><strong>Notes:</strong> <t t-esc="lead.notes || '—'"/></div>
+                                    </div>
+                                </div>
+
+                                <!-- Communication Timeline -->
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-3"><i class="fa fa-comments me-2"/>Communication History</h5>
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <select class="pf-select" t-model="state.commChannel">
+                                            <option value="Call">Call</option>
+                                            <option value="WhatsApp">WhatsApp</option>
+                                            <option value="Email">Email</option>
+                                            <option value="Walk-in">Walk-in</option>
+                                            <option value="Note">Internal Note</option>
+                                        </select>
+                                        <input type="text" class="pf-input flex-grow-1" style="min-width:180px;"
+                                               placeholder="Log conversation, summary, or note..."
+                                               t-model="state.commText"/>
+                                        <button class="pf-btn-primary sm" t-att-disabled="state.postingComm" t-on-click="submitCommunication">Log</button>
+                                    </div>
+                                    <div t-if="!state.detail.messages.length" class="small pf-muted">No communication entries recorded yet.</div>
+                                    <div class="d-flex flex-column gap-2">
+                                        <div t-foreach="state.detail.messages" t-as="m" t-key="m.id" class="pcrm-msg">
+                                            <div class="d-flex justify-content-between pf-tiny pf-muted mb-1">
+                                                <strong><t t-esc="m.author"/></strong>
+                                                <span><t t-esc="m.date"/></span>
+                                            </div>
+                                            <div class="small"><t t-esc="m.body"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Assignment + Follow-ups -->
+                            <div class="col-lg-5 d-flex flex-column gap-3">
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-3"><i class="fa fa-sliders me-2"/>Assignment &amp; Status</h5>
+                                    <div class="mb-2">
+                                        <label class="pf-label">Status</label>
+                                        <select class="pf-input" t-att-value="lead.stage" t-on-change="(ev) => this.changeStage(lead.id, ev.target.value)">
+                                            <option value="new">New</option>
+                                            <option value="contacted">Contacted</option>
+                                            <option value="interested">Interested</option>
+                                            <option value="follow_up">Follow-up</option>
+                                            <option value="converted">Converted</option>
+                                            <option value="lost">Lost</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="pf-label">Assigned Staff</label>
+                                        <select class="pf-input" t-att-value="lead.user_id || ''" t-on-change="(ev) => this.onAssignStaff(lead.id, ev)">
+                                            <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="String(u.id)"><t t-esc="u.name"/></option>
+                                        </select>
+                                    </div>
+                                    <div class="small pf-muted mt-2">
+                                        <strong>Next Follow-up:</strong> <t t-esc="lead.next_followup || 'Not scheduled'"/>
+                                    </div>
+                                </div>
+
+                                <div class="pf-card">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="pf-section-title mb-0 border-0 pb-0"><i class="fa fa-calendar-check-o me-2"/>Follow-up Activities</h5>
+                                        <button class="pf-btn-outline sm" t-on-click="() => this.openFollowupModal(lead.id)">+ Add</button>
+                                    </div>
+                                    <div t-if="!state.detail.activities.length" class="small pf-muted py-2">No scheduled follow-up tasks.</div>
+                                    <div class="d-flex flex-column gap-2 mt-2">
+                                        <div t-foreach="state.detail.activities" t-as="act" t-key="act.id" class="pcrm-fu-card">
+                                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                                <div>
+                                                    <strong class="small"><t t-esc="act.summary"/></strong>
+                                                    <div class="pf-tiny pf-muted"><i class="fa fa-calendar me-1"/><t t-esc="act.date_deadline"/> · <t t-esc="act.user_name"/></div>
+                                                    <div class="pf-tiny mt-1" t-if="act.note"><t t-esc="act.note"/></div>
+                                                </div>
+                                                <div class="d-flex gap-1">
+                                                    <button class="pf-act-btn" title="Edit / Reschedule" t-on-click="() => this.openFollowupModal(lead.id, act)"><i class="fa fa-pencil"/></button>
+                                                    <button class="pf-act-btn ok" title="Mark Completed" t-on-click="() => this.completeFollowup(act.id)"><i class="fa fa-check"/></button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- ==================== IN-PAGE MODALS ==================== -->
+                <!-- New / Edit Enquiry Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showEnquiryModal">
+                    <div class="pf-modal pcrm-modal-lg">
+                        <h5 class="fw-bold mb-3"><t t-esc="state.enqForm.id ? 'Edit Enquiry' : 'New Enquiry'"/></h5>
+                        <div class="pf-err mb-2" t-if="state.enqErrors.contact"><t t-esc="state.enqErrors.contact"/></div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="pf-label">Customer Name *</label>
+                                <input type="text" class="pf-input" t-model="state.enqForm.contact_name"/>
+                                <div class="pf-err" t-if="state.enqErrors.contact_name"><t t-esc="state.enqErrors.contact_name"/></div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="pf-label">Phone</label>
+                                <input type="tel" class="pf-input" t-model="state.enqForm.phone"/>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="pf-label">Email</label>
+                                <input type="email" class="pf-input" t-model="state.enqForm.email"/>
+                                <div class="pf-err" t-if="state.enqErrors.email"><t t-esc="state.enqErrors.email"/></div>
+                            </div>
+                            <div class="col-md-3"><label class="pf-label">Pet Name</label><input type="text" class="pf-input" t-model="state.enqForm.pet_name"/></div>
+                            <div class="col-md-3">
+                                <label class="pf-label">Species</label>
+                                <select class="pf-input" t-model="state.enqForm.species">
+                                    <option value="dog">Dog</option><option value="cat">Cat</option><option value="bird">Bird</option><option value="rabbit">Rabbit</option><option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3"><label class="pf-label">Breed</label><input type="text" class="pf-input" t-model="state.enqForm.pet_breed"/></div>
+                            <div class="col-md-3"><label class="pf-label">Age</label><input type="text" class="pf-input" placeholder="e.g. 6 months" t-model="state.enqForm.pet_age"/></div>
+                            <div class="col-md-4">
+                                <label class="pf-label">Requested Service</label>
+                                <select class="pf-input" t-model="state.enqForm.service">
+                                    <option value="consultation">Veterinary Consultation</option><option value="vaccination">Vaccination</option>
+                                    <option value="grooming">Grooming</option><option value="boarding">Boarding</option>
+                                    <option value="puppy_pack">Puppy Starter Pack</option><option value="wellness">Annual Wellness</option>
+                                    <option value="pharmacy">Pharmacy / Food</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="pf-label">Source</label>
+                                <select class="pf-input" t-model="state.enqForm.source">
+                                    <option value="whatsapp">WhatsApp</option><option value="phone">Phone</option><option value="website">Website</option>
+                                    <option value="walk_in">Walk-in</option><option value="instagram">Instagram</option><option value="referral">Referral</option><option value="email">Email</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="pf-label">Priority</label>
+                                <select class="pf-input" t-model="state.enqForm.priority">
+                                    <option value="0">Low</option><option value="1">Normal</option><option value="2">High</option><option value="3">Urgent</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4"><label class="pf-label">Expected Date</label><input type="date" class="pf-input" t-model="state.enqForm.expected_date"/></div>
+                            <div class="col-md-4"><label class="pf-label">Budget (INR)</label><input type="number" min="0" class="pf-input" t-model="state.enqForm.budget"/></div>
+                            <div class="col-md-4"><label class="pf-label">Next Follow-up</label><input type="date" class="pf-input" t-model="state.enqForm.next_followup"/></div>
+                            <div class="col-md-12"><label class="pf-label">Notes &amp; Requirements</label><textarea class="pf-input" rows="2" t-model="state.enqForm.notes"/></div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showEnquiryModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitEnquiryForm">
+                                <t t-esc="state.enqForm.id ? 'Update Enquiry' : 'Create Enquiry'"/>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Follow-up Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showFollowupModal">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-3"><t t-esc="state.fuActivityId ? 'Edit / Reschedule Follow-up' : 'Schedule Follow-up'"/></h5>
+                        <div class="mb-2"><label class="pf-label">Summary *</label><input type="text" class="pf-input" placeholder="e.g. Call back regarding boarding dates" t-model="state.fuForm.summary"/></div>
+                        <div class="mb-2"><label class="pf-label">Due Date *</label><input type="date" class="pf-input" t-model="state.fuForm.date_deadline"/></div>
+                        <div class="mb-2">
+                            <label class="pf-label">Assign To</label>
+                            <select class="pf-input" t-model="state.fuForm.user_id">
+                                <option value="">Default Owner</option>
+                                <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="String(u.id)"><t t-esc="u.name"/></option>
+                            </select>
+                        </div>
+                        <div class="mb-3"><label class="pf-label">Notes / Reminder</label><textarea class="pf-input" rows="2" t-model="state.fuForm.note"/></div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showFollowupModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-on-click="submitFollowup">Save Follow-up</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lost Reason Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showLostModal">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-2">Mark Enquiry as Lost</h5>
+                        <p class="small pf-muted mb-2">Please record why this enquiry was lost for analytics.</p>
+                        <textarea class="pf-input mb-3" rows="3" placeholder="e.g. Price concern, travel cancelled, relocated..." t-model="state.lostReasonText"/>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showLostModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-on-click="submitLostReason">Confirm Lost</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Convert to Pet Parent Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showConvertModal and state.convertLead">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-2">Convert to Pet Parent</h5>
+                        <p class="small pf-muted mb-2">
+                            Convert <strong><t t-esc="state.convertLead.contact_name"/></strong> into a registered Pet Parent. Existing contacts with the same email or phone are automatically linked to avoid duplicates.
+                        </p>
+                        <div class="alert alert-warning small rounded-3 py-2 mb-2" t-if="state.detail and state.detail.existing_partner and state.detail.lead.id === state.convertLead.id">
+                            Matching contact found: <strong><t t-esc="state.detail.existing_partner.name"/></strong> (<t t-esc="state.detail.existing_partner.phone || state.detail.existing_partner.email"/>) — will link instead of duplicating.
+                        </div>
+                        <label class="pf-check-wrap mb-3" t-if="state.convertLead.pet_name and state.convertLead.species">
+                            <input type="checkbox" t-model="state.convertCreatePet"/>
+                            <span>Also create/link Pet Profile for <strong><t t-esc="state.convertLead.pet_name"/></strong></span>
+                        </label>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showConvertModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="executeConvert">Confirm Conversion</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

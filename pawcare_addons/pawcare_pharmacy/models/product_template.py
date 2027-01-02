@@ -8,17 +8,21 @@ class ProductTemplate(models.Model):
     is_pharmacy_product = fields.Boolean(string='PawCare Pharmacy Product', default=False, index=True)
     pharmacy_category = fields.Selection(
         [
-            ('medicine', 'Medicines'),
-            ('vaccine', 'Vaccines'),
+            ('medicine', 'Medicine'),
+            ('vaccine', 'Vaccine'),
             ('food', 'Pet Food'),
-            ('supplement', 'Supplements'),
-            ('grooming', 'Grooming Products'),
-            ('tick_flea', 'Tick and Flea Treatments'),
-            ('accessory', 'Medical Accessories'),
+            ('supplement', 'Supplement'),
+            ('grooming', 'Grooming Supply'),
+            ('tick_flea', 'Tick & Flea'),
+            ('equipment', 'Medical Equipment'),
+            ('accessory', 'Other'),
         ],
         string='Pharmacy Category',
         index=True,
     )
+    manufacturer = fields.Char(string='Manufacturer')
+    composition = fields.Char(string='Composition / Active Ingredient')
+    storage_instructions = fields.Char(string='Storage Instructions', help='e.g. Store between 2°C – 8°C')
     requires_prescription = fields.Boolean(string='Requires Prescription', default=False)
     low_stock_threshold = fields.Float(string='Low Stock Alert Threshold', default=5.0)
     is_low_stock = fields.Boolean(string='Low Stock', compute='_compute_is_low_stock')

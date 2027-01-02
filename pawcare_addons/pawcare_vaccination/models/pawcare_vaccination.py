@@ -43,6 +43,22 @@ class PawcareVaccination(models.Model):
     vet_id = fields.Many2one('pawcare.staff', string='Administered By', domain=[('role', '=', 'vet')], tracking=True)
     schedule_id = fields.Many2one('pawcare.vaccine.schedule', string='Vaccine Protocol', tracking=True)
     vaccine_name = fields.Char(string='Vaccine Name', required=True, tracking=True)
+    dose_number = fields.Char(string='Dose Number', default='Dose 1', tracking=True)
+    manufacturer = fields.Char(string='Manufacturer')
+    dosage = fields.Char(string='Dose / Volume', help='e.g. 1 ml')
+    route = fields.Selection(
+        [
+            ('subcutaneous', 'Subcutaneous (SC)'),
+            ('intramuscular', 'Intramuscular (IM)'),
+            ('intranasal', 'Intranasal (IN)'),
+            ('oral', 'Oral'),
+            ('other', 'Other'),
+        ],
+        string='Route',
+        default='subcutaneous',
+    )
+    administration_site = fields.Char(string='Administration Site', help='e.g. Right Shoulder / Neck')
+    appointment_id = fields.Many2one('pawcare.appointment', string='Linked Appointment')
     product_id = fields.Many2one('product.product', string='Vaccine Product')
     lot_id = fields.Many2one('stock.lot', string='Batch / Lot')
     batch_number = fields.Char(string='Batch Number', tracking=True)
@@ -55,6 +71,7 @@ class PawcareVaccination(models.Model):
             ('due_today', 'Due Today'),
             ('overdue', 'Overdue'),
             ('completed', 'Completed'),
+            ('cancelled', 'Cancelled'),
         ],
         string='Status',
         compute='_compute_state',
@@ -63,7 +80,10 @@ class PawcareVaccination(models.Model):
         index=True,
     )
     is_completed = fields.Boolean(string='Dose Administered', default=False, tracking=True)
+    is_cancelled = fields.Boolean(string='Cancelled', default=False, tracking=True)
+    administered_by_user_id = fields.Many2one('res.users', string='Recorded By', readonly=True, copy=False)
     reminder_sent = fields.Boolean(string='Reminder Sent', default=False)
+    reminder_sent_date = fields.Date(string='Reminder Sent On', readonly=True)
     notes = fields.Text(string='Notes')
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
 
@@ -92,11 +112,13 @@ class PawcareVaccination(models.Model):
             if self.lot_id.expiration_date:
                 self.vaccine_expiry_date = self.lot_id.expiration_date.date()
 
-    @api.depends('is_completed', 'next_due_date')
+    @api.depends('is_completed', 'is_cancelled', 'next_due_date')
     def _compute_state(self):
         today = date.today()
         for rec in self:
-            if rec.is_completed and (not rec.next_due_date or rec.next_due_date > today + timedelta(days=30)):
+            if rec.is_cancelled:
+                rec.state = 'cancelled'
+            elif rec.is_completed and (not rec.next_due_date or rec.next_due_date > today + timedelta(days=30)):
                 rec.state = 'completed'
             elif rec.next_due_date:
                 if rec.next_due_date < today:

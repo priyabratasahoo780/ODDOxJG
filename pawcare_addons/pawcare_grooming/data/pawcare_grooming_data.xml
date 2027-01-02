@@ -7,5 +7,15 @@
             <field name="prefix">GRM-</field>
             <field name="padding">5</field>
         </record>
+
+        <!-- Grooming Service Catalogue -->
+        <record id="gsrv_bath" model="pawcare.grooming.service"><field name="name">Bath &amp; Blow Dry</field><field name="price">600</field><field name="duration_minutes">30</field></record>
+        <record id="gsrv_haircut" model="pawcare.grooming.service"><field name="name">Haircut &amp; Styling</field><field name="price">700</field><field name="duration_minutes">30</field></record>
+        <record id="gsrv_nails" model="pawcare.grooming.service"><field name="name">Nail Trimming</field><field name="price">250</field><field name="duration_minutes">15</field></record>
+        <record id="gsrv_ears" model="pawcare.grooming.service"><field name="name">Ear Cleaning</field><field name="price">250</field><field name="duration_minutes">15</field></record>
+        <record id="gsrv_teeth" model="pawcare.grooming.service"><field name="name">Teeth Cleaning</field><field name="price">350</field><field name="duration_minutes">15</field></record>
+        <record id="gsrv_deshed" model="pawcare.grooming.service"><field name="name">De-shedding Treatment</field><field name="price">550</field><field name="duration_minutes">25</field></record>
+        <record id="gsrv_tick" model="pawcare.grooming.service"><field name="name">Tick &amp; Flea Treatment</field><field name="price">650</field><field name="duration_minutes">25</field></record>
+        <record id="gsrv_full" model="pawcare.grooming.service"><field name="name">Full Grooming Session</field><field name="product_id" ref="pawcare_core.product_service_grooming"/><field name="price">1500</field><field name="duration_minutes">60</field></record>
     </data>
 </odoo>

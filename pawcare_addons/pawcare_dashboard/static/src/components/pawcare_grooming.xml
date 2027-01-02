@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareGroomingUI">
+        <div class="pf-shell">
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div><div class="pf-brand-name">PawCare</div><div class="pf-brand-sub">Complete Pet Care</div></div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}" t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/><span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3"><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/></div>
+
+                <!-- ==================== PAGE 1: GROOMING SCHEDULE ==================== -->
+                <t t-if="state.page === 'schedule'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Grooming Schedule</h1>
+                            <p class="pf-subtitle">Manage grooming bookings, groomer assignments and daily schedules</p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <div class="papt-view-toggle">
+                                <button t-attf-class="#{state.viewMode === 'list' ? 'active' : ''}" t-on-click="() => state.viewMode = 'list'">List</button>
+                                <button t-attf-class="#{state.viewMode === 'month' ? 'active' : ''}" t-on-click="() => state.viewMode = 'month'">Calendar</button>
+                            </div>
+                            <button class="pf-btn-outline sm" t-on-click="exportCsv"><i class="fa fa-download me-1"/> Export</button>
+                            <button class="pf-btn-primary sm" t-on-click="openNewBooking"><i class="fa fa-plus me-1"/> New Grooming Booking</button>
+                        </div>
+                    </div>
+
+                    <section class="pf-kpi-grid">
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-scissors"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.total"/></div><div class="pf-kpi-lbl">Total Bookings</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-calendar"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.today"/></div><div class="pf-kpi-lbl">Scheduled Today</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-spinner"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.in_progress"/></div><div class="pf-kpi-lbl">In Progress</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.completed"/></div><div class="pf-kpi-lbl">Completed</div></div></div>
+                    </section>
+
+                    <!-- Groomer & Bay Availability Strip -->
+                    <section class="pvet-rooms-strip mb-3">
+                        <div t-foreach="state.groomerAvail" t-as="gr" t-key="gr.id" t-attf-class="pvet-room-pill #{gr.busy ? 'busy' : 'free'}">
+                            <strong><t t-esc="gr.name"/><span t-if="gr.is_senior"> ★</span></strong>
+                            <span><t t-esc="gr.busy ? 'Busy' : 'Available'"/></span>
+                        </div>
+                        <div t-foreach="state.bayAvail" t-as="b" t-key="'b-' + b.id" t-attf-class="pvet-room-pill #{b.busy ? 'busy' : 'free'}">
+                            <strong><i class="fa fa-bath me-1"/><t t-esc="b.name"/></strong>
+                            <span><t t-esc="b.busy ? 'Occupied' : 'Open'"/></span>
+                        </div>
+                    </section>
+
+                    <section class="pf-card mb-3 py-2">
+                        <div class="pf-filter-bar mb-0">
+                            <input type="text" class="pf-select" style="min-width:200px;" placeholder="Search pet, parent, phone, ID..." t-att-value="state.search" t-on-input="(ev) => this.onFilter('search', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.dateFrom" t-on-change="(ev) => this.onFilter('dateFrom', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.dateTo" t-on-change="(ev) => this.onFilter('dateTo', ev)"/>
+                            <select class="pf-select" t-att-value="state.groomerFilter" t-on-change="(ev) => this.onFilter('groomerFilter', ev)">
+                                <option value="all">All Groomers</option>
+                                <option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.serviceFilter" t-on-change="(ev) => this.onFilter('serviceFilter', ev)">
+                                <option value="all">All Services</option>
+                                <option t-foreach="state.meta.catalog" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
+                                <option value="all">All Status</option>
+                                <option value="scheduled">Scheduled</option><option value="checked_in">Checked In</option>
+                                <option value="in_progress">In Progress</option><option value="waiting_owner">Waiting for Owner</option>
+                                <option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                    </section>
+
+                    <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+
+                    <!-- Schedule List -->
+                    <section t-elif="state.viewMode === 'list'" class="pf-card">
+                        <div class="table-responsive">
+                            <table class="pf-table">
+                                <thead><tr><th>ID</th><th>Photo</th><th>Pet</th><th>Parent</th><th>Services</th><th>Date / Time</th><th>Dur.</th><th>Groomer</th><th>Bay</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.rows.length"><td colspan="11" class="text-center py-4 pf-muted">No grooming bookings match your filters.</td></tr>
+                                    <tr t-foreach="state.rows" t-as="row" t-key="row.id">
+                                        <td><span class="pf-soft-pill"><t t-esc="row.name"/></span></td>
+                                        <td><img class="pf-table-photo" t-att-src="petPhoto(row)" t-att-alt="row.pet_name"/></td>
+                                        <td><strong><t t-esc="row.pet_name"/></strong><div class="pf-tiny pf-muted"><t t-esc="row.pet_species"/> · <t t-esc="row.pet_breed"/></div></td>
+                                        <td><t t-esc="row.partner_name"/></td>
+                                        <td><span class="small"><t t-esc="row.service_summary"/></span></td>
+                                        <td><t t-esc="row.date_str"/><div class="pf-tiny pf-muted"><t t-esc="row.time_label"/></div></td>
+                                        <td><t t-esc="row.duration_minutes"/>m</td>
+                                        <td><t t-esc="row.groomer_name"/><span t-if="row.groomer_senior" class="ms-1 text-warning">★</span></td>
+                                        <td><t t-esc="row.bay_name"/></td>
+                                        <td><span t-attf-class="pf-badge #{stateBadgeCls(row.state)}"><t t-esc="row.state_label"/></span></td>
+                                        <td class="text-end">
+                                            <div class="pf-actions">
+                                                <button class="pf-act-btn" title="View Details" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
+                                                <button t-if="row.state === 'scheduled' or row.state === 'checked_in'" class="pf-act-btn ok" title="Start Grooming" t-on-click="() => this.setBookingState(row.id, 'in_progress', false)"><i class="fa fa-play"/></button>
+                                                <button t-if="row.state !== 'completed' and row.state !== 'cancelled'" class="pf-act-btn warn" title="Cancel" t-on-click="() => this.setBookingState(row.id, 'cancelled', false)"><i class="fa fa-times"/></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Calendar Month View -->
+                    <section t-else="" class="pf-card">
+                        <div class="papt-month-head"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                        <div class="papt-month-grid">
+                            <div t-foreach="monthCells" t-as="cell" t-key="cell.iso" t-attf-class="papt-month-cell #{cell.inMonth ? '' : 'dim'}">
+                                <div class="papt-day-num"><t t-esc="cell.dayNum"/></div>
+                                <div t-foreach="cell.events" t-as="ev" t-key="ev.id" class="papt-month-ev" t-on-click.stop="() => this.openDetail(ev.id)">
+                                    <t t-esc="ev.time_label"/> <t t-esc="ev.pet_name"/>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== PAGE 2: GROOMING DETAILS ==================== -->
+                <t t-if="state.page === 'detail'">
+                    <div t-if="state.loading or !state.detail" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <t t-set="bk" t-value="state.detail"/>
+                        <div class="pf-header">
+                            <div>
+                                <button class="pf-back-link" t-on-click="loadSchedule">← Back to Grooming Schedule</button>
+                                <div class="d-flex align-items-center gap-2">
+                                    <h1 class="pf-title"><t t-esc="bk.name"/> — <t t-esc="bk.pet_name"/></h1>
+                                    <span t-attf-class="pf-badge #{stateBadgeCls(bk.state)}"><t t-esc="bk.state_label"/></span>
+                                </div>
+                                <p class="pf-subtitle">Parent: <t t-esc="bk.partner_name"/> · <t t-esc="bk.date_str"/> <t t-esc="bk.time_label"/> · Groomer: <t t-esc="bk.groomer_name"/></p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline sm" t-on-click="() => this.openPetProfile(bk.pet_id)"><i class="fa fa-paw me-1"/> Pet Profile</button>
+                                <button t-if="bk.state === 'scheduled' or bk.state === 'checked_in'" class="pf-btn-outline sm" t-on-click="() => this.setBookingState(bk.id, 'in_progress')">Start Grooming</button>
+                                <button t-if="state.meta.can_complete and bk.state !== 'completed' and bk.state !== 'cancelled'" class="pf-btn-primary sm" t-on-click="() => this.setBookingState(bk.id, 'completed')">Mark Completed</button>
+                                <button class="pf-btn-outline sm" t-on-click="generateInvoice"><i class="fa fa-file-text-o me-1"/><t t-esc="bk.invoice_name || 'Generate Invoice'"/></button>
+                            </div>
+                        </div>
+
+                        <!-- Progress Strip -->
+                        <div class="pgrm-progress mb-3">
+                            <button t-foreach="stages" t-as="st" t-key="st.code"
+                                    t-attf-class="pgrm-step #{bk.state === st.code ? 'active' : ''}"
+                                    t-on-click="() => this.setBookingState(bk.id, st.code)">
+                                <t t-esc="st.label"/>
+                            </button>
+                        </div>
+
+                        <!-- Health & Anxiety Alerts -->
+                        <div class="pf-alert-strip mb-3" t-if="bk.pet_allergies || bk.pet_conditions || bk.pet_special_care || bk.pet_temperament === 'anxious' || bk.pet_temperament === 'reactive'">
+                            <div class="pf-alert-card danger" t-if="bk.pet_allergies"><i class="fa fa-exclamation-triangle"/><div><strong>Allergy Alert</strong><div class="small"><t t-esc="bk.pet_allergies"/></div></div></div>
+                            <div class="pf-alert-card warn" t-if="bk.pet_temperament === 'anxious' or bk.pet_temperament === 'reactive'"><i class="fa fa-paw"/><div><strong>Temperament: <t t-esc="bk.pet_temperament"/></strong><div class="small">Senior groomer required</div></div></div>
+                            <div class="pf-alert-card orange" t-if="bk.pet_special_care"><i class="fa fa-info-circle"/><div><strong>Special Care</strong><div class="small"><t t-esc="bk.pet_special_care"/></div></div></div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-lg-7 d-flex flex-column gap-3">
+                                <!-- Services Catalog Multi-Select -->
+                                <div class="pf-card">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="pf-section-title mb-0 border-0 pb-0">Grooming Services</h5>
+                                        <strong style="color:#E96A12;">Total: ₹<t t-esc="selectedServicesTotals.price || bk.price"/> · <t t-esc="selectedServicesTotals.duration || bk.duration_minutes"/> min</strong>
+                                    </div>
+                                    <div class="pgrm-srv-grid">
+                                        <button t-foreach="state.meta.catalog" t-as="sv" t-key="sv.id" type="button"
+                                                t-attf-class="pgrm-srv-chip #{state.editForm.service_ids.includes(sv.id) ? 'selected' : ''}"
+                                                t-on-click="() => this.toggleEditService(sv.id)">
+                                            <strong><t t-esc="sv.name"/></strong>
+                                            <span>₹<t t-esc="sv.price"/> · <t t-esc="sv.duration"/>m</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Booking Info & Save -->
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2">Booking Details</h5>
+                                    <div class="row g-2">
+                                        <div class="col-md-4"><label class="pf-label">Date</label><input type="date" class="pf-input" t-model="state.editForm.date_str"/></div>
+                                        <div class="col-md-3"><label class="pf-label">Start Time</label><input type="time" class="pf-input" t-model="state.editForm.start_time"/></div>
+                                        <div class="col-md-5"><label class="pf-label">Groomer</label><select class="pf-input" t-model="state.editForm.groomer_id"><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> (Senior)</t></option></select></div>
+                                        <div class="col-md-6"><label class="pf-label">Grooming Bay</label><select class="pf-input" t-model="state.editForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/></option></select></div>
+                                        <div class="col-md-6"><label class="pf-label">Next Recommended Grooming</label><input type="date" class="pf-input" t-model="state.editForm.next_recommended_date"/></div>
+                                        <div class="col-md-12"><label class="pf-label">Special Instructions / Notes</label><textarea class="pf-input" rows="2" t-model="state.editForm.notes"/></div>
+                                    </div>
+                                    <div class="d-flex justify-content-end mt-3">
+                                        <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="saveDetail">Save Changes</button>
+                                    </div>
+                                </div>
+
+                                <!-- Before & After Photos -->
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2">Before &amp; After Photos</h5>
+                                    <div class="row g-3 text-center">
+                                        <div class="col-6">
+                                            <div class="pgrm-photo-box">
+                                                <img t-if="bk.has_before_photo" t-att-src="photoUrl(bk.id, 'before_photo')" alt="Before"/>
+                                                <span t-else="" class="pf-tiny pf-muted">No Before Photo</span>
+                                            </div>
+                                            <label class="pf-btn-outline sm mt-2" style="cursor:pointer;">Upload Before<input type="file" accept="image/*" hidden="hidden" t-on-change="(ev) => this.onPhotoUpload('before', ev)"/></label>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="pgrm-photo-box">
+                                                <img t-if="bk.has_after_photo" t-att-src="photoUrl(bk.id, 'after_photo')" alt="After"/>
+                                                <span t-else="" class="pf-tiny pf-muted">No After Photo</span>
+                                            </div>
+                                            <label class="pf-btn-outline sm mt-2" style="cursor:pointer;">Upload After<input type="file" accept="image/*" hidden="hidden" t-on-change="(ev) => this.onPhotoUpload('after', ev)"/></label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 10-Step Grooming Checklist -->
+                            <div class="col-lg-5">
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-3"><i class="fa fa-check-square-o me-2"/>Grooming Checklist (10 Steps)</h5>
+                                    <div class="d-flex flex-column gap-2">
+                                        <div t-foreach="state.checklist" t-as="cl" t-key="cl.id" t-attf-class="pgrm-check-row #{cl.is_done ? 'done' : ''}" t-on-click="() => this.toggleChecklist(cl)">
+                                            <i t-attf-class="fa #{cl.is_done ? 'fa-check-circle' : 'fa-circle-o'}"/>
+                                            <div class="flex-grow-1">
+                                                <strong class="small"><t t-esc="cl.name"/></strong>
+                                                <div class="pf-tiny pf-muted" t-if="cl.done_at"><t t-esc="cl.done_at"/> · <t t-esc="cl.done_by"/></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- New Grooming Booking Modal -->
+                <div class="pf-modal-backdrop" t-if="state.showNewModal">
+                    <div class="pf-modal pcrm-modal-lg">
+                        <h5 class="fw-bold mb-3">New Grooming Booking</h5>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.newForm.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.temperament"/> · <t t-esc="p.partner_name"/>)</option></select></div>
+                            <div class="col-md-6"><label class="pf-label">Groomer *</label><select class="pf-input" t-model="state.newForm.groomer_id"><option value="">Select groomer...</option><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> ★ Senior</t></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Bay *</label><select class="pf-input" t-model="state.newForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Date *</label><input type="date" class="pf-input" t-model="state.newForm.date_str"/></div>
+                            <div class="col-md-4"><label class="pf-label">Start Time *</label><input type="time" class="pf-input" t-model="state.newForm.start_time"/></div>
+                        </div>
+                        <label class="pf-label">Select Services</label>
+                        <div class="pgrm-srv-grid mb-3">
+                            <button t-foreach="state.meta.catalog" t-as="sv" t-key="sv.id" type="button"
+                                    t-attf-class="pgrm-srv-chip #{state.newForm.service_ids.includes(sv.id) ? 'selected' : ''}"
+                                    t-on-click="() => this.toggleNewService(sv.id)">
+                                <strong><t t-esc="sv.name"/></strong><span>₹<t t-esc="sv.price"/></span>
+                            </button>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showNewModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitNewBooking">Create Booking</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

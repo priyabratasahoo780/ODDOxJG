@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareVet">
+        <div class="pf-shell">
+            <!-- Shared Sidebar (#FFE7D0) -->
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pf-brand-name">PawCare</div>
+                        <div class="pf-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3">
+                    <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/>
+                </div>
+
+                <!-- ==================== PAGE 1: CONSULTATION QUEUE ==================== -->
+                <t t-if="state.page === 'queue'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Consultation Queue</h1>
+                            <p class="pf-subtitle">Manage today's veterinary consultations and waiting patients</p>
+                        </div>
+                        <button class="pf-btn-outline" t-on-click="loadQueue"><i class="fa fa-refresh me-1"/> Refresh Queue</button>
+                    </div>
+
+                    <!-- 5 Live KPI Cards -->
+                    <section class="papt-summary-grid mb-3">
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-calendar"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.total_today"/></div><div class="pf-kpi-lbl">Total Today</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.waiting"/></div><div class="pf-kpi-lbl">Waiting</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-stethoscope"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.in_consultation"/></div><div class="pf-kpi-lbl">In Consultation</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.completed"/></div><div class="pf-kpi-lbl">Completed</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-ambulance"/></div><div><div class="pf-kpi-val"><t t-esc="state.kpis.emergency"/></div><div class="pf-kpi-lbl">Emergency</div></div></div>
+                    </section>
+
+                    <!-- Room Availability Strip -->
+                    <section class="pvet-rooms-strip mb-3" t-if="state.rooms.length">
+                        <div t-foreach="state.rooms" t-as="rm" t-key="rm.id" t-attf-class="pvet-room-pill #{rm.busy ? 'busy' : 'free'}">
+                            <strong><i class="fa fa-hospital-o me-1"/><t t-esc="rm.name"/></strong>
+                            <span t-if="rm.busy">In use · <t t-esc="rm.pet_name"/> (<t t-esc="rm.vet_name"/>)</span>
+                            <span t-else="">Available</span>
+                        </div>
+                    </section>
+
+                    <!-- Filters & Queue Table -->
+                    <section class="pf-card">
+                        <div class="pf-filter-bar">
+                            <input type="date" class="pf-select" t-att-value="state.qDate" t-on-change="(ev) => this.onQFilter('qDate', ev)"/>
+                            <select class="pf-select" t-att-value="state.qVet" t-on-change="(ev) => this.onQFilter('qVet', ev)">
+                                <option value="all">All Veterinarians</option>
+                                <option t-foreach="state.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.qState" t-on-change="(ev) => this.onQFilter('qState', ev)">
+                                <option value="all">All Status</option>
+                                <option value="confirmed">Waiting / Confirmed</option>
+                                <option value="checked_in">Checked In</option>
+                                <option value="in_progress">In Consultation</option>
+                                <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.qPriority" t-on-change="(ev) => this.onQFilter('qPriority', ev)">
+                                <option value="all">All Priorities</option>
+                                <option value="emergency">Emergency</option>
+                                <option value="urgent">Urgent</option>
+                                <option value="normal">Normal</option>
+                            </select>
+                        </div>
+
+                        <div t-if="state.loading" class="text-center py-5">
+                            <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                        </div>
+                        <div t-else="" class="table-responsive">
+                            <table class="pf-table">
+                                <thead>
+                                    <tr>
+                                        <th>Token / ID</th>
+                                        <th>Photo</th>
+                                        <th>Pet Name</th>
+                                        <th>Pet Parent</th>
+                                        <th>Reason</th>
+                                        <th>Time</th>
+                                        <th>Assigned Vet</th>
+                                        <th>Waiting</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-if="!state.queueRows.length"><td colspan="10" class="text-center py-4 pf-muted">No veterinary appointments scheduled for this date.</td></tr>
+                                    <tr t-foreach="state.queueRows" t-as="row" t-key="row.id" t-attf-class="#{row.is_emergency ? 'pvet-emerg-row' : ''}">
+                                        <td><span class="pf-soft-pill"><t t-esc="row.name"/></span></td>
+                                        <td><img class="pf-table-photo" t-att-src="petPhoto(row)" t-att-alt="row.pet_name"/></td>
+                                        <td>
+                                            <strong><t t-esc="row.pet_name"/></strong>
+                                            <span t-if="row.is_emergency" class="pf-badge pf-badge-danger ms-1">Emergency</span>
+                                        </td>
+                                        <td><button class="pf-parent-link" t-on-click="() => this.openParentProfile(row.partner_id)"><t t-esc="row.partner_name"/></button></td>
+                                        <td><t t-esc="row.reason"/></td>
+                                        <td><t t-esc="row.time_label"/></td>
+                                        <td>
+                                            <select class="pf-select py-1" t-att-value="row.vet_id" t-on-change="(ev) => this.doQueueAction(row.id, 'reassign', ev.target.value)">
+                                                <option t-foreach="state.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                                            </select>
+                                        </td>
+                                        <td><t t-esc="row.waiting"/></td>
+                                        <td><span t-attf-class="pf-badge #{stateBadgeCls(row.state)}"><t t-esc="row.state"/></span></td>
+                                        <td class="text-end">
+                                            <div class="pf-actions">
+                                                <button t-if="row.state === 'confirmed' or row.state === 'pending'" class="pf-act-btn" title="Check In" t-on-click="() => this.doQueueAction(row.id, 'check_in')"><i class="fa fa-sign-in"/></button>
+                                                <button t-if="state.canEditClinical and row.state !== 'cancelled'" class="pf-btn-primary sm" t-on-click="() => this.doQueueAction(row.id, 'start')">
+                                                    <t t-esc="row.consultation_id ? 'Open' : 'Start'"/>
+                                                </button>
+                                                <button class="pf-act-btn" title="Pet Profile" t-on-click="() => this.openPetProfile(row.pet_id)"><i class="fa fa-paw"/></button>
+                                                <button t-if="row.state !== 'completed' and row.state !== 'cancelled'" class="pf-act-btn warn" title="Cancel / No-show" t-on-click="() => this.doQueueAction(row.id, 'cancel')"><i class="fa fa-times"/></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== PAGE 2: CONSULTATION WORKSPACE ==================== -->
+                <t t-if="state.page === 'workspace'">
+                    <div t-if="state.loading or !state.ws" class="text-center py-5">
+                        <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                    </div>
+                    <t t-else="">
+                        <t t-set="c" t-value="state.ws.consultation"/>
+                        <t t-set="pet" t-value="state.ws.pet"/>
+                        <div class="pf-header">
+                            <div>
+                                <button class="pf-back-link" t-on-click="loadQueue">← Back to Consultation Queue</button>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <h1 class="pf-title"><t t-esc="pet.name"/> — <t t-esc="c.name"/></h1>
+                                    <span t-attf-class="pf-badge #{stateBadgeCls(c.state)}"><t t-esc="c.state"/></span>
+                                </div>
+                                <p class="pf-subtitle">Appt: <t t-esc="c.appointment_name"/> · Vet: <t t-esc="c.vet_name"/> · Parent: <t t-esc="pet.partner_name"/> (<t t-esc="pet.partner_phone"/>)</p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline" t-on-click="() => this.openHistory(pet.id, c.id)"><i class="fa fa-file-text-o me-1"/> Add Prescription / History</button>
+                                <button class="pf-btn-outline" t-on-click="scheduleFollowUp"><i class="fa fa-calendar-plus-o me-1"/> Schedule Follow-up</button>
+                                <button t-if="state.canEditClinical and !state.ws.locked" class="pf-btn-outline" t-att-disabled="state.saving" t-on-click="() => this.saveWorkspace(false)">Save Draft</button>
+                                <button t-if="state.canEditClinical and c.state !== 'done'" class="pf-btn-primary" t-on-click="() => state.showFinalizeModal = true">Complete Consultation</button>
+                            </div>
+                        </div>
+
+                        <!-- Health Alerts -->
+                        <div class="pf-alert-strip mb-3" t-if="pet.allergies || pet.medical_conditions || pet.special_care">
+                            <div class="pf-alert-card danger" t-if="pet.allergies"><i class="fa fa-exclamation-triangle"/><div><strong>Allergy Alert</strong><div class="small"><t t-esc="pet.allergies"/></div></div></div>
+                            <div class="pf-alert-card warn" t-if="pet.medical_conditions"><i class="fa fa-heartbeat"/><div><strong>Chronic Conditions</strong><div class="small"><t t-esc="pet.medical_conditions"/></div></div></div>
+                            <div class="pf-alert-card orange" t-if="pet.special_care"><i class="fa fa-info-circle"/><div><strong>Special Care</strong><div class="small"><t t-esc="pet.special_care"/></div></div></div>
+                        </div>
+
+                        <div class="row g-3">
+                            <!-- Left Clinical Form -->
+                            <div class="col-lg-8">
+                                <div class="pf-card pf-form-card">
+                                    <h5 class="pf-section-title">Vital Signs</h5>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-3"><label class="pf-label">Temp (°C)</label><input type="number" step="0.1" class="pf-input" t-model="state.wsForm.temperature" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                        <div class="col-3"><label class="pf-label">Weight (kg)</label><input type="number" step="0.1" class="pf-input" t-model="state.wsForm.weight" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                        <div class="col-3"><label class="pf-label">Heart Rate (bpm)</label><input type="number" class="pf-input" t-model="state.wsForm.heart_rate" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                        <div class="col-3"><label class="pf-label">Resp. Rate (rpm)</label><input type="number" class="pf-input" t-model="state.wsForm.respiratory_rate" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                    </div>
+
+                                    <h5 class="pf-section-title">Clinical Examination</h5>
+                                    <div class="mb-2"><label class="pf-label">Chief Complaint &amp; Symptoms *</label><textarea class="pf-input" rows="2" t-model="state.wsForm.symptoms" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                    <div class="mb-2"><label class="pf-label">Physical Examination</label><textarea class="pf-input" rows="2" t-model="state.wsForm.physical_exam" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                    <div class="mb-3"><label class="pf-label">Clinical Observations</label><textarea class="pf-input" rows="2" t-model="state.wsForm.observations" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="pf-section-title mb-0 border-0 pb-0">Diagnosis Entries</h5>
+                                        <button t-if="state.canEditClinical and !state.ws.locked" type="button" class="pf-btn-outline sm" t-on-click="addDiagnosisRow">+ Add Diagnosis</button>
+                                    </div>
+                                    <div class="mb-2" t-foreach="state.wsForm.diagnoses" t-as="dx" t-key="dx_index">
+                                        <div class="d-flex gap-2">
+                                            <input type="text" class="pf-input" placeholder="Diagnosis entered by vet..." t-model="dx.name" t-att-disabled="!state.canEditClinical || state.ws.locked"/>
+                                            <select class="pf-select" t-model="dx.severity" t-att-disabled="!state.canEditClinical || state.ws.locked">
+                                                <option value="mild">Mild</option><option value="moderate">Moderate</option><option value="severe">Severe</option><option value="chronic">Chronic</option>
+                                            </select>
+                                            <button t-if="state.canEditClinical and !state.ws.locked" type="button" class="pf-act-btn warn" t-on-click="() => this.removeDiagnosisRow(dx_index)"><i class="fa fa-trash-o"/></button>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3"><label class="pf-label">Summary Diagnosis</label><input type="text" class="pf-input" t-model="state.wsForm.diagnosis" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+
+                                    <h5 class="pf-section-title">Treatment &amp; Follow-up</h5>
+                                    <div class="mb-2"><label class="pf-label">Treatment Plan</label><textarea class="pf-input" rows="2" t-model="state.wsForm.treatment_plan" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-8"><label class="pf-label">Advice &amp; Recommendations</label><input type="text" class="pf-input" t-model="state.wsForm.advice" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                        <div class="col-md-4"><label class="pf-label">Next Follow-up Date</label><input type="date" class="pf-input" t-model="state.wsForm.follow_up_date" t-att-disabled="!state.canEditClinical || state.ws.locked"/></div>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="pf-section-title mb-0 border-0 pb-0">Reports &amp; Clinical Images</h5>
+                                        <label t-if="state.canEditClinical and !state.ws.locked" class="pf-btn-outline sm mb-0" style="cursor:pointer;">
+                                            <i class="fa fa-upload me-1"/> Attach File
+                                            <input type="file" hidden="hidden" t-on-change="onAttachmentUpload"/>
+                                        </label>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <span t-foreach="c.attachments" t-as="att" t-key="att.id" class="pf-soft-pill"><i class="fa fa-paperclip me-1"/><t t-esc="att.name"/></span>
+                                        <span t-if="!c.attachments.length" class="pf-tiny pf-muted">No clinical attachments uploaded yet.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right Reference Panel -->
+                            <div class="col-lg-4 d-flex flex-column gap-3">
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2">Previous Consultations</h5>
+                                    <div t-if="!state.ws.previous_consultations.length" class="small pf-muted">First consultation on record.</div>
+                                    <div t-foreach="state.ws.previous_consultations" t-as="pc" t-key="pc.id" class="pcrm-msg mb-2">
+                                        <div class="pf-tiny pf-muted"><t t-esc="pc.date"/> · <t t-esc="pc.vet_name"/></div>
+                                        <strong class="small"><t t-esc="pc.diagnosis"/></strong>
+                                    </div>
+                                </div>
+                                <div class="pf-card">
+                                    <h5 class="pf-section-title mb-2">Vaccination Status</h5>
+                                    <div t-if="!state.ws.vaccinations.length" class="small pf-muted">No vaccination records.</div>
+                                    <div t-foreach="state.ws.vaccinations" t-as="v" t-key="v.id" class="d-flex justify-content-between small mb-1">
+                                        <span><t t-esc="v.vaccine_name"/></span>
+                                        <span class="pf-soft-pill"><t t-esc="v.state"/></span>
+                                    </div>
+                                </div>
+                                <div class="pf-card" t-if="c.completed_at">
+                                    <div class="small"><strong>Finalized:</strong> <t t-esc="c.completed_at"/></div>
+                                    <div class="small pf-muted">By <t t-esc="c.completed_by"/></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Finalize Confirmation Modal -->
+                        <div class="pf-modal-backdrop" t-if="state.showFinalizeModal">
+                            <div class="pf-modal">
+                                <h5 class="fw-bold mb-2">Finalize Consultation?</h5>
+                                <p class="small pf-muted mb-3">Once completed, clinical findings are locked with your user audit stamp and the appointment will be marked Completed.</p>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button class="pf-btn-outline sm" t-on-click="() => state.showFinalizeModal = false">Cancel</button>
+                                    <button class="pf-btn-primary sm" t-on-click="() => this.saveWorkspace(true)">Confirm &amp; Finalize</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- ==================== PAGE 3: PRESCRIPTION & MEDICAL HISTORY ==================== -->
+                <t t-if="state.page === 'history'">
+                    <div t-if="state.loading or !state.hist" class="text-center py-5">
+                        <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                    </div>
+                    <t t-else="">
+                        <t t-set="pet" t-value="state.hist.pet"/>
+                        <div class="pf-header">
+                            <div>
+                                <button class="pf-back-link" t-on-click="loadQueue">← Back to Consultation Queue</button>
+                                <h1 class="pf-title"><t t-esc="pet.name"/> — Prescriptions &amp; Medical History</h1>
+                                <p class="pf-subtitle"><t t-esc="pet.code"/> · <t t-esc="pet.breed || pet.species"/> · Parent: <t t-esc="pet.partner_name"/></p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline" t-on-click="() => this.openPetProfile(pet.id)"><i class="fa fa-paw me-1"/> Pet Profile</button>
+                                <button t-if="state.currentConsId" class="pf-btn-outline" t-on-click="() => this.openWorkspace(state.currentConsId)">← Back to Workspace</button>
+                                <button t-if="state.canEditClinical" class="pf-btn-primary" t-on-click="() => this.openNewRx()"><i class="fa fa-plus me-1"/> New Prescription</button>
+                            </div>
+                        </div>
+
+                        <!-- Prescriptions -->
+                        <section class="pf-card mb-3">
+                            <h5 class="pf-section-title mb-3"><i class="fa fa-medkit me-2"/>Prescriptions</h5>
+                            <div t-if="!state.hist.prescriptions.length" class="small pf-muted py-2">No prescriptions issued yet.</div>
+                            <div t-foreach="state.hist.prescriptions" t-as="rx" t-key="rx.id" class="pf-rx-block mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div>
+                                        <strong><t t-esc="rx.name"/></strong>
+                                        <span class="pf-badge pf-badge-ok ms-2"><t t-esc="rx.state"/></span>
+                                        <span class="pf-tiny pf-muted ms-2"><t t-esc="rx.date"/> · <t t-esc="rx.vet_name"/></span>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <button t-if="rx.consultation_id" class="pf-btn-outline sm" t-on-click="() => this.printConsultationReport(rx.consultation_id)"><i class="fa fa-print me-1"/> Print</button>
+                                        <button t-if="state.canEditClinical" class="pf-btn-outline sm" t-on-click="() => this.openEditRx(rx)"><i class="fa fa-pencil"/></button>
+                                    </div>
+                                </div>
+                                <table class="pf-table">
+                                    <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Route</th><th>Instructions</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="rx.lines" t-as="ln" t-key="ln.id">
+                                            <td><strong><t t-esc="ln.product_name"/></strong></td>
+                                            <td><t t-esc="ln.dosage"/></td>
+                                            <td><t t-esc="ln.frequency"/></td>
+                                            <td><t t-esc="ln.duration"/></td>
+                                            <td><span class="pf-soft-pill"><t t-esc="ln.route"/></span></td>
+                                            <td><t t-esc="ln.instructions || '—'"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <!-- Chronological Medical History -->
+                        <section class="pf-card">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <h5 class="pf-section-title mb-0 border-0 pb-0"><i class="fa fa-history me-2"/>Medical History</h5>
+                                <div class="d-flex gap-2">
+                                    <input type="text" class="pf-select" placeholder="Search diagnosis/symptom..." t-model="state.hSearch" t-on-change="refreshHistory"/>
+                                    <input type="date" class="pf-select" t-model="state.hFrom" t-on-change="refreshHistory"/>
+                                    <input type="date" class="pf-select" t-model="state.hTo" t-on-change="refreshHistory"/>
+                                </div>
+                            </div>
+                            <table class="pf-table">
+                                <thead><tr><th>Ref</th><th>Date</th><th>Vet</th><th>Symptoms</th><th>Diagnosis</th><th>Treatment</th><th>Follow-up</th><th></th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.hist.consultations.length"><td colspan="8" class="text-center py-4 pf-muted">No consultation records found.</td></tr>
+                                    <tr t-foreach="state.hist.consultations" t-as="c" t-key="c.id">
+                                        <td><span class="pf-soft-pill"><t t-esc="c.name"/></span></td>
+                                        <td><t t-esc="c.date"/></td>
+                                        <td><t t-esc="c.vet_name"/></td>
+                                        <td><t t-esc="c.symptoms"/></td>
+                                        <td><strong><t t-esc="c.diagnosis"/></strong></td>
+                                        <td><t t-esc="c.treatment_plan || '—'"/></td>
+                                        <td><t t-esc="c.follow_up_date || '—'"/></td>
+                                        <td><button class="pf-btn-outline sm" t-on-click="() => this.openWorkspace(c.id)">Open</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </section>
+
+                        <!-- Add / Edit Prescription Modal -->
+                        <div class="pf-modal-backdrop" t-if="state.showRxModal">
+                            <div class="pf-modal pcrm-modal-lg">
+                                <h5 class="fw-bold mb-3"><t t-esc="state.rxEditId ? 'Edit Prescription' : 'Create Prescription'"/></h5>
+                                <div class="d-flex flex-column gap-2 mb-3">
+                                    <div t-foreach="state.rxForm.lines" t-as="ln" t-key="ln_index" class="row g-1 align-items-center">
+                                        <div class="col-md-4">
+                                            <select class="pf-select w-100" t-model="ln.product_id">
+                                                <option value="">Select medicine...</option>
+                                                <option t-foreach="state.hist.medicines" t-as="m" t-key="m.id" t-att-value="String(m.id)"><t t-esc="m.name"/></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2"><input type="text" class="pf-select w-100" placeholder="Dosage" t-model="ln.dosage"/></div>
+                                        <div class="col-md-2"><input type="text" class="pf-select w-100" placeholder="Freq (e.g. BD)" t-model="ln.frequency"/></div>
+                                        <div class="col-md-1"><input type="text" class="pf-select w-100" placeholder="Days" t-model="ln.duration"/></div>
+                                        <div class="col-md-2">
+                                            <select class="pf-select w-100" t-model="ln.route">
+                                                <option value="oral">Oral</option><option value="topical">Topical</option>
+                                                <option value="injection">Injection</option><option value="eye_drops">Eye Drops</option>
+                                                <option value="ear_drops">Ear Drops</option><option value="other">Other</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-1"><button class="pf-act-btn warn" t-on-click="() => this.removeRxLine(ln_index)"><i class="fa fa-trash-o"/></button></div>
+                                    </div>
+                                </div>
+                                <button class="pf-btn-outline sm mb-3" t-on-click="addRxLine">+ Add Medicine Line</button>
+                                <textarea class="pf-input mb-3" rows="2" placeholder="Additional instructions..." t-model="state.rxForm.notes"/>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button class="pf-btn-outline sm" t-on-click="() => state.showRxModal = false">Cancel</button>
+                                    <button class="pf-btn-primary sm" t-on-click="submitRx">Save Prescription</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>

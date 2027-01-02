@@ -99,8 +99,11 @@
                             <field name="age_display"/>
                             <field name="weight"/>
                             <field name="color"/>
+                            <field name="blood_group"/>
                             <field name="microchip_number"/>
+                            <field name="health_status" widget="badge"/>
                             <field name="temperament" widget="badge"/>
+                            <field name="registration_date"/>
                         </group>
                     </group>
                     <notebook name="pet_notebook">
@@ -108,7 +111,11 @@
                             <group>
                                 <field name="allergies" placeholder="Known food or drug allergies..."/>
                                 <field name="medical_conditions" placeholder="Chronic conditions, prior surgeries..."/>
+                                <field name="special_care_instructions" placeholder="Special handling, fear triggers, medication tips..."/>
                                 <field name="dietary_requirements" placeholder="Preferred diet, feeding notes..."/>
+                                <field name="last_vaccination_date"/>
+                                <field name="next_vaccination_due_date"/>
+                                <field name="vaccination_status" widget="badge"/>
                                 <field name="notes" placeholder="General notes about this pet..."/>
                             </group>
                         </page>

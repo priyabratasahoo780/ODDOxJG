@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_pawcare_billing" model="ir.ui.view">
+        <field name="name">account.move.form.pawcare.billing</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@id='header_left_group']" position="inside">
+                <field name="pawcare_pet_id" invisible="move_type not in ('out_invoice', 'out_refund')"/>
+                <field name="pawcare_service_type" invisible="move_type not in ('out_invoice', 'out_refund')"/>
+                <field name="pawcare_source_ref" invisible="move_type not in ('out_invoice', 'out_refund')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_payment_form_pawcare_billing" model="ir.ui.view">
+        <field name="name">account.payment.form.pawcare.billing</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='memo']" position="after">
+                <field name="pawcare_method_label"/>
+                <field name="pawcare_tx_ref"/>
+                <field name="pawcare_received_by_id" readonly="1"/>
+                <field name="pawcare_notes"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareVaccinations">
+        <div class="pf-shell">
+            <!-- Shared PawCare Sidebar (#FFE7D0) -->
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pf-brand-name">PawCare</div>
+                        <div class="pf-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <header class="pf-topbar">
+                    <div class="papt-page-tabs">
+                        <button t-attf-class="#{state.page === 'schedule' ? 'active' : ''}" t-on-click="() => this.switchPage('schedule')">
+                            <i class="fa fa-calendar me-1"/> Vaccination Schedule
+                        </button>
+                        <button t-attf-class="#{state.page === 'records' ? 'active' : ''}" t-on-click="() => this.switchPage('records')">
+                            <i class="fa fa-file-text-o me-1"/> Vaccination Records
+                        </button>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="pf-btn-outline sm" t-on-click="exportCsv"><i class="fa fa-download me-1"/> Export</button>
+                        <button class="pf-btn-primary sm" t-on-click="() => this.openAddModal(state.page === 'records')">
+                            <i class="fa fa-plus me-1"/> <t t-esc="state.page === 'schedule' ? 'Schedule Vaccination' : 'Add Vaccination Record'"/>
+                        </button>
+                    </div>
+                </header>
+
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3">
+                    <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/>
+                </div>
+
+                <!-- ==================== PAGE 1: VACCINATION SCHEDULE ==================== -->
+                <t t-if="state.page === 'schedule'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Vaccination Schedule</h1>
+                            <p class="pf-subtitle">Track upcoming, due and overdue pet vaccinations</p>
+                        </div>
+                    </div>
+
+                    <section class="pf-kpi-grid">
+                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'upcoming'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-calendar-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.upcoming"/></div><div class="pf-kpi-lbl">Upcoming Vaccinations</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'due_today'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.due_today"/></div><div class="pf-kpi-lbl">Due Today</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'overdue'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.overdue"/></div><div class="pf-kpi-lbl">Overdue Vaccinations</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'completed'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.completed_month"/></div><div class="pf-kpi-lbl">Completed This Month</div></div></div>
+                    </section>
+
+                    <section class="pf-card">
+                        <div class="pf-filter-bar">
+                            <input type="text" class="pf-select" style="min-width:210px;" placeholder="Search pet, parent, phone, vaccine..." t-att-value="state.search" t-on-input="(ev) => this.onFilter('search', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.dateFrom" t-on-change="(ev) => this.onFilter('dateFrom', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.dateTo" t-on-change="(ev) => this.onFilter('dateTo', ev)"/>
+                            <select class="pf-select" t-att-value="state.species" t-on-change="(ev) => this.onFilter('species', ev)">
+                                <option value="all">All Species</option><option value="dog">Dog</option><option value="cat">Cat</option><option value="bird">Bird</option><option value="rabbit">Rabbit</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.vaccine" t-on-change="(ev) => this.onFilter('vaccine', ev)">
+                                <option value="all">All Vaccines</option>
+                                <option t-foreach="state.vaccines" t-as="vn" t-key="vn" t-att-value="vn"><t t-esc="vn"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.vetId" t-on-change="(ev) => this.onFilter('vetId', ev)">
+                                <option value="all">All Vets</option>
+                                <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
+                                <option value="all">All Status</option><option value="upcoming">Upcoming</option><option value="due_today">Due Today</option><option value="overdue">Overdue</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+                            </select>
+                            <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
+                        </div>
+
+                        <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                        <div t-else="" class="table-responsive">
+                            <table class="pf-table">
+                                <thead>
+                                    <tr><th>Due Date</th><th>Photo</th><th>Pet</th><th>Pet Parent</th><th>Vaccine</th><th>Dose</th><th>Veterinarian</th><th>Status</th><th class="text-end">Actions</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-if="!state.schedRows.length"><td colspan="9" class="text-center py-4 pf-muted">No scheduled vaccinations match your filters.</td></tr>
+                                    <tr t-foreach="state.schedRows" t-as="row" t-key="row.id" t-attf-class="#{row.state === 'overdue' ? 'pvac-overdue-row' : ''}">
+                                        <td><strong><t t-esc="row.next_due_date || '—'"/></strong></td>
+                                        <td><img class="pf-table-photo" t-att-src="petPhoto(row)" t-att-alt="row.pet_name"/></td>
+                                        <td><strong><t t-esc="row.pet_name"/></strong><div class="pf-tiny pf-muted"><t t-esc="row.pet_species"/> · <t t-esc="row.pet_breed"/></div></td>
+                                        <td><t t-esc="row.partner_name"/><div class="pf-tiny pf-muted"><t t-esc="row.partner_phone"/></div></td>
+                                        <td><t t-esc="row.vaccine_name"/></td>
+                                        <td><span class="pf-soft-pill"><t t-esc="row.dose_number"/></span></td>
+                                        <td><t t-esc="row.vet_name"/></td>
+                                        <td><span t-attf-class="pf-badge #{stateBadgeCls(row.state)}"><t t-esc="row.state_label"/></span></td>
+                                        <td class="text-end">
+                                            <div class="pf-actions">
+                                                <button class="pf-act-btn" title="View Pet" t-on-click="() => this.openPetProfile(row.pet_id)"><i class="fa fa-paw"/></button>
+                                                <button class="pf-act-btn" title="Schedule Appointment" t-on-click="() => this.scheduleAppointmentForPet(row)"><i class="fa fa-calendar-plus-o"/></button>
+                                                <button class="pf-act-btn" title="Reschedule" t-on-click="() => this.openReschedule(row)"><i class="fa fa-clock-o"/></button>
+                                                <button class="pf-act-btn" title="Send Reminder" t-on-click="() => this.sendReminder(row)"><i t-attf-class="fa #{row.reminder_sent ? 'fa-bell-slash-o' : 'fa-bell-o'}"/></button>
+                                                <button t-if="state.meta.can_administer" class="pf-act-btn ok" title="Mark Administered" t-on-click="() => this.openEditModal(row, true)"><i class="fa fa-check"/></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== PAGE 2: VACCINATION RECORDS ==================== -->
+                <t t-if="state.page === 'records'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Vaccination Records</h1>
+                            <p class="pf-subtitle">View and manage vaccination history for all registered pets</p>
+                        </div>
+                    </div>
+
+                    <section class="pf-kpi-grid">
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-list-alt"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.total"/></div><div class="pf-kpi-lbl">Total Records</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.completed"/></div><div class="pf-kpi-lbl">Completed Doses</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.pending"/></div><div class="pf-kpi-lbl">Pending Doses</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.overdue"/></div><div class="pf-kpi-lbl">Overdue Doses</div></div></div>
+                    </section>
+
+                    <section class="pf-card">
+                        <div class="pf-filter-bar">
+                            <input type="text" class="pf-select" style="min-width:210px;" placeholder="Search pet, parent, vaccine..." t-att-value="state.search" t-on-input="(ev) => this.onFilter('search', ev)"/>
+                            <select class="pf-select" t-att-value="state.species" t-on-change="(ev) => this.onFilter('species', ev)"><option value="all">All Species</option><option value="dog">Dog</option><option value="cat">Cat</option></select>
+                            <select class="pf-select" t-att-value="state.vaccine" t-on-change="(ev) => this.onFilter('vaccine', ev)">
+                                <option value="all">All Vaccines</option>
+                                <option t-foreach="state.vaccines" t-as="vn" t-key="vn" t-att-value="vn"><t t-esc="vn"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.vetId" t-on-change="(ev) => this.onFilter('vetId', ev)">
+                                <option value="all">All Vets</option>
+                                <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
+                                <option value="all">All Status</option><option value="completed">Completed</option><option value="upcoming">Upcoming</option><option value="due_today">Due Today</option><option value="overdue">Overdue</option>
+                            </select>
+                        </div>
+
+                        <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                        <div t-else="" class="table-responsive">
+                            <table class="pf-table">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('name')">Record ID</th>
+                                        <th>Photo</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('pet_name')">Pet Name</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('partner_name')">Pet Parent</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('vaccine_name')">Vaccine</th>
+                                        <th>Dose</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('date_administered')">Administered</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('next_due_date')">Next Due</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('vet_name')">Vet</th>
+                                        <th>Batch</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('state')">Status</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-if="!state.recRows.length"><td colspan="12" class="text-center py-4 pf-muted">No vaccination records found.</td></tr>
+                                    <t t-foreach="state.recRows" t-as="row" t-key="row.id">
+                                        <tr>
+                                            <td><span class="pf-soft-pill"><t t-esc="row.name"/></span></td>
+                                            <td><img class="pf-table-photo" t-att-src="petPhoto(row)" t-att-alt="row.pet_name"/></td>
+                                            <td><button class="pf-parent-link" t-on-click="() => this.openPetProfile(row.pet_id)"><t t-esc="row.pet_name"/></button></td>
+                                            <td><t t-esc="row.partner_name"/></td>
+                                            <td><strong><t t-esc="row.vaccine_name"/></strong></td>
+                                            <td><t t-esc="row.dose_number"/></td>
+                                            <td><t t-esc="row.date_administered || '—'"/></td>
+                                            <td><t t-esc="row.next_due_date || '—'"/></td>
+                                            <td><t t-esc="row.vet_name"/></td>
+                                            <td><t t-esc="row.batch_number || '—'"/></td>
+                                            <td><span t-attf-class="pf-badge #{stateBadgeCls(row.state)}"><t t-esc="row.state_label"/></span></td>
+                                            <td class="text-end">
+                                                <div class="pf-actions">
+                                                    <button class="pf-act-btn" title="Expand Details" t-on-click="() => this.toggleExpand(row.id)"><i t-attf-class="fa #{state.expandedId === row.id ? 'fa-chevron-up' : 'fa-chevron-down'}"/></button>
+                                                    <button class="pf-act-btn" title="Edit" t-on-click="() => this.openEditModal(row, false)"><i class="fa fa-pencil"/></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="state.expandedId === row.id" class="pvac-detail-row">
+                                            <td colspan="12">
+                                                <div class="pvac-detail-box">
+                                                    <div><strong>Manufacturer:</strong> <t t-esc="row.manufacturer || '—'"/></div>
+                                                    <div><strong>Batch / Lot:</strong> <t t-esc="row.batch_number || '—'"/></div>
+                                                    <div><strong>Expiry Date:</strong> <t t-esc="row.expiry_date || '—'"/></div>
+                                                    <div><strong>Dose:</strong> <t t-esc="row.dosage || '—'"/></div>
+                                                    <div><strong>Route:</strong> <t t-esc="row.route_label"/></div>
+                                                    <div><strong>Site:</strong> <t t-esc="row.administration_site || '—'"/></div>
+                                                    <div><strong>Notes:</strong> <t t-esc="row.notes || '—'"/></div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pf-pagination" t-if="state.pagination.total_records">
+                            <span class="small pf-muted">Page <strong><t t-esc="state.pagination.page"/></strong> of <strong><t t-esc="state.pagination.total_pages"/></strong> · <t t-esc="state.pagination.total_records"/> total</span>
+                            <div class="d-flex gap-2">
+                                <button class="pf-btn-outline sm" t-att-disabled="state.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.pagination.page - 1)">← Previous</button>
+                                <button class="pf-btn-outline sm" t-att-disabled="state.pagination.page &gt;= state.pagination.total_pages" t-on-click="() => this.goPage(state.pagination.page + 1)">Next →</button>
+                            </div>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== IN-PAGE MODALS ==================== -->
+                <div class="pf-modal-backdrop" t-if="state.showFormModal">
+                    <div class="pf-modal pcrm-modal-lg">
+                        <h5 class="fw-bold mb-3"><t t-esc="state.form.id ? 'Edit Vaccination Record' : 'Add / Schedule Vaccination'"/></h5>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="pf-label">Pet *</label>
+                                <select class="pf-input" t-model="state.form.pet_id">
+                                    <option value="">Select pet...</option>
+                                    <option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.partner_name"/>)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="pf-label">Vaccine Protocol</label>
+                                <select class="pf-input" t-att-value="state.form.schedule_id" t-on-change="onScheduleSelect">
+                                    <option value="">Select protocol...</option>
+                                    <option t-foreach="state.meta.schedules" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/> (<t t-esc="s.interval"/> days)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5"><label class="pf-label">Vaccine Name *</label><input type="text" class="pf-input" t-model="state.form.vaccine_name"/></div>
+                            <div class="col-md-3"><label class="pf-label">Dose Number</label><input type="text" class="pf-input" t-model="state.form.dose_number"/></div>
+                            <div class="col-md-4"><label class="pf-label">Administering Vet</label><select class="pf-input" t-model="state.form.vet_id"><option value="">Select vet...</option><option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Inventory Batch / Lot</label><select class="pf-input" t-att-value="state.form.lot_id" t-on-change="onLotSelect"><option value="">Optional lot...</option><option t-foreach="state.meta.lots" t-as="l" t-key="l.id" t-att-value="String(l.id)"><t t-esc="l.name"/> (exp: <t t-esc="l.expiry || 'N/A'"/>)</option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Batch Number</label><input type="text" class="pf-input" t-model="state.form.batch_number"/></div>
+                            <div class="col-md-4"><label class="pf-label">Expiry Date</label><input type="date" class="pf-input" t-model="state.form.expiry_date"/></div>
+                            <div class="col-md-4"><label class="pf-label">Manufacturer</label><input type="text" class="pf-input" t-model="state.form.manufacturer"/></div>
+                            <div class="col-md-2"><label class="pf-label">Dosage</label><input type="text" class="pf-input" t-model="state.form.dosage"/></div>
+                            <div class="col-md-3"><label class="pf-label">Route</label><select class="pf-input" t-model="state.form.route"><option value="subcutaneous">SC</option><option value="intramuscular">IM</option><option value="intranasal">Intranasal</option><option value="oral">Oral</option></select></div>
+                            <div class="col-md-3"><label class="pf-label">Site</label><input type="text" class="pf-input" placeholder="e.g. Neck" t-model="state.form.administration_site"/></div>
+                            <div class="col-md-4"><label class="pf-label">Administration Date</label><input type="date" class="pf-input" t-model="state.form.date_administered"/></div>
+                            <div class="col-md-4"><label class="pf-label">Next Due Date</label><input type="date" class="pf-input" t-model="state.form.next_due_date"/></div>
+                            <div class="col-md-4 d-flex align-items-end"><label class="pf-check-wrap" t-if="state.meta.can_administer"><input type="checkbox" t-model="state.form.is_completed"/><span>Dose Administered</span></label></div>
+                            <div class="col-md-12"><label class="pf-label">Clinical Notes</label><textarea class="pf-input" rows="2" t-model="state.form.notes"/></div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showFormModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitForm"><t t-esc="state.form.id ? 'Update Record' : 'Save Record'"/></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pf-modal-backdrop" t-if="state.showRescheduleModal">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-2">Reschedule Due Date</h5>
+                        <input type="date" class="pf-input mb-3" t-model="state.reschedDate"/>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showRescheduleModal = false">Cancel</button>
+                            <button class="pf-btn-primary sm" t-on-click="submitReschedule">Save Date</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </t>
+</templates>

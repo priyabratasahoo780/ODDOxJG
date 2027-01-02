@@ -25,6 +25,7 @@ class PawcareAppointment(models.Model):
             ('consultation', 'Veterinary Consultation'),
             ('vaccination', 'Vaccination'),
             ('grooming', 'Grooming Session'),
+            ('boarding_checkin', 'Boarding Check-in'),
             ('follow_up', 'Follow-up Check'),
             ('emergency', 'Emergency Walk-in'),
         ],
@@ -33,6 +34,30 @@ class PawcareAppointment(models.Model):
         default='consultation',
         tracking=True,
         index=True,
+    )
+    priority = fields.Selection(
+        [
+            ('normal', 'Normal'),
+            ('urgent', 'Urgent'),
+            ('emergency', 'Emergency'),
+        ],
+        string='Priority',
+        default='normal',
+        required=True,
+        tracking=True,
+        index=True,
+    )
+    booking_source = fields.Selection(
+        [
+            ('phone', 'Phone'),
+            ('walk_in', 'Walk-in'),
+            ('whatsapp', 'WhatsApp'),
+            ('website', 'Website'),
+            ('portal', 'Customer Portal'),
+        ],
+        string='Booking Source',
+        default='phone',
+        tracking=True,
     )
     staff_id = fields.Many2one(
         'pawcare.staff',
@@ -69,6 +94,7 @@ class PawcareAppointment(models.Model):
     )
     state = fields.Selection(
         [
+            ('pending', 'Pending'),
             ('confirmed', 'Confirmed'),
             ('checked_in', 'Checked In'),
             ('in_progress', 'In Progress'),
@@ -83,6 +109,7 @@ class PawcareAppointment(models.Model):
         index=True,
     )
     reason = fields.Text(string='Reason / Chief Complaint')
+    special_instructions = fields.Text(string='Special Instructions')
     notes = fields.Text(string='Internal Notes')
     reminder_sent = fields.Boolean(string='1-Day Reminder Sent', default=False)
     calendar_event_id = fields.Many2one('calendar.event', string='Calendar Event', readonly=True)
@@ -162,11 +189,17 @@ class PawcareAppointment(models.Model):
                     rec.staff_id.name,
                 ))
 
-            # Room type compatibility
-            if rec.service_type == 'grooming' and rec.room_id.room_type != 'grooming':
-                raise ValidationError(_('Grooming appointments must be assigned to a Grooming Bay.'))
-            if rec.service_type in ('consultation', 'vaccination', 'follow_up') and rec.room_id.room_type == 'grooming':
-                raise ValidationError(_('Veterinary appointments cannot be assigned to a Grooming Bay.'))
+            # Room type & staff qualification compatibility
+            if rec.service_type == 'grooming':
+                if rec.room_id.room_type != 'grooming':
+                    raise ValidationError(_('Grooming appointments must be assigned to a Grooming Bay.'))
+                if not rec.manager_override and rec.staff_id.role != 'groomer':
+                    raise ValidationError(_('Staff member %s is not qualified as a Groomer.', rec.staff_id.name))
+            elif rec.service_type in ('consultation', 'vaccination', 'follow_up', 'emergency'):
+                if rec.room_id.room_type == 'grooming':
+                    raise ValidationError(_('Veterinary appointments cannot be assigned to a Grooming Bay.'))
+                if not rec.manager_override and rec.staff_id.role != 'vet':
+                    raise ValidationError(_('Staff member %s is not qualified as a Veterinarian.', rec.staff_id.name))
 
             # Overlapping staff check (BR-004, BR-005)
             staff_conflict = self.search([
@@ -239,6 +272,9 @@ class PawcareAppointment(models.Model):
             else:
                 event = CalendarEvent.create(vals)
                 super(PawcareAppointment, rec).write({'calendar_event_id': event.id})
+
+    def action_confirm(self):
+        self.write({'state': 'confirmed'})
 
     def action_check_in(self):
         self.write({'state': 'checked_in'})

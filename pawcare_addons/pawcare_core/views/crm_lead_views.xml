@@ -6,17 +6,31 @@
         <field name="inherit_id" ref="crm.crm_lead_view_form"/>
         <field name="arch" type="xml">
             <notebook position="inside">
-                <page string="PawCare" name="pawcare_crm_tab">
+                <page string="PawCare Enquiry" name="pawcare_crm_tab">
                     <group>
-                        <group>
+                        <group string="Enquiry Details">
                             <field name="is_pawcare_enquiry"/>
-                            <field name="pawcare_enquiry_id" invisible="not is_pawcare_enquiry"/>
+                            <field name="pawcare_code" invisible="not is_pawcare_enquiry"/>
+                            <field name="pawcare_stage" invisible="not is_pawcare_enquiry"/>
+                            <field name="pawcare_source" invisible="not is_pawcare_enquiry"/>
+                            <field name="pawcare_preferred_contact" invisible="not is_pawcare_enquiry"/>
+                            <field name="pawcare_next_followup" invisible="not is_pawcare_enquiry"/>
+                            <field name="pawcare_lost_reason_text" invisible="pawcare_stage != 'lost'"/>
                         </group>
-                        <group invisible="not is_pawcare_enquiry">
+                        <group string="Pet &amp; Service" invisible="not is_pawcare_enquiry">
+                            <field name="pawcare_pet_id"/>
                             <field name="pawcare_pet_name"/>
                             <field name="pawcare_species"/>
+                            <field name="pawcare_pet_breed"/>
+                            <field name="pawcare_pet_age"/>
                             <field name="pawcare_service_interest"/>
+                            <field name="pawcare_package_name"/>
+                            <field name="pawcare_expected_date"/>
+                            <field name="pawcare_budget"/>
                         </group>
+                    </group>
+                    <group invisible="not is_pawcare_enquiry">
+                        <field name="pawcare_preferences"/>
                     </group>
                 </page>
             </notebook>

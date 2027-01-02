@@ -1,0 +1,719 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcarePets">
+        <div class="pf-shell">
+            <!-- Shared PawCare Sidebar (#FFE7D0) -->
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pf-brand-name">PawCare</div>
+                        <div class="pf-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <!-- Main Workspace (#FFF0DF) -->
+            <main class="pf-main">
+                <!-- Shared Top Navbar -->
+                <header class="pf-topbar">
+                    <div class="pf-top-search">
+                        <i class="fa fa-search"/>
+                        <input type="text"
+                               placeholder="Search pet name, parent name, or microchip..."
+                               t-att-value="state.search"
+                               t-on-input="onSearchInput"/>
+                    </div>
+                    <div class="pf-top-right">
+                        <div class="pf-date-pill">
+                            <i class="fa fa-calendar-o"/>
+                            <span><t t-esc="state.todayLabel"/></span>
+                        </div>
+                        <div class="pf-user-chip">
+                            <span class="pf-user-dot"><i class="fa fa-user-md"/></span>
+                            <span><t t-esc="state.userLabel"/></span>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Global Error Banner -->
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3">
+                    <i class="fa fa-exclamation-circle me-2"/>
+                    <span><t t-esc="state.errorBanner"/></span>
+                </div>
+
+                <!-- ==================== PAGE 1: PET LIST ==================== -->
+                <t t-if="state.page === 'list'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Pet Profiles</h1>
+                            <p class="pf-subtitle">Manage all registered pets and their health information</p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="pf-btn-outline" t-on-click="exportCsv">
+                                <i class="fa fa-download me-1"/> Export
+                            </button>
+                            <button class="pf-btn-primary" t-on-click="() => this.openAddForm()">
+                                <i class="fa fa-plus me-1"/> Add New Pet
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4 Live KPI Cards -->
+                    <section class="pf-kpi-grid">
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByKpi('all')">
+                            <div class="pf-kpi-icon"><i class="fa fa-paw"/></div>
+                            <div>
+                                <div class="pf-kpi-val"><t t-esc="state.kpis.total_pets"/></div>
+                                <div class="pf-kpi-lbl">Total Pets</div>
+                            </div>
+                        </div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByKpi('dog')">
+                            <div class="pf-kpi-icon"><i class="fa fa-heart"/></div>
+                            <div>
+                                <div class="pf-kpi-val"><t t-esc="state.kpis.dogs"/></div>
+                                <div class="pf-kpi-lbl">Dogs</div>
+                            </div>
+                        </div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByKpi('cat')">
+                            <div class="pf-kpi-icon"><i class="fa fa-star"/></div>
+                            <div>
+                                <div class="pf-kpi-val"><t t-esc="state.kpis.cats"/></div>
+                                <div class="pf-kpi-lbl">Cats</div>
+                            </div>
+                        </div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByKpi('other')">
+                            <div class="pf-kpi-icon"><i class="fa fa-leaf"/></div>
+                            <div>
+                                <div class="pf-kpi-val"><t t-esc="state.kpis.other_pets"/></div>
+                                <div class="pf-kpi-lbl">Other Pets</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Filters + Table Card -->
+                    <section class="pf-card">
+                        <div class="pf-filter-bar">
+                            <select class="pf-select" t-att-value="state.speciesFilter" t-on-change="(ev) => this.onFilterChange('speciesFilter', ev)">
+                                <option value="all">All Species</option>
+                                <option value="dog">Dogs</option>
+                                <option value="cat">Cats</option>
+                                <option value="bird">Birds</option>
+                                <option value="rabbit">Rabbits</option>
+                                <option value="other">Other Pets</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.breedFilter" t-on-change="(ev) => this.onFilterChange('breedFilter', ev)">
+                                <option value="all">All Breeds</option>
+                                <option t-foreach="state.breeds" t-as="b" t-key="b" t-att-value="b"><t t-esc="b"/></option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.genderFilter" t-on-change="(ev) => this.onFilterChange('genderFilter', ev)">
+                                <option value="all">All Genders</option>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                                <option value="unknown">Unknown</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.ageFilter" t-on-change="(ev) => this.onFilterChange('ageFilter', ev)">
+                                <option value="all">All Ages</option>
+                                <option value="baby">&lt; 1 Year</option>
+                                <option value="young">1 – 3 Years</option>
+                                <option value="adult">3 – 7 Years</option>
+                                <option value="senior">7+ Years</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.healthFilter" t-on-change="(ev) => this.onFilterChange('healthFilter', ev)">
+                                <option value="all">All Health Status</option>
+                                <option value="healthy">Healthy</option>
+                                <option value="follow_up">Needs Follow-up</option>
+                                <option value="under_treatment">Under Treatment</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                            <select class="pf-select" t-att-value="state.activeFilter" t-on-change="(ev) => this.onFilterChange('activeFilter', ev)">
+                                <option value="active">Active</option>
+                                <option value="archived">Archived</option>
+                                <option value="all">All Records</option>
+                            </select>
+                            <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
+                        </div>
+
+                        <div t-if="state.loading" class="text-center py-5">
+                            <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                            <div class="pf-muted small mt-2">Loading registered pets...</div>
+                        </div>
+
+                        <div t-else="" class="table-responsive">
+                            <table class="pf-table">
+                                <thead>
+                                    <tr>
+                                        <th>Pet Photo</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('name')">Pet Name <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('species')">Species <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('breed')">Breed <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('gender')">Gender <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('age_years')">Age <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('partner_name')">Pet Parent <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('last_visit_date')">Last Visit <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('health_status')">Health Status <i class="fa fa-sort ms-1"/></th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-if="!state.rows.length">
+                                        <td colspan="10" class="text-center py-5 pf-muted">
+                                            <i class="fa fa-paw fs-3 d-block mb-2" style="color:#FF861B;"/>
+                                            No pets match your current search or filters.
+                                        </td>
+                                    </tr>
+                                    <tr t-foreach="state.rows" t-as="row" t-key="row.id">
+                                        <td>
+                                            <img class="pf-table-photo" t-att-src="petPhotoUrl(row)" t-att-alt="row.name"
+                                                 t-on-click="() => this.openDetail(row.id)"/>
+                                        </td>
+                                        <td>
+                                            <div class="pf-pet-link" t-on-click="() => this.openDetail(row.id)">
+                                                <strong><t t-esc="row.name"/></strong>
+                                                <span t-if="!row.active" class="pf-badge pf-badge-muted ms-1">Archived</span>
+                                                <div class="pf-tiny pf-muted"><t t-esc="row.code"/><span t-if="row.microchip_number"> · <t t-esc="row.microchip_number"/></span></div>
+                                            </div>
+                                        </td>
+                                        <td><span class="pf-soft-pill"><t t-esc="row.species_label"/></span></td>
+                                        <td><t t-esc="row.breed || '—'"/></td>
+                                        <td><t t-esc="row.gender_label"/></td>
+                                        <td><t t-esc="row.age_display"/></td>
+                                        <td>
+                                            <button class="pf-parent-link" t-on-click="() => this.openParentProfile(row.partner_id)">
+                                                <t t-esc="row.partner_name"/>
+                                            </button>
+                                        </td>
+                                        <td><t t-esc="row.last_visit_date || '—'"/></td>
+                                        <td><span t-attf-class="pf-badge #{healthBadgeClass(row.health_status)}"><t t-esc="row.health_status_label"/></span></td>
+                                        <td class="text-end">
+                                            <div class="pf-actions">
+                                                <button class="pf-act-btn" title="View Profile" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
+                                                <button class="pf-act-btn" title="Edit" t-on-click="() => this.openEditForm(row, 'list')"><i class="fa fa-pencil"/></button>
+                                                <button t-attf-class="pf-act-btn #{row.active ? 'warn' : 'ok'}"
+                                                        t-att-title="row.active ? 'Archive' : 'Restore'"
+                                                        t-on-click="() => this.confirmArchive(row)">
+                                                    <i t-attf-class="fa #{row.active ? 'fa-archive' : 'fa-undo'}"/>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div class="pf-pagination" t-if="state.pagination.total_records">
+                            <span class="small pf-muted">
+                                Page <strong><t t-esc="state.pagination.page"/></strong> of <strong><t t-esc="state.pagination.total_pages"/></strong>
+                                · <strong><t t-esc="state.pagination.total_records"/></strong> pet(s)
+                            </span>
+                            <div class="d-flex gap-2">
+                                <button class="pf-btn-outline sm" t-att-disabled="state.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.pagination.page - 1)">← Previous</button>
+                                <button class="pf-btn-outline sm" t-att-disabled="state.pagination.page &gt;= state.pagination.total_pages" t-on-click="() => this.goPage(state.pagination.page + 1)">Next →</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Archive Confirmation Modal -->
+                    <div class="pf-modal-backdrop" t-if="state.archiveTarget">
+                        <div class="pf-modal">
+                            <h5 class="fw-bold mb-2">
+                                <t t-esc="state.archiveTarget.active ? 'Archive Pet Profile?' : 'Restore Pet Profile?'"/>
+                            </h5>
+                            <p class="small pf-muted mb-3">
+                                <t t-if="state.archiveTarget.active">
+                                    <strong><t t-esc="state.archiveTarget.name"/></strong> will be safely archived. All medical, vaccination, prescription, grooming, and appointment records will remain preserved.
+                                </t>
+                                <t t-else="">
+                                    <strong><t t-esc="state.archiveTarget.name"/></strong> will be restored to active pet profiles.
+                                </t>
+                            </p>
+                            <div class="d-flex justify-content-end gap-2">
+                                <button class="pf-btn-outline sm" t-on-click="cancelArchive">Cancel</button>
+                                <button class="pf-btn-primary sm" t-on-click="executeArchive">
+                                    <t t-esc="state.archiveTarget.active ? 'Archive Pet' : 'Restore Pet'"/>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- ==================== PAGE 2: ADD / EDIT PET ==================== -->
+                <t t-if="state.page === 'form'">
+                    <div class="pf-header">
+                        <div>
+                            <button class="pf-back-link" t-on-click="cancelForm">← Back</button>
+                            <h1 class="pf-title"><t t-esc="state.form.id ? 'Edit Pet Profile' : 'Register New Pet'"/></h1>
+                            <p class="pf-subtitle">Complete basic details, parent linkage, health profile &amp; vaccination status</p>
+                        </div>
+                    </div>
+
+                    <section class="pf-card pf-form-card">
+                        <!-- Section 1: Basic Information -->
+                        <h3 class="pf-section-title"><i class="fa fa-paw me-2"/>Basic Information</h3>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-3 text-center">
+                                <div class="pf-photo-box">
+                                    <img t-if="state.form.preview_url" t-att-src="state.form.preview_url" alt="Pet Photo Preview"/>
+                                    <div t-else="" class="pf-photo-empty">
+                                        <i class="fa fa-camera"/>
+                                        <span>Pet Photo</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-center gap-2 mt-2">
+                                    <label class="pf-btn-outline sm mb-0" style="cursor:pointer;">
+                                        Upload <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden="hidden" t-on-change="onPhotoChange"/>
+                                    </label>
+                                    <button t-if="state.form.preview_url" class="pf-btn-outline sm text-danger" t-on-click="clearPhoto">Remove</button>
+                                </div>
+                                <div class="pf-err" t-if="state.formErrors.image"><t t-esc="state.formErrors.image"/></div>
+                            </div>
+
+                            <div class="col-md-9">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="pf-label">Pet Name *</label>
+                                        <input type="text" class="pf-input" placeholder="e.g. Buddy" t-model="state.form.name"/>
+                                        <div class="pf-err" t-if="state.formErrors.name"><t t-esc="state.formErrors.name"/></div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="pf-label">Species *</label>
+                                        <select class="pf-input" t-model="state.form.species">
+                                            <option value="dog">Dog</option>
+                                            <option value="cat">Cat</option>
+                                            <option value="bird">Bird</option>
+                                            <option value="rabbit">Rabbit</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="pf-label">Gender</label>
+                                        <select class="pf-input" t-model="state.form.gender">
+                                            <option value="male">Male</option>
+                                            <option value="female">Female</option>
+                                            <option value="unknown">Unknown</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="pf-label">Breed</label>
+                                        <input type="text" class="pf-input" placeholder="e.g. Golden Retriever" t-model="state.form.breed"/>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="pf-label">Date of Birth</label>
+                                        <input type="date" class="pf-input" t-model="state.form.date_of_birth"/>
+                                        <div class="pf-err" t-if="state.formErrors.date_of_birth"><t t-esc="state.formErrors.date_of_birth"/></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="pf-label">Auto-Calculated Age</label>
+                                        <div class="pf-readonly-box"><t t-esc="computedAgePreview"/></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="pf-label">Color / Coat</label>
+                                        <input type="text" class="pf-input" placeholder="e.g. Golden, Snow White" t-model="state.form.color"/>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="pf-label">Weight (kg)</label>
+                                        <input type="number" step="0.1" min="0" class="pf-input" placeholder="e.g. 24.5" t-model="state.form.weight"/>
+                                        <div class="pf-err" t-if="state.formErrors.weight"><t t-esc="state.formErrors.weight"/></div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="pf-label">Microchip Number</label>
+                                        <input type="text" class="pf-input" placeholder="e.g. IN-AHM-10099" t-model="state.form.microchip_number" t-on-blur="onCheckMicrochip"/>
+                                        <div class="pf-err" t-if="state.formErrors.microchip_number || state.chipDuplicateMsg">
+                                            <t t-esc="state.formErrors.microchip_number || state.chipDuplicateMsg"/>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 2: Pet Parent Information -->
+                        <h3 class="pf-section-title"><i class="fa fa-users me-2"/>Pet Parent Information</h3>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="pf-label">Search &amp; Select Existing Pet Parent *</label>
+                                <div class="pf-parent-picker">
+                                    <i class="fa fa-search pf-pp-icon"/>
+                                    <input type="text"
+                                           class="pf-input pf-pp-input"
+                                           placeholder="Type parent name, phone, email, or ID..."
+                                           t-att-value="state.parentSearch"
+                                           t-on-input="onParentSearchInput"
+                                           t-on-focus="openParentDropdown"
+                                           t-on-blur="closeParentDropdown"/>
+                                    <button t-if="state.form.partner_id"
+                                            type="button"
+                                            class="pf-pp-clear"
+                                            title="Clear selection"
+                                            t-on-mousedown="clearSelectedParent">×</button>
+                                    <div t-if="state.showParentDropdown" class="pf-pp-dropdown">
+                                        <div t-if="!state.parentOptions.length" class="pf-pp-empty">
+                                            No matching pet parents found.
+                                        </div>
+                                        <div t-foreach="state.parentOptions" t-as="p" t-key="p.id"
+                                             class="pf-pp-option"
+                                             t-on-mousedown="() => this.selectParent(p)">
+                                            <div>
+                                                <strong><t t-esc="p.name"/></strong>
+                                                <div class="pf-tiny pf-muted"><t t-esc="p.phone || p.email || p.city || 'No contact info'"/></div>
+                                            </div>
+                                            <span class="pf-soft-pill" t-if="p.code"><t t-esc="p.code"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="pf-err" t-if="state.formErrors.partner_id"><t t-esc="state.formErrors.partner_id"/></div>
+                            </div>
+                            <div class="col-md-6" t-if="selectedParentInfo">
+                                <label class="pf-label">Parent Contact Details</label>
+                                <div class="pf-parent-preview">
+                                    <div>
+                                        <strong><t t-esc="selectedParentInfo.name"/></strong>
+                                        <div class="small pf-muted"><t t-esc="selectedParentInfo.phone || 'No phone'"/> · <t t-esc="selectedParentInfo.email || 'No email'"/> · <t t-esc="selectedParentInfo.city || ''"/></div>
+                                    </div>
+                                    <button type="button" class="pf-btn-outline sm" t-on-click="() => this.openParentProfile(selectedParentInfo.id)">
+                                        View Parent →
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 3: Health Information -->
+                        <h3 class="pf-section-title"><i class="fa fa-heartbeat me-2"/>Health Information</h3>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-3">
+                                <label class="pf-label">Health Status</label>
+                                <select class="pf-input" t-model="state.form.health_status">
+                                    <option value="healthy">Healthy</option>
+                                    <option value="follow_up">Needs Follow-up</option>
+                                    <option value="under_treatment">Under Treatment</option>
+                                    <option value="critical">Critical</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="pf-label">Blood Group</label>
+                                <input type="text" class="pf-input" placeholder="e.g. DEA 1.1+, Type A" t-model="state.form.blood_group"/>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="pf-label">Temperament</label>
+                                <select class="pf-input" t-model="state.form.temperament">
+                                    <option value="calm">Calm / Friendly</option>
+                                    <option value="playful">Playful / Energetic</option>
+                                    <option value="shy">Shy / Nervous</option>
+                                    <option value="anxious">Anxious</option>
+                                    <option value="reactive">Reactive / Aggressive</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 d-flex align-items-end">
+                                <label class="pf-check-wrap">
+                                    <input type="checkbox" t-model="state.form.is_neutered"/>
+                                    <span>Sterilized / Neutered</span>
+                                </label>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="pf-label">Allergies</label>
+                                <textarea class="pf-input" rows="2" placeholder="Food, medicine, or environmental allergies..." t-model="state.form.allergies"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="pf-label">Existing Medical Conditions</label>
+                                <textarea class="pf-input" rows="2" placeholder="Chronic issues, prior surgeries..." t-model="state.form.medical_conditions"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="pf-label">Special Care Instructions</label>
+                                <textarea class="pf-input" rows="2" placeholder="Handling notes, anxiety triggers..." t-model="state.form.special_care_instructions"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="pf-label">Dietary Requirements</label>
+                                <textarea class="pf-input" rows="2" placeholder="Preferred food, feeding schedule..." t-model="state.form.dietary_requirements"/>
+                            </div>
+                        </div>
+
+                        <!-- Section 4: Vaccination Information -->
+                        <h3 class="pf-section-title"><i class="fa fa-medkit me-2"/>Vaccination Information</h3>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <label class="pf-label">Last Vaccination Date</label>
+                                <input type="date" class="pf-input" t-model="state.form.last_vaccination_date"/>
+                                <div class="pf-err" t-if="state.formErrors.last_vaccination_date"><t t-esc="state.formErrors.last_vaccination_date"/></div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="pf-label">Next Vaccination Due Date</label>
+                                <input type="date" class="pf-input" t-model="state.form.next_vaccination_due_date"/>
+                                <div class="pf-err" t-if="state.formErrors.next_vaccination_due_date"><t t-esc="state.formErrors.next_vaccination_due_date"/></div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="pf-label">Vaccination Status</label>
+                                <div class="pf-readonly-box">
+                                    <span t-attf-class="pf-badge #{computedVaccinationBadge.cls}"><t t-esc="computedVaccinationBadge.label"/></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section 5: Additional Information -->
+                        <h3 class="pf-section-title"><i class="fa fa-info-circle me-2"/>Additional Information</h3>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="pf-label">Registration Date</label>
+                                <input type="date" class="pf-input" t-model="state.form.registration_date"/>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <label class="pf-check-wrap">
+                                    <input type="checkbox" t-model="state.form.active"/>
+                                    <span>Active Profile (uncheck to archive)</span>
+                                </label>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="pf-label">Notes</label>
+                                <textarea class="pf-input" rows="2" placeholder="Additional clinic notes..." t-model="state.form.notes"/>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top" style="border-color:#F5DCC5 !important;">
+                            <button class="pf-btn-outline" t-on-click="cancelForm">Cancel</button>
+                            <button class="pf-btn-primary" t-att-disabled="state.saving" t-on-click="submitPet">
+                                <i class="fa fa-check me-1"/>
+                                <t t-esc="state.form.id ? 'Update Pet' : 'Save Pet'"/>
+                            </button>
+                        </div>
+                    </section>
+                </t>
+
+                <!-- ==================== PAGE 3: PET PROFILE DETAILS ==================== -->
+                <t t-if="state.page === 'detail'">
+                    <div t-if="state.loading or !state.detail" class="text-center py-5">
+                        <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                    </div>
+
+                    <t t-else="">
+                        <t t-set="pet" t-value="state.detail.pet"/>
+                        <div class="pf-header">
+                            <div>
+                                <button class="pf-back-link" t-on-click="backToList">← Back to Pet Profiles</button>
+                                <h1 class="pf-title"><t t-esc="pet.name"/></h1>
+                                <p class="pf-subtitle"><span class="pf-soft-pill me-2"><t t-esc="pet.code"/></span><t t-esc="pet.species_label"/> · <t t-esc="pet.breed || 'Mixed Breed'"/></p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="pf-btn-outline" t-on-click="() => this.openEditForm(pet, 'detail')">
+                                    <i class="fa fa-pencil me-1"/> Edit Pet
+                                </button>
+                                <button class="pf-btn-outline" t-on-click="bookAppointmentForPet">
+                                    <i class="fa fa-calendar-plus-o me-1"/> Book Appointment
+                                </button>
+                                <button class="pf-btn-primary" t-on-click="addMedicalRecordForPet">
+                                    <i class="fa fa-stethoscope me-1"/> Add Medical Record
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Pet Hero Summary Card -->
+                        <section class="pf-card pf-detail-hero mb-3">
+                            <img class="pf-detail-photo" t-att-src="petPhotoUrl(pet)" t-att-alt="pet.name"/>
+                            <div class="pf-detail-meta">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    <h3 class="mb-0 fw-bold"><t t-esc="pet.name"/></h3>
+                                    <span t-attf-class="pf-badge #{healthBadgeClass(pet.health_status)}"><t t-esc="pet.health_status_label"/></span>
+                                    <span t-if="pet.is_neutered" class="pf-soft-pill">Sterilized</span>
+                                    <span t-if="!pet.active" class="pf-badge pf-badge-muted">Archived</span>
+                                </div>
+                                <div class="pf-meta-grid">
+                                    <div><strong>Species:</strong> <t t-esc="pet.species_label"/></div>
+                                    <div><strong>Breed:</strong> <t t-esc="pet.breed || '—'"/></div>
+                                    <div><strong>Gender:</strong> <t t-esc="pet.gender_label"/></div>
+                                    <div><strong>Date of Birth:</strong> <t t-esc="pet.date_of_birth || '—'"/></div>
+                                    <div><strong>Age:</strong> <t t-esc="pet.age_display"/></div>
+                                    <div><strong>Weight:</strong> <t t-esc="pet.weight"/> kg</div>
+                                    <div><strong>Color:</strong> <t t-esc="pet.color || '—'"/></div>
+                                    <div><strong>Microchip:</strong> <t t-esc="pet.microchip_number || 'Not chipped'"/></div>
+                                    <div><strong>Blood Group:</strong> <t t-esc="pet.blood_group || '—'"/></div>
+                                    <div><strong>Last Visit:</strong> <t t-esc="pet.last_visit_date || '—'"/></div>
+                                </div>
+                            </div>
+                            <div class="pf-parent-card">
+                                <div class="pf-tiny pf-muted text-uppercase fw-bold mb-1">Linked Pet Parent</div>
+                                <div class="fw-bold fs-6"><t t-esc="pet.partner_name"/></div>
+                                <div class="small pf-muted mb-2"><t t-esc="pet.partner_phone || 'No phone'"/></div>
+                                <button class="pf-btn-outline sm w-100" t-on-click="() => this.openParentProfile(pet.partner_id)">
+                                    Open Parent Profile →
+                                </button>
+                            </div>
+                        </section>
+
+                        <!-- Alert Banners: Allergies / Special Care & Vaccination Reminders -->
+                        <div class="pf-alert-strip mb-3" t-if="pet.allergies || pet.special_care_instructions || state.detail.reminders.length">
+                            <div class="pf-alert-card danger" t-if="pet.allergies">
+                                <i class="fa fa-exclamation-triangle"/>
+                                <div>
+                                    <strong>Allergy Alert</strong>
+                                    <div class="small"><t t-esc="pet.allergies"/></div>
+                                </div>
+                            </div>
+                            <div class="pf-alert-card warn" t-if="pet.special_care_instructions">
+                                <i class="fa fa-hand-paper-o"/>
+                                <div>
+                                    <strong>Special Care Instructions</strong>
+                                    <div class="small"><t t-esc="pet.special_care_instructions"/></div>
+                                </div>
+                            </div>
+                            <div class="pf-alert-card orange" t-foreach="state.detail.reminders" t-as="rem" t-key="rem.vaccine_name + rem.next_due_date">
+                                <i class="fa fa-medkit"/>
+                                <div>
+                                    <strong>Vaccination Reminder (<t t-esc="rem.state"/>)</strong>
+                                    <div class="small"><t t-esc="rem.vaccine_name"/> — Due: <t t-esc="rem.next_due_date"/></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 6 Detail Tabs -->
+                        <div class="pf-tabs mb-3">
+                            <button t-attf-class="#{state.detailTab === 'overview' ? 'active' : ''}" t-on-click="() => state.detailTab = 'overview'">Overview</button>
+                            <button t-attf-class="#{state.detailTab === 'medical' ? 'active' : ''}" t-on-click="() => state.detailTab = 'medical'">Medical History (<t t-esc="state.detail.consultations.length"/>)</button>
+                            <button t-attf-class="#{state.detailTab === 'vaccinations' ? 'active' : ''}" t-on-click="() => state.detailTab = 'vaccinations'">Vaccination Records (<t t-esc="state.detail.vaccinations.length"/>)</button>
+                            <button t-attf-class="#{state.detailTab === 'appointments' ? 'active' : ''}" t-on-click="() => state.detailTab = 'appointments'">Appointments (<t t-esc="state.detail.appointments.length"/>)</button>
+                            <button t-attf-class="#{state.detailTab === 'prescriptions' ? 'active' : ''}" t-on-click="() => state.detailTab = 'prescriptions'">Prescriptions (<t t-esc="state.detail.prescriptions.length"/>)</button>
+                            <button t-attf-class="#{state.detailTab === 'grooming' ? 'active' : ''}" t-on-click="() => state.detailTab = 'grooming'">Grooming History (<t t-esc="state.detail.groomings.length"/>)</button>
+                        </div>
+
+                        <!-- Tab 1: Overview -->
+                        <div t-if="state.detailTab === 'overview'" class="row g-3">
+                            <div class="col-md-6">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Health Summary</h5>
+                                    <p class="small mb-2"><strong>Temperament:</strong> <t t-esc="pet.temperament"/></p>
+                                    <p class="small mb-2"><strong>Existing Conditions:</strong> <t t-esc="pet.medical_conditions || 'None recorded'"/></p>
+                                    <p class="small mb-2"><strong>Allergies:</strong> <t t-esc="pet.allergies || 'None recorded'"/></p>
+                                    <p class="small mb-0"><strong>Special Care:</strong> <t t-esc="pet.special_care_instructions || 'None recorded'"/></p>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Care &amp; Vaccination Summary</h5>
+                                    <p class="small mb-2"><strong>Dietary Requirements:</strong> <t t-esc="pet.dietary_requirements || 'Standard diet'"/></p>
+                                    <p class="small mb-2"><strong>Last Vaccination:</strong> <t t-esc="pet.last_vaccination_date || '—'"/></p>
+                                    <p class="small mb-2"><strong>Next Due:</strong> <t t-esc="pet.next_vaccination_due_date || '—'"/></p>
+                                    <p class="small mb-2"><strong>Vaccination Status:</strong> <span class="pf-soft-pill"><t t-esc="pet.vaccination_status_label"/></span></p>
+                                    <p class="small mb-0"><strong>Notes:</strong> <t t-esc="pet.notes || '—'"/></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Medical History -->
+                        <div t-if="state.detailTab === 'medical'" class="pf-card">
+                            <table class="pf-table">
+                                <thead><tr><th>Ref</th><th>Date</th><th>Vet</th><th>Weight</th><th>Diagnosis</th><th>Treatment Plan</th><th>Follow-up</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.consultations.length"><td colspan="8" class="text-center py-4 pf-muted">No consultation records found.</td></tr>
+                                    <tr t-foreach="state.detail.consultations" t-as="c" t-key="c.id" style="cursor:pointer;" t-on-click="() => this.openRecord('pawcare.consultation', c.id)">
+                                        <td><span class="pf-soft-pill"><t t-esc="c.name"/></span></td>
+                                        <td><t t-esc="c.date"/></td>
+                                        <td><t t-esc="c.vet_name"/></td>
+                                        <td><t t-esc="c.weight"/> kg</td>
+                                        <td><t t-esc="c.diagnosis || c.symptoms"/></td>
+                                        <td><t t-esc="c.treatment_plan || '—'"/></td>
+                                        <td><t t-esc="c.follow_up_date || '—'"/></td>
+                                        <td><span class="pf-badge pf-badge-ok"><t t-esc="c.state"/></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab 3: Vaccinations -->
+                        <div t-if="state.detailTab === 'vaccinations'" class="pf-card">
+                            <table class="pf-table">
+                                <thead><tr><th>Ref</th><th>Vaccine</th><th>Batch</th><th>Administered By</th><th>Date Given</th><th>Next Due</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.vaccinations.length"><td colspan="7" class="text-center py-4 pf-muted">No vaccination records found.</td></tr>
+                                    <tr t-foreach="state.detail.vaccinations" t-as="v" t-key="v.id" style="cursor:pointer;" t-on-click="() => this.openRecord('pawcare.vaccination', v.id)">
+                                        <td><span class="pf-soft-pill"><t t-esc="v.name"/></span></td>
+                                        <td><strong><t t-esc="v.vaccine_name"/></strong></td>
+                                        <td><t t-esc="v.batch_number || '—'"/></td>
+                                        <td><t t-esc="v.vet_name || '—'"/></td>
+                                        <td><t t-esc="v.date_administered"/></td>
+                                        <td><t t-esc="v.next_due_date"/></td>
+                                        <td><span t-attf-class="pf-badge #{v.state === 'overdue' ? 'pf-badge-danger' : (v.state === 'due_today' ? 'pf-badge-warn' : 'pf-badge-ok')}"><t t-esc="v.state"/></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab 4: Appointments -->
+                        <div t-if="state.detailTab === 'appointments'" class="pf-card">
+                            <table class="pf-table">
+                                <thead><tr><th>Ref</th><th>Date / Time</th><th>Service</th><th>Staff</th><th>Room / Bay</th><th>Reason</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.appointments.length"><td colspan="7" class="text-center py-4 pf-muted">No appointments recorded.</td></tr>
+                                    <tr t-foreach="state.detail.appointments" t-as="a" t-key="a.id" style="cursor:pointer;" t-on-click="() => this.openRecord('pawcare.appointment', a.id)">
+                                        <td><span class="pf-soft-pill"><t t-esc="a.name"/></span></td>
+                                        <td><t t-esc="a.start_datetime"/></td>
+                                        <td><t t-esc="a.service_type"/></td>
+                                        <td><t t-esc="a.staff_name"/></td>
+                                        <td><t t-esc="a.room_name"/></td>
+                                        <td><t t-esc="a.reason || '—'"/></td>
+                                        <td><span class="pf-badge pf-badge-orange"><t t-esc="a.state"/></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab 5: Prescriptions -->
+                        <div t-if="state.detailTab === 'prescriptions'" class="pf-card">
+                            <div t-if="!state.detail.prescriptions.length" class="text-center py-4 pf-muted">No prescriptions recorded.</div>
+                            <div t-foreach="state.detail.prescriptions" t-as="rx" t-key="rx.id" class="pf-rx-block mb-3" t-on-click="() => this.openRecord('pawcare.prescription', rx.id)">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <strong><t t-esc="rx.name"/> — <t t-esc="rx.vet_name"/></strong>
+                                    <span class="small pf-muted"><t t-esc="rx.date"/></span>
+                                </div>
+                                <table class="pf-table" t-if="rx.lines.length">
+                                    <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Notes</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="rx.lines" t-as="ln" t-key="ln.product + ln.dosage">
+                                            <td><t t-esc="ln.product"/></td>
+                                            <td><t t-esc="ln.dosage"/></td>
+                                            <td><t t-esc="ln.frequency"/></td>
+                                            <td><t t-esc="ln.duration"/></td>
+                                            <td><t t-esc="ln.instructions || '—'"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Tab 6: Grooming History -->
+                        <div t-if="state.detailTab === 'grooming'" class="pf-card">
+                            <table class="pf-table">
+                                <thead><tr><th>Ref</th><th>Date</th><th>Groomer</th><th>Checklist</th><th>Price</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.groomings.length"><td colspan="6" class="text-center py-4 pf-muted">No grooming sessions recorded.</td></tr>
+                                    <tr t-foreach="state.detail.groomings" t-as="g" t-key="g.id" style="cursor:pointer;" t-on-click="() => this.openRecord('pawcare.grooming', g.id)">
+                                        <td><span class="pf-soft-pill"><t t-esc="g.name"/></span></td>
+                                        <td><t t-esc="g.date"/></td>
+                                        <td><t t-esc="g.groomer_name"/></td>
+                                        <td>
+                                            <span t-if="g.bath_done" class="pf-soft-pill me-1">Bath</span>
+                                            <span t-if="g.haircut_done" class="pf-soft-pill me-1">Cut</span>
+                                            <span t-if="g.nail_trim_done" class="pf-soft-pill me-1">Nails</span>
+                                            <span t-if="g.ear_clean_done" class="pf-soft-pill">Ears</span>
+                                        </td>
+                                        <td>₹<t t-esc="g.price"/></td>
+                                        <td><span class="pf-badge pf-badge-ok"><t t-esc="g.state"/></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>

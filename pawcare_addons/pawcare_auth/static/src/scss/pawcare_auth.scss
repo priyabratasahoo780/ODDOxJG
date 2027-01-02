@@ -1,0 +1,248 @@
+/* PawCare Split-Screen Login & Sign Up — Warm Peach / Orange Theme */
+.pauth-page {
+    min-height: 100vh;
+    background: #FFF0DF;
+    color: #24212B;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.pauth-shell {
+    width: 100%;
+    max-width: 1040px;
+    background: #FFFFFF;
+    border: 1px solid #F5DCC5;
+    border-radius: 28px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    box-shadow: 0 24px 60px rgba(233, 106, 18, 0.14);
+}
+
+.pauth-left {
+    background: linear-gradient(160deg, #FFE7D0 0%, #FFD6AD 55%, #FFB76B 100%);
+    padding: 40px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    position: relative;
+}
+
+.pauth-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pauth-logo {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #FF861B 0%, #E96A12 100%);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 8px 18px rgba(233, 106, 18, 0.28);
+}
+
+.pauth-brand-name {
+    font-size: 22px;
+    font-weight: 800;
+    color: #24212B;
+    line-height: 1.1;
+}
+
+.pauth-brand-sub {
+    font-size: 12px;
+    color: #6B5D51;
+    font-weight: 600;
+}
+
+.pauth-hero-img {
+    width: 100%;
+    height: 250px;
+    object-fit: cover;
+    border-radius: 20px;
+    border: 3px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 12px 28px rgba(36, 33, 43, 0.14);
+}
+
+.pauth-left-title {
+    font-size: 28px;
+    font-weight: 800;
+    color: #24212B;
+    margin: 0 0 8px;
+    line-height: 1.2;
+}
+
+.pauth-left-sub {
+    font-size: 14px;
+    color: #4D4640;
+    margin: 0 0 14px;
+}
+
+.pauth-highlights {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #24212B;
+}
+
+.pauth-tagline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid #F5DCC5;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #E96A12;
+    width: fit-content;
+}
+
+.pauth-right {
+    padding: 40px 38px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #FFFFFF;
+}
+
+.pauth-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: #24212B;
+    margin: 0 0 6px;
+}
+
+.pauth-subtitle {
+    font-size: 13px;
+    color: #77716B;
+    margin: 0 0 22px;
+}
+
+.pauth-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #24212B;
+    margin-bottom: 5px;
+    display: block;
+}
+
+.pauth-input-wrap {
+    position: relative;
+}
+
+.pauth-input {
+    width: 100%;
+    border: 1.5px solid #F5DCC5;
+    background: #FFFBF7;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 14px;
+    color: #24212B;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:focus {
+        outline: none;
+        border-color: #FF861B;
+        background: #FFFFFF;
+        box-shadow: 0 0 0 4px rgba(255, 134, 27, 0.15);
+    }
+}
+
+.pauth-eye-btn {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #77716B;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.pauth-btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, #FF861B 0%, #E96A12 100%);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(233, 106, 18, 0.28);
+    transition: transform 0.12s ease, opacity 0.15s ease;
+
+    &:hover {
+        transform: translateY(-1px);
+    }
+
+    &:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+    }
+}
+
+.pauth-strength-bar {
+    height: 5px;
+    border-radius: 999px;
+    background: #FFE7D0;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.pauth-strength-fill {
+    height: 100%;
+    width: 0;
+    background: #FF861B;
+    transition: width 0.2s ease, background 0.2s ease;
+}
+
+.pauth-link {
+    color: #E96A12;
+    font-weight: 700;
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+        color: #C85609;
+    }
+}
+
+.pauth-secure-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #77716B;
+    margin-top: 14px;
+}
+
+@media (max-width: 860px) {
+    .pauth-shell {
+        grid-template-columns: 1fr;
+    }
+    .pauth-left {
+        padding: 28px 24px;
+    }
+    .pauth-hero-img {
+        height: 180px;
+    }
+    .pauth-right {
+        padding: 28px 24px;
+    }
+}

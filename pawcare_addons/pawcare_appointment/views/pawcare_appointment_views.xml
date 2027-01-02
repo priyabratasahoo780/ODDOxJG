@@ -65,6 +65,8 @@
                             <field name="pet_id"/>
                             <field name="partner_id"/>
                             <field name="service_type"/>
+                            <field name="priority"/>
+                            <field name="booking_source"/>
                             <field name="is_emergency"/>
                         </group>
                         <group string="Schedule &amp; Resources">
@@ -78,6 +80,7 @@
                     </group>
                     <group string="Reason &amp; Notes">
                         <field name="reason" placeholder="Symptoms, grooming request, vaccination due..."/>
+                        <field name="special_instructions"/>
                         <field name="notes"/>
                         <field name="reminder_sent" readonly="1"/>
                     </group>

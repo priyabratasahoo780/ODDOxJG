@@ -1,0 +1,83 @@
+// PawCare Grooming Management Styles (Warm Peach & Orange Theme)
+.pgrm-progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .pgrm-step {
+        flex: 1;
+        min-width: 115px;
+        border: 1px solid #F5DCC5;
+        background: #FFFFFF;
+        color: #77716B;
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 8px 10px;
+        border-radius: 10px;
+        cursor: pointer;
+
+        &.active {
+            background: linear-gradient(90deg, #FF861B 0%, #E96A12 100%);
+            border-color: #FF861B;
+            color: #FFFFFF;
+        }
+    }
+}
+
+.pgrm-srv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 8px;
+}
+
+.pgrm-srv-chip {
+    border: 1px solid #F5DCC5;
+    background: #FFF9F2;
+    color: #24212B;
+    border-radius: 11px;
+    padding: 8px 10px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    font-size: 0.76rem;
+
+    span { color: #77716B; font-size: 0.71rem; }
+    &.selected {
+        background: #FFE0BF;
+        border-color: #FF861B;
+        color: #E96A12;
+        span { color: #9A3412; }
+    }
+}
+
+.pgrm-photo-box {
+    height: 150px;
+    border-radius: 14px;
+    border: 1.5px dashed #F3C493;
+    background: #FFF9F2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+
+    img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.pgrm-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid #F5DCC5;
+    background: #FFFBF6;
+    cursor: pointer;
+    i { font-size: 1.05rem; color: #C9A98C; }
+
+    &.done {
+        background: #F0FDF4;
+        border-color: #BBF7D0;
+        i { color: #16A34A; }
+    }
+}

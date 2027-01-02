@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcarePetParents">
+        <div class="o_pc_shell">
+            <!-- Shared PawCare Peach Sidebar -->
+            <aside class="o_pc_sidebar">
+                <div class="pc-brand">
+                    <div class="pc-brand-logo"><i class="fa fa-paw"/></div>
+                    <div>
+                        <div class="pc-brand-name">PawCare</div>
+                        <div class="pc-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+                <nav class="pc-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pc-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pc-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pc-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <!-- Main Workspace -->
+            <main class="o_pc_main">
+                <!-- ==================== PAGE 1: PET PARENTS LIST ==================== -->
+                <t t-if="state.page === 'list'">
+                    <div class="pp-header">
+                        <div>
+                            <h2 class="pp-title">Pet Parents</h2>
+                            <p class="pp-subtitle">Manage registered families, contacts, pets &amp; billing profiles</p>
+                        </div>
+                        <button class="pp-btn-primary" t-on-click="openAddForm">
+                            <i class="fa fa-plus me-1"/> Add Pet Parent
+                        </button>
+                    </div>
+
+                    <!-- KPI Summary Row -->
+                    <div class="pp-kpi-grid">
+                        <div class="pc-kpi-card" t-on-click="() => this.setFilter('all')">
+                            <div class="pc-kpi-icon"><i class="fa fa-users"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.kpis.total_parents"/></div>
+                                <div class="pc-kpi-lbl">Total Parents</div>
+                            </div>
+                        </div>
+                        <div class="pc-kpi-card" t-on-click="() => this.setFilter('active')">
+                            <div class="pc-kpi-icon"><i class="fa fa-check-circle"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.kpis.active_parents"/></div>
+                                <div class="pc-kpi-lbl">Active Parents</div>
+                            </div>
+                        </div>
+                        <div class="pc-kpi-card" t-on-click="() => this.setFilter('new_month')">
+                            <div class="pc-kpi-icon"><i class="fa fa-user-plus"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.kpis.new_registrations"/></div>
+                                <div class="pc-kpi-lbl">New Registrations (This Month)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toolbar: Search + Filters -->
+                    <div class="pc-card pp-list-card">
+                        <div class="pp-toolbar">
+                            <div class="pp-search">
+                                <i class="fa fa-search"/>
+                                <input type="text" placeholder="Search by name, phone, email, city, or ID..."
+                                       t-att-value="state.search" t-on-input="onSearchInput"/>
+                            </div>
+                            <div class="pp-filters">
+                                <button t-attf-class="#{state.filterKey === 'all' ? 'active' : ''}" t-on-click="() => this.setFilter('all')">All</button>
+                                <button t-attf-class="#{state.filterKey === 'active' ? 'active' : ''}" t-on-click="() => this.setFilter('active')">Active</button>
+                                <button t-attf-class="#{state.filterKey === 'outstanding' ? 'active' : ''}" t-on-click="() => this.setFilter('outstanding')">Pending Dues</button>
+                                <button t-attf-class="#{state.filterKey === 'new_month' ? 'active' : ''}" t-on-click="() => this.setFilter('new_month')">New This Month</button>
+                                <button t-attf-class="#{state.filterKey === 'inactive' ? 'active' : ''}" t-on-click="() => this.setFilter('inactive')">Archived</button>
+                            </div>
+                        </div>
+
+                        <div t-if="state.loading" class="text-center py-5">
+                            <div class="spinner-border" style="color:#F97316;" role="status"/>
+                        </div>
+
+                        <div t-else="" class="table-responsive">
+                            <table class="pp-table">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('code')">ID <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('name')">Parent Name <i class="fa fa-sort ms-1"/></th>
+                                        <th>Phone</th>
+                                        <th>Email</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('city')">City <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable text-center" t-on-click="() => this.toggleSort('pet_count')">Pets <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable text-end" t-on-click="() => this.toggleSort('outstanding_amount')">Balance <i class="fa fa-sort ms-1"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('registration_date')">Registered <i class="fa fa-sort ms-1"/></th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-if="!state.rows.length">
+                                        <td colspan="9" class="text-center text-muted py-4">No matching pet parents found.</td>
+                                    </tr>
+                                    <tr t-foreach="state.rows" t-as="row" t-key="row.id">
+                                        <td><span class="pp-code-pill"><t t-esc="row.code || '—'"/></span></td>
+                                        <td>
+                                            <div class="pp-name-cell" t-on-click="() => this.openDetail(row.id)">
+                                                <div class="pp-avatar-sm">
+                                                    <img t-if="row.has_image" t-att-src="parentAvatarUrl(row)" alt=""/>
+                                                    <span t-else=""><t t-esc="initials(row.name)"/></span>
+                                                </div>
+                                                <div>
+                                                    <strong><t t-esc="row.name"/></strong>
+                                                    <span t-if="!row.active" class="badge text-bg-secondary ms-1">Archived</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td><t t-esc="row.phone || '—'"/></td>
+                                        <td><t t-esc="row.email || '—'"/></td>
+                                        <td><t t-esc="row.city || '—'"/></td>
+                                        <td class="text-center"><span class="pp-pet-badge"><i class="fa fa-paw me-1"/><t t-esc="row.pet_count"/></span></td>
+                                        <td class="text-end fw-semibold">
+                                            <span t-attf-class="#{row.outstanding_amount &gt; 0 ? 'text-danger' : 'text-success'}">
+                                                <t t-esc="formatINR(row.outstanding_amount)"/>
+                                            </span>
+                                        </td>
+                                        <td><t t-esc="row.registration_date || '—'"/></td>
+                                        <td class="text-end">
+                                            <div class="pp-actions">
+                                                <button title="View Details" class="pp-icon-btn" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
+                                                <button title="Edit" class="pp-icon-btn" t-on-click="() => this.openEditForm(row, 'list')"><i class="fa fa-pencil"/></button>
+                                                <button title="Delete / Archive" class="pp-icon-btn danger" t-on-click="() => this.confirmDelete(row)"><i class="fa fa-trash-o"/></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div class="pp-pagination" t-if="state.pagination.total_records">
+                            <span class="small text-muted">
+                                Showing page <strong><t t-esc="state.pagination.page"/></strong> of <strong><t t-esc="state.pagination.total_pages"/></strong>
+                                (<t t-esc="state.pagination.total_records"/> total)
+                            </span>
+                            <div class="d-flex gap-2">
+                                <button class="pp-btn-ghost" t-att-disabled="state.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.pagination.page - 1)">← Previous</button>
+                                <button class="pp-btn-ghost" t-att-disabled="state.pagination.page &gt;= state.pagination.total_pages" t-on-click="() => this.goPage(state.pagination.page + 1)">Next →</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Delete Confirmation Modal -->
+                    <div class="pp-modal-backdrop" t-if="state.deleteTarget">
+                        <div class="pp-modal">
+                            <h5>Remove Pet Parent?</h5>
+                            <p class="text-muted small mb-3">
+                                Are you sure you want to delete <strong><t t-esc="state.deleteTarget.name"/></strong>?
+                                <t t-if="state.deleteTarget.pet_count"> Because linked pets exist, the profile will be safely archived instead of permanently deleted.</t>
+                            </p>
+                            <div class="d-flex justify-content-end gap-2">
+                                <button class="pp-btn-ghost" t-on-click="cancelDelete">Cancel</button>
+                                <button class="pp-btn-danger" t-on-click="executeDelete">Confirm</button>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- ==================== PAGE 2: ADD / EDIT PET PARENT ==================== -->
+                <t t-if="state.page === 'form'">
+                    <div class="pp-header">
+                        <div>
+                            <button class="pp-back-link" t-on-click="cancelForm">← Back</button>
+                            <h2 class="pp-title"><t t-esc="state.form.id ? 'Edit Pet Parent' : 'Add New Pet Parent'"/></h2>
+                            <p class="pp-subtitle">Enter parent profile, address, emergency contact &amp; check for duplicates</p>
+                        </div>
+                    </div>
+
+                    <div class="pc-card pp-form-card">
+                        <!-- Duplicate Warning Banner -->
+                        <div class="alert alert-warning rounded-3 mb-3" t-if="state.duplicates.length">
+                            <div class="fw-bold mb-1"><i class="fa fa-exclamation-triangle me-1"/> Possible Duplicate Found</div>
+                            <ul class="mb-2 small">
+                                <li t-foreach="state.duplicates" t-as="d" t-key="d.field"><t t-esc="d.message"/></li>
+                            </ul>
+                            <button class="btn btn-sm btn-warning fw-semibold" t-on-click="() => this.submitForm(true)">
+                                Save Anyway
+                            </button>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- Photo Upload -->
+                            <div class="col-md-3 text-center">
+                                <div class="pp-photo-drop">
+                                    <img t-if="state.form.preview_url" t-att-src="state.form.preview_url" alt="Profile Preview"/>
+                                    <div t-else="" class="pp-photo-placeholder">
+                                        <i class="fa fa-user-circle-o"/>
+                                        <span>Profile Photo</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-center gap-2 mt-2">
+                                    <label class="pp-btn-ghost mb-0" style="cursor:pointer;">
+                                        <i class="fa fa-upload me-1"/> Upload
+                                        <input type="file" accept="image/*" hidden="hidden" t-on-change="onFileChange"/>
+                                    </label>
+                                    <button t-if="state.form.preview_url" class="pp-btn-ghost text-danger" t-on-click="clearPhoto">Remove</button>
+                                </div>
+                                <div class="text-danger small mt-1" t-if="state.formErrors.image"><t t-esc="state.formErrors.image"/></div>
+                            </div>
+
+                            <!-- Form Fields -->
+                            <div class="col-md-9">
+                                <div class="row g-3">
+                                    <div class="col-md-12">
+                                        <label class="pp-label">Full Name *</label>
+                                        <input type="text" class="pp-input" placeholder="e.g. Ananya Shah"
+                                               t-model="state.form.name"/>
+                                        <div class="text-danger small mt-1" t-if="state.formErrors.name"><t t-esc="state.formErrors.name"/></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="pp-label">Phone Number</label>
+                                        <input type="tel" class="pp-input" placeholder="+91-98791-00001"
+                                               t-model="state.form.phone" t-on-blur="onCheckDuplicate"/>
+                                        <div class="text-danger small mt-1" t-if="state.formErrors.phone"><t t-esc="state.formErrors.phone"/></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="pp-label">Email Address</label>
+                                        <input type="email" class="pp-input" placeholder="parent@example.in"
+                                               t-model="state.form.email" t-on-blur="onCheckDuplicate"/>
+                                        <div class="text-danger small mt-1" t-if="state.formErrors.email"><t t-esc="state.formErrors.email"/></div>
+                                    </div>
+                                    <div class="col-md-12">
+                                        <label class="pp-label">Street Address</label>
+                                        <input type="text" class="pp-input" placeholder="14 Satellite Road"
+                                               t-model="state.form.street"/>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="pp-label">City</label>
+                                        <input type="text" class="pp-input" placeholder="Ahmedabad"
+                                               t-model="state.form.city"/>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="pp-label">PIN / Postal Code</label>
+                                        <input type="text" class="pp-input" placeholder="380015"
+                                               t-model="state.form.zip"/>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="pp-label">Emergency Contact Name</label>
+                                        <input type="text" class="pp-input" placeholder="Spouse / Family member"
+                                               t-model="state.form.emergency_contact_name"/>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="pp-label">Emergency Contact Phone</label>
+                                        <input type="tel" class="pp-input" placeholder="+91-98791-10001"
+                                               t-model="state.form.emergency_contact_phone"/>
+                                    </div>
+                                    <div class="col-md-12">
+                                        <label class="pp-label">Notes &amp; Preferences</label>
+                                        <textarea class="pp-input" rows="3" placeholder="Preferred contact time, care notes..."
+                                                  t-model="state.form.pet_parent_notes"/>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                                    <button class="pp-btn-ghost" t-on-click="cancelForm">Cancel</button>
+                                    <button class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="() => this.submitForm(false)">
+                                        <i class="fa fa-check me-1"/>
+                                        <t t-esc="state.form.id ? 'Update Parent' : 'Save Parent'"/>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- ==================== PAGE 3: PET PARENT DETAILS ==================== -->
+                <t t-if="state.page === 'detail'">
+                    <div t-if="state.loading or !state.detail" class="text-center py-5">
+                        <div class="spinner-border" style="color:#F97316;" role="status"/>
+                    </div>
+
+                    <t t-else="">
+                        <t t-set="p" t-value="state.detail.parent"/>
+                        <div class="pp-header">
+                            <div>
+                                <button class="pp-back-link" t-on-click="backToList">← Back to Pet Parents</button>
+                                <h2 class="pp-title"><t t-esc="p.name"/></h2>
+                                <p class="pp-subtitle"><span class="pp-code-pill me-2"><t t-esc="p.code || '—'"/></span>Registered <t t-esc="p.registration_date || '—'"/></p>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button class="pp-btn-ghost" t-on-click="() => this.openEditForm(p, 'detail')">
+                                    <i class="fa fa-pencil me-1"/> Edit Parent
+                                </button>
+                                <button class="pp-btn-primary" t-on-click="addPetForParent">
+                                    <i class="fa fa-paw me-1"/> Add New Pet
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Top Info Card -->
+                        <div class="pc-card pp-detail-hero mb-3">
+                            <div class="pp-detail-avatar">
+                                <img t-if="p.has_image" t-att-src="parentAvatarUrl(p)" alt=""/>
+                                <span t-else=""><t t-esc="initials(p.name)"/></span>
+                            </div>
+                            <div class="pp-detail-info">
+                                <div><i class="fa fa-phone"/> <strong>Phone:</strong> <t t-esc="p.phone || 'Not provided'"/></div>
+                                <div><i class="fa fa-envelope"/> <strong>Email:</strong> <t t-esc="p.email || 'Not provided'"/></div>
+                                <div><i class="fa fa-map-marker"/> <strong>Address:</strong> <t t-esc="[p.street, p.city, p.zip].filter(Boolean).join(', ') || 'Not provided'"/></div>
+                                <div><i class="fa fa-heartbeat"/> <strong>Emergency:</strong> <t t-esc="p.emergency_contact_name || '—'"/> <span t-if="p.emergency_contact_phone">(<t t-esc="p.emergency_contact_phone"/>)</span></div>
+                            </div>
+                            <div class="pp-detail-stat">
+                                <div class="pp-stat-box">
+                                    <strong><t t-esc="state.detail.pets.length"/></strong>
+                                    <span>Linked Pets</span>
+                                </div>
+                                <div class="pp-stat-box">
+                                    <strong t-attf-class="#{p.outstanding_amount &gt; 0 ? 'text-danger' : 'text-success'}"><t t-esc="formatINR(p.outstanding_amount)"/></strong>
+                                    <span>Outstanding</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Detail Tabs -->
+                        <div class="pp-tabs mb-3">
+                            <button t-attf-class="#{state.detailTab === 'pets' ? 'active' : ''}" t-on-click="() => state.detailTab = 'pets'">
+                                <i class="fa fa-paw me-1"/> Pets (<t t-esc="state.detail.pets.length"/>)
+                            </button>
+                            <button t-attf-class="#{state.detailTab === 'appointments' ? 'active' : ''}" t-on-click="() => state.detailTab = 'appointments'">
+                                <i class="fa fa-calendar me-1"/> Appointments (<t t-esc="state.detail.appointments.length"/>)
+                            </button>
+                            <button t-attf-class="#{state.detailTab === 'billing' ? 'active' : ''}" t-on-click="() => state.detailTab = 'billing'">
+                                <i class="fa fa-credit-card me-1"/> Billing (<t t-esc="state.detail.invoices.length"/>)
+                            </button>
+                            <button t-attf-class="#{state.detailTab === 'medical' ? 'active' : ''}" t-on-click="() => state.detailTab = 'medical'">
+                                <i class="fa fa-stethoscope me-1"/> Medical Activity (<t t-esc="state.detail.medical.length"/>)
+                            </button>
+                            <button t-attf-class="#{state.detailTab === 'communication' ? 'active' : ''}" t-on-click="() => state.detailTab = 'communication'">
+                                <i class="fa fa-comments me-1"/> Communication (<t t-esc="state.detail.messages.length"/>)
+                            </button>
+                        </div>
+
+                        <!-- Tab: Pets -->
+                        <div t-if="state.detailTab === 'pets'" class="row g-3">
+                            <div t-if="!state.detail.pets.length" class="col-12">
+                                <div class="pc-card text-center text-muted py-4">No pets linked yet. Click <strong>Add New Pet</strong> to register one.</div>
+                            </div>
+                            <div t-foreach="state.detail.pets" t-as="pet" t-key="pet.id" class="col-md-4">
+                                <div class="pc-card pp-pet-card" t-on-click="() => this.openRecord('pawcare.pet', pet.id)">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img class="pp-pet-photo" t-att-src="petAvatarUrl(pet)" t-att-alt="pet.name"/>
+                                        <div>
+                                            <h6 class="fw-bold mb-0"><t t-esc="pet.name"/></h6>
+                                            <div class="small text-muted"><t t-esc="pet.code"/> · <t t-esc="pet.breed || pet.species"/></div>
+                                            <div class="small mt-1"><t t-esc="pet.age_display"/> · <t t-esc="pet.weight"/> kg</div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2 d-flex gap-2 align-items-center">
+                                        <span class="pp-code-pill"><t t-esc="pet.species"/></span>
+                                        <span class="badge rounded-pill text-bg-warning"><t t-esc="pet.temperament"/></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab: Appointments -->
+                        <div t-if="state.detailTab === 'appointments'" class="pc-card">
+                            <table class="pp-table">
+                                <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Staff</th><th>Date / Time</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.appointments.length"><td colspan="6" class="text-center text-muted py-3">No appointments recorded.</td></tr>
+                                    <tr t-foreach="state.detail.appointments" t-as="a" t-key="a.id" style="cursor:pointer;" t-on-click="() => this.openRecord('pawcare.appointment', a.id)">
+                                        <td><span class="pp-code-pill"><t t-esc="a.name"/></span></td>
+                                        <td><strong><t t-esc="a.pet_name"/></strong></td>
+                                        <td><t t-esc="a.service_type"/></td>
+                                        <td><t t-esc="a.staff_name"/></td>
+                                        <td><t t-esc="a.start_datetime"/></td>
+                                        <td><span class="badge rounded-pill text-bg-warning"><t t-esc="a.state"/></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab: Billing -->
+                        <div t-if="state.detailTab === 'billing'" class="pc-card">
+                            <table class="pp-table">
+                                <thead><tr><th>Invoice</th><th>Date</th><th class="text-end">Total</th><th class="text-end">Balance Due</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.invoices.length"><td colspan="5" class="text-center text-muted py-3">No invoices yet.</td></tr>
+                                    <tr t-foreach="state.detail.invoices" t-as="inv" t-key="inv.id" style="cursor:pointer;" t-on-click="() => this.openRecord('account.move', inv.id)">
+                                        <td><strong><t t-esc="inv.name"/></strong></td>
+                                        <td><t t-esc="inv.invoice_date"/></td>
+                                        <td class="text-end"><t t-esc="formatINR(inv.amount_total)"/></td>
+                                        <td class="text-end"><t t-esc="formatINR(inv.amount_residual)"/></td>
+                                        <td><span class="badge rounded-pill text-bg-info"><t t-esc="inv.payment_state || inv.state"/></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab: Medical Activity -->
+                        <div t-if="state.detailTab === 'medical'" class="pc-card">
+                            <table class="pp-table">
+                                <thead><tr><th>Type</th><th>Ref</th><th>Pet</th><th>Date</th><th>Summary</th><th>Doctor</th></tr></thead>
+                                <tbody>
+                                    <tr t-if="!state.detail.medical.length"><td colspan="6" class="text-center text-muted py-3">No medical activity recorded.</td></tr>
+                                    <tr t-foreach="state.detail.medical" t-as="m" t-key="m.model + '-' + m.id" style="cursor:pointer;" t-on-click="() => this.openRecord(m.model, m.id)">
+                                        <td><span class="pp-code-pill"><t t-esc="m.type"/></span></td>
+                                        <td><t t-esc="m.ref"/></td>
+                                        <td><strong><t t-esc="m.pet_name"/></strong></td>
+                                        <td><t t-esc="m.date"/></td>
+                                        <td><t t-esc="m.summary"/></td>
+                                        <td><t t-esc="m.actor"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab: Communication History -->
+                        <div t-if="state.detailTab === 'communication'" class="pc-card">
+                            <div class="d-flex gap-2 mb-3">
+                                <input type="text" class="pp-input" placeholder="Log a call, WhatsApp update, or note..."
+                                       t-model="state.noteText"/>
+                                <button class="pp-btn-primary text-nowrap" t-att-disabled="state.postingNote" t-on-click="submitNote">
+                                    Log Note
+                                </button>
+                            </div>
+                            <div class="pc-feed-list">
+                                <p t-if="!state.detail.messages.length" class="text-muted small mb-0">No communication entries logged yet.</p>
+                                <div class="pp-msg-item" t-foreach="state.detail.messages" t-as="msg" t-key="msg.id">
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <strong><t t-esc="msg.author"/></strong>
+                                        <span class="text-muted"><t t-esc="msg.date"/></span>
+                                    </div>
+                                    <div class="small"><t t-esc="msg.body"/></div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>

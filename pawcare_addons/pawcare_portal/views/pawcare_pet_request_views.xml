@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pawcare_pet_request_list" model="ir.ui.view">
+        <field name="name">pawcare.pet.request.list</field>
+        <field name="model">pawcare.pet.request</field>
+        <field name="arch" type="xml">
+            <list string="Customer Pet Requests">
+                <field name="create_date"/>
+                <field name="request_type" widget="badge"/>
+                <field name="partner_id"/>
+                <field name="pet_name"/>
+                <field name="species"/>
+                <field name="breed"/>
+                <field name="state" widget="badge"
+                       decoration-warning="state == 'pending'"
+                       decoration-success="state == 'approved'"
+                       decoration-danger="state == 'rejected'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_pet_request_form" model="ir.ui.view">
+        <field name="name">pawcare.pet.request.form</field>
+        <field name="model">pawcare.pet.request</field>
+        <field name="arch" type="xml">
+            <form string="Customer Pet Request">
+                <header>
+                    <button name="action_approve" string="Approve &amp; Apply" type="object"
+                            invisible="state != 'pending'" class="btn-primary"/>
+                    <button name="action_reject" string="Reject" type="object"
+                            invisible="state != 'pending'" class="btn-secondary"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,approved,rejected"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Request Info">
+                            <field name="request_type"/>
+                            <field name="partner_id"/>
+                            <field name="pet_id" invisible="request_type == 'new_pet'"/>
+                            <field name="reviewed_by_id" readonly="1" invisible="not reviewed_by_id"/>
+                            <field name="reviewed_at" readonly="1" invisible="not reviewed_at"/>
+                        </group>
+                        <group string="Submitted Details">
+                            <field name="pet_name"/>
+                            <field name="species"/>
+                            <field name="breed"/>
+                            <field name="gender"/>
+                            <field name="date_of_birth"/>
+                            <field name="weight"/>
+                            <field name="color"/>
+                        </group>
+                    </group>
+                    <group string="Notes">
+                        <field name="notes"/>
+                        <field name="staff_notes"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_pawcare_pet_requests" model="ir.actions.act_window">
+        <field name="name">Portal Pet Requests</field>
+        <field name="res_model">pawcare.pet.request</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_pawcare_pet_requests"
+              name="Portal Pet Requests"
+              parent="pawcare_core.menu_pawcare_clients_root"
+              action="action_pawcare_pet_requests"
+              sequence="30"
+              groups="pawcare_core.group_pawcare_front_desk,pawcare_core.group_pawcare_manager"/>
+</odoo>

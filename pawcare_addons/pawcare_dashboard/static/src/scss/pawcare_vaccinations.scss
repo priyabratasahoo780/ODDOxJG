@@ -1,0 +1,17 @@
+// PawCare Vaccination Management Styles (Warm Peach & Orange Theme)
+.pvac-overdue-row {
+    background: #FEF2F2 !important;
+}
+
+.pvac-detail-row td {
+    background: #FFF7EE !important;
+    padding: 12px 18px !important;
+}
+
+.pvac-detail-box {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 16px;
+    font-size: 0.81rem;
+    color: #24212B;
+}

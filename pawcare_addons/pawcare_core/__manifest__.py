@@ -39,6 +39,7 @@ PawCare Core provides the foundational architecture for PashuMitra Pet Care:
         'views/pawcare_staff_views.xml',
         'views/pawcare_enquiry_views.xml',
         'views/crm_lead_views.xml',
+        'views/account_move_views.xml',
         'views/res_config_settings_views.xml',
     ],
     'demo': [

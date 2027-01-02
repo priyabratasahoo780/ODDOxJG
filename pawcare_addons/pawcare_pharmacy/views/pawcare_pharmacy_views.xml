@@ -16,6 +16,9 @@
                         <group invisible="not is_pharmacy_product">
                             <field name="low_stock_threshold"/>
                             <field name="is_low_stock" widget="boolean"/>
+                            <field name="manufacturer"/>
+                            <field name="composition"/>
+                            <field name="storage_instructions"/>
                         </group>
                     </group>
                 </page>

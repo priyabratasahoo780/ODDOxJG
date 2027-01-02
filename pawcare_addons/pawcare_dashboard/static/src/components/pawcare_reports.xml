@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareReportsUI">
+        <div class="pf-shell">
+            <aside class="pf-sidebar">
+                <div class="pf-brand">
+                    <div class="pf-brand-logo"><i class="fa fa-paw"/></div>
+                    <div><div class="pf-brand-name">PawCare</div><div class="pf-brand-sub">Complete Pet Care</div></div>
+                </div>
+                <nav class="pf-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pf-nav-item #{item.active ? 'active' : ''}" t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/><span><t t-esc="item.label"/></span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pf-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.jpg" alt="Healthy Pets"/>
+                    <div class="pf-tagline">Healthy Pets...<br/>Happy Hearts...</div>
+                </div>
+            </aside>
+
+            <main class="pf-main">
+                <header class="pf-topbar">
+                    <div class="papt-page-tabs">
+                        <button t-attf-class="#{state.page === 'dashboard' ? 'active' : ''}" t-on-click="loadDashboard">Analytics Dashboard</button>
+                        <button t-attf-class="#{state.page === 'center' ? 'active' : ''}" t-on-click="() => this.openCenter()">Reports &amp; Export Center</button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <div class="pf-tabs">
+                            <button t-attf-class="#{state.preset === 'today' ? 'active' : ''}" t-on-click="() => this.setPreset('today')">Today</button>
+                            <button t-attf-class="#{state.preset === 'week' ? 'active' : ''}" t-on-click="() => this.setPreset('week')">Week</button>
+                            <button t-attf-class="#{state.preset === 'month' ? 'active' : ''}" t-on-click="() => this.setPreset('month')">Month</button>
+                            <button t-attf-class="#{state.preset === 'quarter' ? 'active' : ''}" t-on-click="() => this.setPreset('quarter')">Quarter</button>
+                            <button t-attf-class="#{state.preset === 'year' ? 'active' : ''}" t-on-click="() => this.setPreset('year')">Year</button>
+                            <button t-attf-class="#{state.preset === 'custom' ? 'active' : ''}" t-on-click="() => this.setPreset('custom')">Custom</button>
+                        </div>
+                    </div>
+                </header>
+
+                <div t-if="state.preset === 'custom'" class="pf-card mb-3 prpt-no-print">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <input type="date" class="pf-select" t-model="state.dateFrom" t-on-change="applyCustomDates"/>
+                        <span class="small pf-muted">to</span>
+                        <input type="date" class="pf-select" t-model="state.dateTo" t-on-change="applyCustomDates"/>
+                        <button class="pf-btn-primary sm" t-on-click="applyCustomDates">Apply Range</button>
+                    </div>
+                </div>
+
+                <div t-if="state.errorBanner" class="pf-alert-danger mb-3"><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/></div>
+
+                <!-- ==================== PAGE 1: REPORTS & ANALYTICS DASHBOARD ==================== -->
+                <t t-if="state.page === 'dashboard'">
+                    <div class="pf-header">
+                        <div>
+                            <h1 class="pf-title">Reports &amp; Analytics</h1>
+                            <p class="pf-subtitle" t-if="state.dash">Live clinic performance · Period: <strong><t t-esc="state.dash.period_label"/></strong></p>
+                        </div>
+                        <button class="pf-btn-primary sm" t-on-click="() => this.openCenter()">Open Export Center</button>
+                    </div>
+
+                    <div t-if="state.loading or !state.dash" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                    <t t-else="">
+                        <!-- 10 Live KPI Cards -->
+                        <section class="prpt-kpi-grid mb-3">
+                            <div t-foreach="state.dash.kpis" t-as="k" t-key="k.label" class="pf-kpi-card">
+                                <div class="pf-kpi-icon"><i t-attf-class="fa #{k.icon}"/></div>
+                                <div>
+                                    <div class="pf-kpi-val"><t t-esc="k.value"/></div>
+                                    <div class="pf-kpi-lbl"><t t-esc="k.label"/></div>
+                                    <div t-if="k.delta !== null" t-attf-class="prpt-delta #{k.delta &gt;= 0 ? 'up' : 'down'}">
+                                        <t t-esc="k.delta &gt;= 0 ? '↑ +' : '↓ '"/><t t-esc="k.delta"/>% vs prev.
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Operational Alerts -->
+                        <div class="pf-card mb-3" t-if="state.dash.alerts.length">
+                            <h5 class="pf-section-title mb-2">Operational Alerts</h5>
+                            <div t-foreach="state.dash.alerts" t-as="al" t-key="al.text" t-attf-class="prpt-alert #{al.level}">
+                                <span><i class="fa fa-exclamation-triangle me-2" style="color:#E96A12;"/><t t-esc="al.text"/></span>
+                                <button class="pf-btn-outline sm" t-on-click="() => this.openAction(al.action)">Open →</button>
+                            </div>
+                        </div>
+
+                        <!-- Revenue Trend & Service Revenue -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-lg-7">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Revenue Trend</h5>
+                                    <div t-if="!state.dash.revenue_trend.length" class="small pf-muted py-4 text-center">No posted revenue in selected period.</div>
+                                    <div class="pbill-rev-bars" t-else="">
+                                        <div t-foreach="state.dash.revenue_trend" t-as="rt" t-key="rt.key" class="pbill-bar-col">
+                                            <div class="pbill-bar-val"><t t-esc="formatINR(rt.amount)"/></div>
+                                            <div class="pbill-bar-track"><div class="pbill-bar-fill" t-attf-style="height:#{rt.pct}%;"/></div>
+                                            <div class="pbill-bar-lbl"><t t-esc="rt.label"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-5">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Service Revenue Breakdown</h5>
+                                    <div t-if="!state.dash.service_revenue.length" class="small pf-muted">No service invoices yet.</div>
+                                    <div class="d-flex flex-column gap-2" t-else="">
+                                        <div t-foreach="state.dash.service_revenue" t-as="sr" t-key="sr.label">
+                                            <div class="d-flex justify-content-between small mb-1"><strong><t t-esc="sr.label"/></strong><span><t t-esc="formatINR(sr.amount)"/></span></div>
+                                            <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{sr.pct}%;"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Appointments, Pets, Boarding -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Appointment Analytics</h5>
+                                    <div t-if="!state.dash.appointment_chart.length" class="small pf-muted">No appointments in range.</div>
+                                    <div t-foreach="state.dash.appointment_chart" t-as="ac" t-key="ac.label" class="mb-2">
+                                        <div class="d-flex justify-content-between small mb-1"><strong><t t-esc="ac.label"/></strong><span><t t-esc="ac.count"/></span></div>
+                                        <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{ac.pct}%;"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Registered Pets by Species</h5>
+                                    <div t-foreach="state.dash.pet_chart" t-as="pc" t-key="pc.label" class="mb-2">
+                                        <div class="d-flex justify-content-between small mb-1"><strong><t t-esc="pc.label"/></strong><span><t t-esc="pc.count"/> (<t t-esc="pc.pct"/>%)</span></div>
+                                        <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{pc.pct}%;"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-3">Kennel Utilization</h5>
+                                    <div t-foreach="state.dash.boarding_chart" t-as="bc" t-key="bc.label" class="mb-2">
+                                        <div class="d-flex justify-content-between small mb-1"><strong><t t-esc="bc.label"/></strong><span><t t-esc="bc.count"/></span></div>
+                                        <div class="pcrm-bar"><div class="pcrm-bar-fill" t-attf-style="width:#{bc.pct}%;"/></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Customer Growth, Pharmacy & Membership Snapshots -->
+                        <div class="row g-3">
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Customer Growth</h5>
+                                    <div class="small">New Pet Parents: <strong><t t-esc="state.dash.customer_growth.new_parents"/></strong></div>
+                                    <div class="small">Returning Parents: <strong><t t-esc="state.dash.customer_growth.returning_parents"/></strong></div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Pharmacy Overview</h5>
+                                    <div class="small">Active Products: <strong><t t-esc="state.dash.pharmacy_summary.total"/></strong></div>
+                                    <div class="small">Low Stock: <strong class="text-danger"><t t-esc="state.dash.pharmacy_summary.low_stock"/></strong> · Expiring Soon: <strong><t t-esc="state.dash.pharmacy_summary.expiring"/></strong></div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="pf-card h-100">
+                                    <h5 class="pf-section-title mb-2">Memberships Snapshot</h5>
+                                    <div class="small">Active Plans: <strong><t t-esc="state.dash.membership_summary.active"/></strong></div>
+                                    <div class="small">Sales: <strong><t t-esc="state.dash.membership_summary.sales"/></strong> · Renewals: <strong><t t-esc="state.dash.membership_summary.renewals"/></strong></div>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+
+                <!-- ==================== PAGE 2: DETAILED REPORTS & EXPORT CENTER ==================== -->
+                <t t-if="state.page === 'center'">
+                    <div class="prpt-cat-pills mb-3 prpt-no-print">
+                        <button t-foreach="categories" t-as="cat" t-key="cat.id" t-attf-class="#{state.activeCat === cat.id ? 'active' : ''}" t-on-click="() => this.selectCategory(cat.id)">
+                            <t t-esc="cat.label"/>
+                        </button>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-3 prpt-no-print">
+                            <div class="pf-card h-100">
+                                <input type="text" class="pf-input mb-2" placeholder="Search report..." t-model="state.catalogSearch"/>
+                                <button t-foreach="visibleReports" t-as="rep" t-key="rep.key" t-attf-class="prpt-report-chip #{state.selectedKey === rep.key ? 'active' : ''}" t-on-click="() => this.selectReport(rep.key)">
+                                    <t t-esc="rep.label"/>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-9">
+                            <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
+                            <div t-elif="state.report" class="pf-card">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                                    <div>
+                                        <h4 class="fw-bold mb-1"><t t-esc="state.report.title"/></h4>
+                                        <div class="small pf-muted">Period: <strong><t t-esc="state.report.period_label"/></strong> · Generated: <t t-esc="state.report.generated_at"/></div>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2 prpt-no-print">
+                                        <input type="text" class="pf-select" placeholder="Filter rows..." t-att-value="state.tableSearch" t-on-input="onTableSearch"/>
+                                        <button class="pf-btn-outline sm" t-att-disabled="state.exporting" t-on-click="() => this.exportReport('csv')"><i class="fa fa-file-text-o me-1"/> CSV</button>
+                                        <button class="pf-btn-outline sm" t-att-disabled="state.exporting" t-on-click="() => this.exportReport('xlsx')"><i class="fa fa-file-excel-o me-1"/> XLSX</button>
+                                        <button class="pf-btn-primary sm" t-on-click="printReport"><i class="fa fa-print me-1"/> Print / PDF</button>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="pf-table">
+                                        <thead><tr><th t-foreach="state.report.columns" t-as="col" t-key="col"><t t-esc="col"/></th></tr></thead>
+                                        <tbody>
+                                            <tr t-if="!state.report.rows.length"><td t-att-colspan="state.report.columns.length" class="text-center py-4 pf-muted">No records match this report and date range.</td></tr>
+                                            <tr t-foreach="state.report.rows" t-as="row" t-key="row_index">
+                                                <td t-foreach="row" t-as="cell" t-key="cell_index"><t t-esc="cell"/></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="prpt-totals" t-if="totalEntries.length">
+                                    <strong>Summary Totals:</strong>
+                                    <span t-foreach="totalEntries" t-as="te" t-key="te[0]">
+                                        <t t-esc="te[0]"/>: <strong><t t-esc="te[1]"/></strong>
+                                    </span>
+                                </div>
+
+                                <div class="pf-pagination prpt-no-print" t-if="state.report.pagination.total_records">
+                                    <span class="small pf-muted">Page <strong><t t-esc="state.report.pagination.page"/></strong> of <strong><t t-esc="state.report.pagination.total_pages"/></strong> · <t t-esc="state.report.pagination.total_records"/> rows</span>
+                                    <div class="d-flex gap-2">
+                                        <button class="pf-btn-outline sm" t-att-disabled="state.report.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.report.pagination.page - 1)">← Previous</button>
+                                        <button class="pf-btn-outline sm" t-att-disabled="state.report.pagination.page &gt;= state.report.pagination.total_pages" t-on-click="() => this.goPage(state.report.pagination.page + 1)">Next →</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>

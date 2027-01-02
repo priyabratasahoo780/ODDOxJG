@@ -10,6 +10,8 @@
 
         <record id="package_puppy_starter" model="pawcare.service.package">
             <field name="name">Puppy Starter Pack</field>
+            <field name="category">combined</field>
+            <field name="billing_type">fixed</field>
             <field name="product_id" ref="pawcare_core.product_service_puppy_pack"/>
             <field name="price">4500.0</field>
             <field name="duration_days">180</field>
@@ -17,12 +19,17 @@
             <field name="included_vaccinations">3</field>
             <field name="included_deworming">1</field>
             <field name="included_grooming">1</field>
+            <field name="included_boarding_nights">0</field>
             <field name="pharmacy_discount_pct">0.0</field>
+            <field name="usage_limits_note">Valid for 6 months from activation; 1 pet per pack.</field>
+            <field name="terms_conditions">Credits are non-transferable and valid only during the active validity period.</field>
             <field name="description">3 core vaccinations, deworming, 2 veterinary check-ups and 1 beginner bath.</field>
         </record>
 
         <record id="package_annual_wellness" model="pawcare.service.package">
             <field name="name">Annual Wellness Plan</field>
+            <field name="category">wellness</field>
+            <field name="billing_type">recurring</field>
             <field name="product_id" ref="pawcare_core.product_service_wellness_plan"/>
             <field name="price">8000.0</field>
             <field name="duration_days">365</field>
@@ -30,7 +37,10 @@
             <field name="included_vaccinations">2</field>
             <field name="included_deworming">2</field>
             <field name="included_grooming">0</field>
+            <field name="included_boarding_nights">0</field>
             <field name="pharmacy_discount_pct">10.0</field>
+            <field name="usage_limits_note">Unlimited general consultations + 10% pharmacy discount (once per order line).</field>
+            <field name="terms_conditions">Annual renewable wellness plan. Pause allowed up to 30 days by clinic policy.</field>
             <field name="description">Unlimited general consultations, annual booster shots and 10% pharmacy discount.</field>
         </record>
 

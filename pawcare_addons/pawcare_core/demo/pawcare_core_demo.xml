@@ -94,18 +94,18 @@
         <record id="parent_20" model="res.partner"><field name="name">Pranav Zaveri</field><field name="is_pet_parent" eval="True"/><field name="phone">+91-98791-00020</field><field name="email">pranav.z@example.in</field><field name="city">Ahmedabad</field><field name="street">9 Drive-In Road</field></record>
 
         <!-- 30 Pets -->
-        <record id="pet_01" model="pawcare.pet"><field name="name">Bruno</field><field name="partner_id" ref="parent_01"/><field name="species">dog</field><field name="breed">Golden Retriever</field><field name="date_of_birth">2024-03-10</field><field name="gender">male</field><field name="weight">28.5</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10001</field></record>
-        <record id="pet_02" model="pawcare.pet"><field name="name">Milo</field><field name="partner_id" ref="parent_01"/><field name="species">cat</field><field name="breed">Persian</field><field name="date_of_birth">2025-01-15</field><field name="gender">male</field><field name="weight">4.2</field><field name="temperament">shy</field><field name="microchip_number">IN-AHM-10002</field></record>
-        <record id="pet_03" model="pawcare.pet"><field name="name">Buddy</field><field name="partner_id" ref="parent_02"/><field name="species">dog</field><field name="breed">Beagle</field><field name="date_of_birth">2023-08-20</field><field name="gender">male</field><field name="weight">12.0</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10003</field></record>
-        <record id="pet_04" model="pawcare.pet"><field name="name">Luna</field><field name="partner_id" ref="parent_03"/><field name="species">cat</field><field name="breed">British Shorthair</field><field name="date_of_birth">2024-05-05</field><field name="gender">female</field><field name="weight">3.9</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10004</field></record>
-        <record id="pet_05" model="pawcare.pet"><field name="name">Rocky</field><field name="partner_id" ref="parent_04"/><field name="species">dog</field><field name="breed">German Shepherd</field><field name="date_of_birth">2022-11-12</field><field name="gender">male</field><field name="weight">34.0</field><field name="temperament">reactive</field><field name="allergies">Chicken protein</field><field name="microchip_number">IN-AHM-10005</field></record>
-        <record id="pet_06" model="pawcare.pet"><field name="name">Coco</field><field name="partner_id" ref="parent_05"/><field name="species">dog</field><field name="breed">Shih Tzu</field><field name="date_of_birth">2024-09-01</field><field name="gender">female</field><field name="weight">5.8</field><field name="temperament">anxious</field><field name="microchip_number">IN-AHM-10006</field></record>
-        <record id="pet_07" model="pawcare.pet"><field name="name">Max</field><field name="partner_id" ref="parent_06"/><field name="species">dog</field><field name="breed">Labrador Retriever</field><field name="date_of_birth">2023-02-14</field><field name="gender">male</field><field name="weight">31.2</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10007</field></record>
-        <record id="pet_08" model="pawcare.pet"><field name="name">Bella</field><field name="partner_id" ref="parent_06"/><field name="species">dog</field><field name="breed">Pug</field><field name="date_of_birth">2025-04-22</field><field name="gender">female</field><field name="weight">6.5</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10008</field></record>
-        <record id="pet_09" model="pawcare.pet"><field name="name">Simba</field><field name="partner_id" ref="parent_07"/><field name="species">cat</field><field name="breed">Maine Coon</field><field name="date_of_birth">2023-12-08</field><field name="gender">male</field><field name="weight">6.8</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10009</field></record>
-        <record id="pet_10" model="pawcare.pet"><field name="name">Charlie</field><field name="partner_id" ref="parent_08"/><field name="species">dog</field><field name="breed">Cocker Spaniel</field><field name="date_of_birth">2024-07-17</field><field name="gender">male</field><field name="weight">13.4</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10010</field></record>
-        <record id="pet_11" model="pawcare.pet"><field name="name">Daisy</field><field name="partner_id" ref="parent_09"/><field name="species">dog</field><field name="breed">Indian Pariah (Indie)</field><field name="date_of_birth">2026-08-01</field><field name="gender">female</field><field name="weight">5.2</field><field name="temperament">playful</field><field name="microchip_number">IN-AHM-10011</field></record>
-        <record id="pet_12" model="pawcare.pet"><field name="name">Oliver</field><field name="partner_id" ref="parent_10"/><field name="species">cat</field><field name="breed">Siamese</field><field name="date_of_birth">2024-01-30</field><field name="gender">male</field><field name="weight">4.5</field><field name="temperament">shy</field><field name="microchip_number">IN-AHM-10012</field></record>
+        <record id="pet_01" model="pawcare.pet"><field name="name">Buddy</field><field name="partner_id" ref="parent_01"/><field name="species">dog</field><field name="breed">Golden Retriever</field><field name="date_of_birth">2024-03-10</field><field name="gender">male</field><field name="weight">28.5</field><field name="color">Golden</field><field name="temperament">calm</field><field name="health_status">healthy</field><field name="blood_group">DEA 1.1+</field><field name="is_neutered" eval="True"/><field name="microchip_number">IN-AHM-10001</field></record>
+        <record id="pet_02" model="pawcare.pet"><field name="name">Milo</field><field name="partner_id" ref="parent_01"/><field name="species">dog</field><field name="breed">Beagle</field><field name="date_of_birth">2025-01-15</field><field name="gender">male</field><field name="weight">11.4</field><field name="color">Tricolor</field><field name="temperament">playful</field><field name="health_status">healthy</field><field name="microchip_number">IN-AHM-10002</field></record>
+        <record id="pet_03" model="pawcare.pet"><field name="name">Simba</field><field name="partner_id" ref="parent_02"/><field name="species">cat</field><field name="breed">Persian Cat</field><field name="date_of_birth">2023-08-20</field><field name="gender">male</field><field name="weight">4.6</field><field name="color">Ginger White</field><field name="temperament">calm</field><field name="health_status">follow_up</field><field name="microchip_number">IN-AHM-10003</field></record>
+        <record id="pet_04" model="pawcare.pet"><field name="name">Luna</field><field name="partner_id" ref="parent_03"/><field name="species">cat</field><field name="breed">Persian Cat</field><field name="date_of_birth">2024-05-05</field><field name="gender">female</field><field name="weight">3.9</field><field name="color">Snow White</field><field name="temperament">calm</field><field name="health_status">healthy</field><field name="is_neutered" eval="True"/><field name="microchip_number">IN-AHM-10004</field></record>
+        <record id="pet_05" model="pawcare.pet"><field name="name">Rocky</field><field name="partner_id" ref="parent_04"/><field name="species">dog</field><field name="breed">German Shepherd</field><field name="date_of_birth">2022-11-12</field><field name="gender">male</field><field name="weight">34.0</field><field name="color">Black &amp; Tan</field><field name="temperament">reactive</field><field name="health_status">under_treatment</field><field name="allergies">Chicken protein</field><field name="special_care_instructions">Use muzzle during exam; assign senior groomer only.</field><field name="microchip_number">IN-AHM-10005</field></record>
+        <record id="pet_06" model="pawcare.pet"><field name="name">Coco</field><field name="partner_id" ref="parent_05"/><field name="species">dog</field><field name="breed">Pomeranian</field><field name="date_of_birth">2024-09-01</field><field name="gender">female</field><field name="weight">3.2</field><field name="color">Cream</field><field name="temperament">anxious</field><field name="health_status">healthy</field><field name="microchip_number">IN-AHM-10006</field></record>
+        <record id="pet_07" model="pawcare.pet"><field name="name">Max</field><field name="partner_id" ref="parent_06"/><field name="species">dog</field><field name="breed">Labrador</field><field name="date_of_birth">2023-02-14</field><field name="gender">male</field><field name="weight">31.2</field><field name="color">Yellow</field><field name="temperament">playful</field><field name="health_status">healthy</field><field name="microchip_number">IN-AHM-10007</field></record>
+        <record id="pet_08" model="pawcare.pet"><field name="name">Bella</field><field name="partner_id" ref="parent_06"/><field name="species">dog</field><field name="breed">Labrador</field><field name="date_of_birth">2025-04-22</field><field name="gender">female</field><field name="weight">24.5</field><field name="color">Chocolate</field><field name="temperament">calm</field><field name="health_status">healthy</field><field name="is_neutered" eval="True"/><field name="microchip_number">IN-AHM-10008</field></record>
+        <record id="pet_09" model="pawcare.pet"><field name="name">Kiwi</field><field name="partner_id" ref="parent_07"/><field name="species">bird</field><field name="breed">Cockatiel</field><field name="date_of_birth">2024-12-08</field><field name="gender">unknown</field><field name="weight">0.12</field><field name="color">Grey &amp; Yellow</field><field name="temperament">playful</field><field name="health_status">healthy</field><field name="microchip_number">IN-AHM-10009</field></record>
+        <record id="pet_10" model="pawcare.pet"><field name="name">Charlie</field><field name="partner_id" ref="parent_08"/><field name="species">dog</field><field name="breed">Cocker Spaniel</field><field name="date_of_birth">2024-07-17</field><field name="gender">male</field><field name="weight">13.4</field><field name="color">Golden</field><field name="temperament">playful</field><field name="health_status">healthy</field><field name="microchip_number">IN-AHM-10010</field></record>
+        <record id="pet_11" model="pawcare.pet"><field name="name">Daisy</field><field name="partner_id" ref="parent_09"/><field name="species">dog</field><field name="breed">Indie Dog</field><field name="date_of_birth">2026-08-01</field><field name="gender">female</field><field name="weight">5.2</field><field name="color">Fawn</field><field name="temperament">playful</field><field name="health_status">healthy</field><field name="microchip_number">IN-AHM-10011</field></record>
+        <record id="pet_12" model="pawcare.pet"><field name="name">Oliver</field><field name="partner_id" ref="parent_10"/><field name="species">rabbit</field><field name="breed">Holland Lop</field><field name="date_of_birth">2024-01-30</field><field name="gender">male</field><field name="weight">1.8</field><field name="color">White Brown</field><field name="temperament">shy</field><field name="health_status">follow_up</field><field name="microchip_number">IN-AHM-10012</field></record>
         <record id="pet_13" model="pawcare.pet"><field name="name">Toby</field><field name="partner_id" ref="parent_11"/><field name="species">dog</field><field name="breed">Pomeranian</field><field name="date_of_birth">2023-06-11</field><field name="gender">male</field><field name="weight">3.6</field><field name="temperament">anxious</field><field name="microchip_number">IN-AHM-10013</field></record>
         <record id="pet_14" model="pawcare.pet"><field name="name">Nala</field><field name="partner_id" ref="parent_11"/><field name="species">cat</field><field name="breed">Ragdoll</field><field name="date_of_birth">2025-02-09</field><field name="gender">female</field><field name="weight">4.0</field><field name="temperament">calm</field><field name="microchip_number">IN-AHM-10014</field></record>
         <record id="pet_15" model="pawcare.pet"><field name="name">Leo</field><field name="partner_id" ref="parent_12"/><field name="species">dog</field><field name="breed">Rottweiler</field><field name="date_of_birth">2022-04-04</field><field name="gender">male</field><field name="weight">42.0</field><field name="temperament">reactive</field><field name="microchip_number">IN-AHM-10015</field></record>
@@ -132,5 +132,143 @@
         <record id="enq_04" model="pawcare.enquiry"><field name="contact_name">Ananya Shah</field><field name="partner_id" ref="parent_01"/><field name="pet_id" ref="pet_01"/><field name="phone">+91-98791-00001</field><field name="source">walk_in</field><field name="interested_service">wellness</field><field name="state">converted</field></record>
         <record id="enq_05" model="pawcare.enquiry"><field name="contact_name">Karan Patel</field><field name="partner_id" ref="parent_02"/><field name="pet_id" ref="pet_03"/><field name="phone">+91-98791-00002</field><field name="source">referral</field><field name="interested_service">boarding</field><field name="state">converted</field></record>
         <record id="enq_06" model="pawcare.enquiry"><field name="contact_name">Vimal Soni</field><field name="phone">+91-99001-11106</field><field name="source">phone</field><field name="interested_service">consultation</field><field name="state">lost</field><field name="notes">Moved out of Ahmedabad.</field></record>
+
+        <!-- PawCare CRM Leads (native crm.lead records powering CRM & Enquiries Pipeline) -->
+        <record id="crm_enq_01" model="crm.lead">
+            <field name="name">Rahul Sharma - Puppy Starter Pack</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Rahul Sharma</field>
+            <field name="phone">+91-98251-10101</field>
+            <field name="email_from">rahul.sharma@example.in</field>
+            <field name="city">Ahmedabad</field>
+            <field name="pawcare_pet_name">Buddy</field>
+            <field name="pawcare_species">dog</field>
+            <field name="pawcare_pet_breed">Golden Retriever</field>
+            <field name="pawcare_pet_age">3 months</field>
+            <field name="pawcare_service_interest">puppy_pack</field>
+            <field name="pawcare_package_name">Puppy Starter Pack</field>
+            <field name="pawcare_budget">4500</field>
+            <field name="pawcare_source">whatsapp</field>
+            <field name="pawcare_preferred_contact">whatsapp</field>
+            <field name="pawcare_stage">new</field>
+            <field name="priority">2</field>
+            <field name="pawcare_next_followup" eval="DateTime.today().strftime('%Y-%m-%d')"/>
+            <field name="description">Interested in complete puppy vaccination and deworming schedule.</field>
+        </record>
+        <record id="crm_enq_02" model="crm.lead">
+            <field name="name">Priya Patel - Veterinary Consultation</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Priya Patel</field>
+            <field name="phone">+91-98251-10102</field>
+            <field name="email_from">priya.patel@example.in</field>
+            <field name="city">Ahmedabad</field>
+            <field name="pawcare_pet_name">Luna</field>
+            <field name="pawcare_species">cat</field>
+            <field name="pawcare_pet_breed">Persian Cat</field>
+            <field name="pawcare_pet_age">2 years</field>
+            <field name="pawcare_service_interest">consultation</field>
+            <field name="pawcare_budget">600</field>
+            <field name="pawcare_source">phone</field>
+            <field name="pawcare_preferred_contact">phone</field>
+            <field name="pawcare_stage">contacted</field>
+            <field name="priority">2</field>
+            <field name="pawcare_next_followup" eval="DateTime.today().strftime('%Y-%m-%d')"/>
+            <field name="description">Requested evening consultation slot for routine checkup.</field>
+        </record>
+        <record id="crm_enq_03" model="crm.lead">
+            <field name="name">Amit Verma - Grooming Session</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Amit Verma</field>
+            <field name="phone">+91-98251-10103</field>
+            <field name="email_from">amit.verma@example.in</field>
+            <field name="city">Ahmedabad</field>
+            <field name="pawcare_pet_name">Rocky</field>
+            <field name="pawcare_species">dog</field>
+            <field name="pawcare_pet_breed">German Shepherd</field>
+            <field name="pawcare_pet_age">3 years</field>
+            <field name="pawcare_service_interest">grooming</field>
+            <field name="pawcare_budget">1500</field>
+            <field name="pawcare_source">website</field>
+            <field name="pawcare_preferred_contact">phone</field>
+            <field name="pawcare_stage">interested</field>
+            <field name="priority">1</field>
+            <field name="pawcare_next_followup" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d')"/>
+            <field name="description">Prefers senior groomer for bath and deshedding.</field>
+        </record>
+        <record id="crm_enq_04" model="crm.lead">
+            <field name="name">Neha Shah - Pet Boarding</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Neha Shah</field>
+            <field name="phone">+91-98251-10104</field>
+            <field name="email_from">neha.shah@example.in</field>
+            <field name="city">Ahmedabad</field>
+            <field name="pawcare_pet_name">Bella</field>
+            <field name="pawcare_species">dog</field>
+            <field name="pawcare_pet_breed">Labrador</field>
+            <field name="pawcare_pet_age">1.5 years</field>
+            <field name="pawcare_service_interest">boarding</field>
+            <field name="pawcare_budget">3600</field>
+            <field name="pawcare_source">walk_in</field>
+            <field name="pawcare_preferred_contact">whatsapp</field>
+            <field name="pawcare_stage">follow_up</field>
+            <field name="priority">3</field>
+            <field name="pawcare_next_followup" eval="DateTime.today().strftime('%Y-%m-%d')"/>
+            <field name="description">Needs 4 nights dog kennel booking with daily photo updates.</field>
+        </record>
+        <record id="crm_enq_05" model="crm.lead">
+            <field name="name">Karan Mehta - Annual Wellness Plan</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Karan Mehta</field>
+            <field name="phone">+91-98251-10105</field>
+            <field name="email_from">karan.mehta@example.in</field>
+            <field name="city">Ahmedabad</field>
+            <field name="pawcare_pet_name">Milo</field>
+            <field name="pawcare_species">dog</field>
+            <field name="pawcare_pet_breed">Beagle</field>
+            <field name="pawcare_pet_age">2 years</field>
+            <field name="pawcare_service_interest">wellness</field>
+            <field name="pawcare_package_name">Annual Wellness Plan</field>
+            <field name="pawcare_budget">8000</field>
+            <field name="pawcare_source">instagram</field>
+            <field name="pawcare_preferred_contact">whatsapp</field>
+            <field name="pawcare_stage">converted</field>
+            <field name="priority">2</field>
+            <field name="partner_id" ref="parent_02"/>
+            <field name="pawcare_pet_id" ref="pet_02"/>
+            <field name="description">Converted to Annual Wellness Plan membership.</field>
+        </record>
+        <record id="crm_enq_06" model="crm.lead">
+            <field name="name">Sneha Joshi - Grooming Enquiry</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Sneha Joshi</field>
+            <field name="phone">+91-98251-10106</field>
+            <field name="email_from">sneha.joshi@example.in</field>
+            <field name="city">Ahmedabad</field>
+            <field name="pawcare_pet_name">Coco</field>
+            <field name="pawcare_species">dog</field>
+            <field name="pawcare_pet_breed">Pomeranian</field>
+            <field name="pawcare_pet_age">1 year</field>
+            <field name="pawcare_service_interest">grooming</field>
+            <field name="pawcare_budget">1500</field>
+            <field name="pawcare_source">whatsapp</field>
+            <field name="pawcare_preferred_contact">whatsapp</field>
+            <field name="pawcare_stage">new</field>
+            <field name="priority">1</field>
+            <field name="pawcare_next_followup" eval="(DateTime.today() + relativedelta(days=2)).strftime('%Y-%m-%d')"/>
+            <field name="description">Asked about weekend grooming slot availability.</field>
+        </record>
+        <record id="crm_enq_07" model="crm.lead">
+            <field name="name">Vikram Rao - Boarding Cancelled</field>
+            <field name="is_pawcare_enquiry" eval="True"/>
+            <field name="contact_name">Vikram Rao</field>
+            <field name="phone">+91-98251-10107</field>
+            <field name="pawcare_pet_name">Simba</field>
+            <field name="pawcare_species">cat</field>
+            <field name="pawcare_service_interest">boarding</field>
+            <field name="pawcare_source">phone</field>
+            <field name="pawcare_stage">lost</field>
+            <field name="priority">0</field>
+            <field name="pawcare_lost_reason_text">Travel dates cancelled by family.</field>
+        </record>
     </data>
 </odoo>

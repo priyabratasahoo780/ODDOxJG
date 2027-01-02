@@ -10,7 +10,7 @@
             <field name="duration_minutes">20</field><field name="state">confirmed</field><field name="reason">Annual health check</field>
         </record>
         <record id="appt_02" model="pawcare.appointment">
-            <field name="pet_id" ref="pawcare_core.pet_02"/><field name="partner_id" ref="pawcare_core.parent_01"/>
+            <field name="pet_id" ref="pawcare_core.pet_04"/><field name="partner_id" ref="pawcare_core.parent_03"/>
             <field name="service_type">vaccination</field><field name="staff_id" ref="pawcare_core.staff_vet_1"/>
             <field name="room_id" ref="pawcare_core.room_consult_1"/>
             <field name="start_datetime" eval="(DateTime.today() + relativedelta(days=1)).strftime('%Y-%m-%d 04:30:00')"/>
