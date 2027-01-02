@@ -24,6 +24,13 @@ const NAV_ITEMS = [
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
+function localDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
 const EMPTY_PROD = () => ({
     id: null,
     name: "",
@@ -59,6 +66,7 @@ export class PawcarePharmacyUI extends Component {
             loading: true,
             saving: false,
             errorBanner: "",
+            canManageStock: false,
 
             // Page 1: Dashboard
             dash: null,
@@ -84,7 +92,7 @@ export class PawcarePharmacyUI extends Component {
             showAdjModal: false,
             adjForm: { product_id: "", new_qty: 0, lot_name: "", expiry_date: "", reason: "" },
             showPoModal: false,
-            poForm: { supplier_id: "", date_planned: new Date().toISOString().slice(0, 10), lines: [{ product_id: "", qty: 10, price: "" }] },
+            poForm: { supplier_id: "", date_planned: localDateStr(), lines: [{ product_id: "", qty: 10, price: "" }] },
         });
 
         onWillStart(async () => {
@@ -101,6 +109,10 @@ export class PawcarePharmacyUI extends Component {
         if (st === "out_of_stock" || st === "expired" || st === "cancel") return "pf-badge-danger";
         if (st === "low_stock" || st === "expiring" || st === "draft") return "pf-badge-warn";
         return "pf-badge-muted";
+    }
+
+    get expiryAlertsRows() {
+        return (this.state.stockData?.stock_rows || []).filter((x) => x.exp_status !== "ok");
     }
 
     onNavClick(item) {
@@ -128,9 +140,11 @@ export class PawcarePharmacyUI extends Component {
         this.state.errorBanner = "";
         this.state.page = "overview";
         try {
-            this.state.dash = await this.orm.call("pawcare.pharmacy.service.api", "get_dashboard_data", []);
+            const res = await this.orm.call("pawcare.pharmacy.service.api", "get_dashboard_data", []);
+            this.state.dash = res;
+            this.state.canManageStock = Boolean(res.can_manage_stock);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load pharmacy overview.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load pharmacy overview.";
         } finally {
             this.state.loading = false;
         }
@@ -147,8 +161,9 @@ export class PawcarePharmacyUI extends Component {
             this.state.prodRows = res.rows;
             this.state.pagination = res.pagination;
             this.state.currentPage = res.pagination.page;
+            this.state.canManageStock = Boolean(res.can_manage_stock);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load products.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load products.";
         } finally {
             this.state.loading = false;
         }
@@ -156,6 +171,14 @@ export class PawcarePharmacyUI extends Component {
 
     async onProdFilter(key, ev) {
         this.state[key] = ev.target.value;
+        this.state.currentPage = 1;
+        await this.loadProducts();
+    }
+
+    async resetProdFilters() {
+        this.state.search = "";
+        this.state.catFilter = "all";
+        this.state.statusFilter = "active";
         this.state.currentPage = 1;
         await this.loadProducts();
     }
@@ -200,6 +223,11 @@ export class PawcarePharmacyUI extends Component {
     }
 
     async submitProduct() {
+        if (this.state.saving) return;
+        if (!String(this.state.prodForm.name || "").trim()) {
+            this.notification.add("Product name is required.", { type: "warning" });
+            return;
+        }
         this.state.saving = true;
         try {
             await this.orm.call("pawcare.pharmacy.service.api", "save_product", [this.state.prodForm, this.state.prodForm.id || false]);
@@ -208,25 +236,35 @@ export class PawcarePharmacyUI extends Component {
             if (this.state.page === "products") await this.loadProducts();
             else await this.loadDashboard();
         } catch (err) {
-            this.notification.add(err.message || "Validation error.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Validation error.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
     async toggleArchive(id) {
-        await this.orm.call("pawcare.pharmacy.service.api", "toggle_archive_product", [id]);
-        this.notification.add("Product status updated.", { type: "success" });
-        await this.loadProducts();
+        if (this.state.saving) return;
+        this.state.saving = true;
+        try {
+            await this.orm.call("pawcare.pharmacy.service.api", "toggle_archive_product", [id]);
+            this.notification.add("Product status updated.", { type: "success" });
+            await this.loadProducts();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not update product status.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
     }
 
     async loadStock() {
         this.state.loading = true;
         this.state.errorBanner = "";
         try {
-            this.state.stockData = await this.orm.call("pawcare.pharmacy.service.api", "get_stock_and_po_data", []);
+            const res = await this.orm.call("pawcare.pharmacy.service.api", "get_stock_and_po_data", []);
+            this.state.stockData = res;
+            this.state.canManageStock = Boolean(res.can_manage_stock);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load stock data.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load stock data.";
         } finally {
             this.state.loading = false;
         }
@@ -239,6 +277,12 @@ export class PawcarePharmacyUI extends Component {
     }
 
     async submitStockAdj() {
+        if (this.state.saving) return;
+        if (!this.state.adjForm.product_id || !String(this.state.adjForm.reason || "").trim()) {
+            this.notification.add("Select a product and enter an adjustment reason.", { type: "warning" });
+            return;
+        }
+        this.state.saving = true;
         try {
             await this.orm.call("pawcare.pharmacy.service.api", "adjust_stock", [
                 this.state.adjForm.product_id, this.state.adjForm.new_qty,
@@ -248,13 +292,15 @@ export class PawcarePharmacyUI extends Component {
             this.notification.add("Stock adjusted successfully.", { type: "success" });
             await this.switchPage("stock", "batches");
         } catch (err) {
-            this.notification.add(err.message || "Stock adjustment failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Stock adjustment failed.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     async openPoModal() {
         if (!this.state.stockData) await this.loadStock();
-        this.state.poForm = { supplier_id: "", date_planned: new Date().toISOString().slice(0, 10), lines: [{ product_id: "", qty: 10, price: "" }] };
+        this.state.poForm = { supplier_id: "", date_planned: localDateStr(), lines: [{ product_id: "", qty: 10, price: "" }] };
         this.state.showPoModal = true;
     }
 
@@ -262,21 +308,38 @@ export class PawcarePharmacyUI extends Component {
         this.state.poForm.lines.push({ product_id: "", qty: 5, price: "" });
     }
 
+    removePoLine(idx) {
+        if (this.state.poForm.lines.length <= 1) return;
+        this.state.poForm.lines.splice(idx, 1);
+    }
+
     async submitPo() {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.pharmacy.service.api", "create_purchase_order", [this.state.poForm]);
             this.state.showPoModal = false;
             this.notification.add(`Purchase Order ${res.po_name} created.`, { type: "success" });
             await this.switchPage("stock", "po");
         } catch (err) {
-            this.notification.add(err.message || "Could not create purchase order.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not create purchase order.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     async confirmPo(poId) {
-        await this.orm.call("pawcare.pharmacy.service.api", "confirm_po", [poId]);
-        this.notification.add("Purchase Order confirmed.", { type: "success" });
-        await this.loadStock();
+        if (this.state.saving) return;
+        this.state.saving = true;
+        try {
+            await this.orm.call("pawcare.pharmacy.service.api", "confirm_po", [poId]);
+            this.notification.add("Purchase Order confirmed.", { type: "success" });
+            await this.loadStock();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not confirm purchase order.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
     }
 
     openPoRecord(poId) {

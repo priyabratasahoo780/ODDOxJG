@@ -27,7 +27,7 @@
                         <button t-attf-class="#{state.page === 'products' ? 'active' : ''}" t-on-click="() => this.switchPage('products')">Medicines &amp; Products</button>
                         <button t-attf-class="#{state.page === 'stock' ? 'active' : ''}" t-on-click="() => this.switchPage('stock', 'batches')">Stock &amp; Purchases</button>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2" t-if="state.canManageStock">
                         <button class="pf-btn-outline sm" t-on-click="openStockAdj"><i class="fa fa-sliders me-1"/> Adjust Stock</button>
                         <button class="pf-btn-primary sm" t-on-click="openAddProduct"><i class="fa fa-plus me-1"/> Add Product</button>
                     </div>
@@ -44,7 +44,7 @@
                         </div>
                         <div class="d-flex gap-2">
                             <button class="pf-btn-outline sm" t-on-click="() => this.switchPage('stock', 'expiry')">View Expiry List</button>
-                            <button class="pf-btn-primary sm" t-on-click="openPoModal">Create Purchase Order</button>
+                            <button t-if="state.canManageStock" class="pf-btn-primary sm" t-on-click="openPoModal">Create Purchase Order</button>
                         </div>
                     </div>
 
@@ -56,7 +56,7 @@
                             <div class="pf-kpi-card" t-on-click="() => this.switchPage('products')"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.low_stock"/></div><div class="pf-kpi-lbl">Low Stock Items</div></div></div>
                             <div class="pf-kpi-card" t-on-click="() => this.switchPage('stock', 'expiry')"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.expiring_soon"/></div><div class="pf-kpi-lbl">Expiring Soon</div></div></div>
                             <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-ban"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.out_of_stock"/></div><div class="pf-kpi-lbl">Out of Stock</div></div></div>
-                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.inventory_value)"/></div><div class="pf-kpi-lbl">Inventory Value</div></div></div>
+                            <div class="pf-kpi-card" t-if="state.canManageStock"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.inventory_value)"/></div><div class="pf-kpi-lbl">Inventory Value</div></div></div>
                         </section>
 
                         <div class="row g-3 mb-3">
@@ -131,14 +131,15 @@
                                 <option value="low_stock">Low Stock</option><option value="out_of_stock">Out of Stock</option>
                                 <option value="all">All (incl. Archived)</option>
                             </select>
+                            <button class="pf-link-reset" t-on-click="resetProdFilters">Reset</button>
                         </div>
 
                         <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
                         <div t-else="" class="table-responsive">
                             <table class="pf-table">
-                                <thead><tr><th class="sortable" t-on-click="() => this.toggleSort('name')">Product</th><th class="sortable" t-on-click="() => this.toggleSort('sku')">SKU</th><th>Category</th><th class="sortable" t-on-click="() => this.toggleSort('qty_available')">Stock</th><th>Unit</th><th class="sortable" t-on-click="() => this.toggleSort('list_price')">Sell</th><th>Cost</th><th>Reorder</th><th>Rx</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                                <thead><tr><th class="sortable" t-on-click="() => this.toggleSort('name')">Product</th><th class="sortable" t-on-click="() => this.toggleSort('sku')">SKU</th><th>Category</th><th class="sortable" t-on-click="() => this.toggleSort('qty_available')">Stock</th><th>Unit</th><th class="sortable" t-on-click="() => this.toggleSort('list_price')">Sell</th><th t-if="state.canManageStock">Cost</th><th>Reorder</th><th>Rx</th><th>Status</th><th class="text-end" t-if="state.canManageStock">Actions</th></tr></thead>
                                 <tbody>
-                                    <tr t-if="!state.prodRows.length"><td colspan="11" class="text-center py-4 pf-muted">No pharmacy products found.</td></tr>
+                                    <tr t-if="!state.prodRows.length"><td t-att-colspan="state.canManageStock ? 11 : 9" class="text-center py-4 pf-muted">No pharmacy products found.</td></tr>
                                     <tr t-foreach="state.prodRows" t-as="p" t-key="p.id">
                                         <td><strong><t t-esc="p.name"/></strong><div class="pf-tiny pf-muted" t-if="p.manufacturer"><t t-esc="p.manufacturer"/></div></td>
                                         <td><span class="pf-soft-pill"><t t-esc="p.sku || '—'"/></span></td>
@@ -146,14 +147,14 @@
                                         <td><strong><t t-esc="p.qty_available"/></strong></td>
                                         <td><t t-esc="p.uom"/></td>
                                         <td><t t-esc="formatINR(p.list_price)"/></td>
-                                        <td><t t-esc="formatINR(p.standard_price)"/></td>
+                                        <td t-if="state.canManageStock"><t t-esc="formatINR(p.standard_price)"/></td>
                                         <td><t t-esc="p.reorder_level"/></td>
                                         <td><span t-if="p.requires_prescription" class="pf-badge pf-badge-orange">Rx</span><span t-else="">—</span></td>
                                         <td><span t-attf-class="pf-badge #{statusBadgeCls(p.status)}"><t t-esc="p.status"/></span></td>
-                                        <td class="text-end">
+                                        <td class="text-end" t-if="state.canManageStock">
                                             <div class="pf-actions">
                                                 <button class="pf-act-btn" title="Edit" t-on-click="() => this.openEditProduct(p)"><i class="fa fa-pencil"/></button>
-                                                <button class="pf-act-btn warn" title="Archive / Restore" t-on-click="() => this.toggleArchive(p.id)"><i class="fa fa-archive"/></button>
+                                                <button class="pf-act-btn warn" title="Archive / Restore" t-att-disabled="state.saving" t-on-click="() => this.toggleArchive(p.id)"><i class="fa fa-archive"/></button>
                                             </div>
                                         </td>
                                     </tr>
@@ -174,14 +175,14 @@
                 <t t-if="state.page === 'stock'">
                     <div class="pf-header">
                         <div><h1 class="pf-title">Stock Details &amp; Purchases</h1><p class="pf-subtitle">FEFO batch tracking, movements, expiry blocking &amp; supplier purchase orders</p></div>
-                        <button class="pf-btn-primary sm" t-on-click="openPoModal"><i class="fa fa-plus me-1"/> New Purchase Order</button>
+                        <button t-if="state.canManageStock" class="pf-btn-primary sm" t-on-click="openPoModal"><i class="fa fa-plus me-1"/> New Purchase Order</button>
                     </div>
 
                     <div class="pf-tabs mb-3">
                         <button t-attf-class="#{state.stockTab === 'batches' ? 'active' : ''}" t-on-click="() => state.stockTab = 'batches'">Stock &amp; Batches (FEFO)</button>
                         <button t-attf-class="#{state.stockTab === 'expiry' ? 'active' : ''}" t-on-click="() => state.stockTab = 'expiry'">Expiry Alerts</button>
                         <button t-attf-class="#{state.stockTab === 'moves' ? 'active' : ''}" t-on-click="() => state.stockTab = 'moves'">Stock Movements</button>
-                        <button t-attf-class="#{state.stockTab === 'po' ? 'active' : ''}" t-on-click="() => state.stockTab = 'po'">Purchase Orders</button>
+                        <button t-if="state.canManageStock" t-attf-class="#{state.stockTab === 'po' ? 'active' : ''}" t-on-click="() => state.stockTab = 'po'">Purchase Orders</button>
                     </div>
 
                     <div t-if="state.loading or !state.stockData" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
@@ -205,8 +206,8 @@
                             <table class="pf-table">
                                 <thead><tr><th>Product</th><th>Batch</th><th>Expiry Date</th><th>Available</th><th>Status</th></tr></thead>
                                 <tbody>
-                                    <tr t-if="!state.stockData.stock_rows.filter(x => x.exp_status !== 'ok').length"><td colspan="5" class="text-center py-4 pf-muted">No expiring or expired batches.</td></tr>
-                                    <tr t-foreach="state.stockData.stock_rows.filter(x => x.exp_status !== 'ok')" t-as="s" t-key="s.id">
+                                    <tr t-if="!expiryAlertsRows.length"><td colspan="5" class="text-center py-4 pf-muted">No expiring or expired batches.</td></tr>
+                                    <tr t-foreach="expiryAlertsRows" t-as="s" t-key="s.id">
                                         <td><strong><t t-esc="s.product_name"/></strong></td><td><t t-esc="s.lot_name"/></td><td><t t-esc="s.expiry_date"/></td><td><t t-esc="s.available"/></td>
                                         <td><span t-attf-class="pf-badge #{s.exp_status === 'expired' ? 'pf-badge-danger' : 'pf-badge-warn'}"><t t-esc="s.exp_status === 'expired' ? 'Expired — Sale Blocked' : 'Expiring Soon'"/></span></td>
                                     </tr>
@@ -227,7 +228,7 @@
                             </table>
                         </div>
 
-                        <div t-if="state.stockTab === 'po'" class="pf-card">
+                        <div t-if="state.stockTab === 'po' &amp;&amp; state.canManageStock" class="pf-card">
                             <table class="pf-table">
                                 <thead><tr><th>PO Ref</th><th>Supplier</th><th>Order Date</th><th>Expected</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
                                 <tbody>
@@ -238,7 +239,7 @@
                                         <td><span t-attf-class="pf-badge #{statusBadgeCls(po.state)}"><t t-esc="po.state"/></span></td>
                                         <td class="text-end">
                                             <div class="pf-actions">
-                                                <button t-if="po.state === 'draft'" class="pf-btn-primary sm" t-on-click="() => this.confirmPo(po.id)">Confirm</button>
+                                                <button t-if="po.state === 'draft' || po.state === 'sent'" class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="() => this.confirmPo(po.id)">Confirm</button>
                                                 <button class="pf-btn-outline sm" t-on-click="() => this.openPoRecord(po.id)">Open / Receive</button>
                                             </div>
                                         </td>
@@ -257,10 +258,11 @@
                             <div class="col-md-6"><label class="pf-label">Product Name *</label><input type="text" class="pf-input" t-model="state.prodForm.name"/></div>
                             <div class="col-md-3"><label class="pf-label">SKU</label><input type="text" class="pf-input" t-model="state.prodForm.sku"/></div>
                             <div class="col-md-3"><label class="pf-label">Barcode</label><input type="text" class="pf-input" t-model="state.prodForm.barcode"/></div>
-                            <div class="col-md-4"><label class="pf-label">Category</label><select class="pf-input" t-model="state.prodForm.category"><option value="medicine">Medicine</option><option value="vaccine">Vaccine</option><option value="food">Pet Food</option><option value="supplement">Supplement</option><option value="grooming">Grooming Supply</option><option value="tick_flea">Tick &amp; Flea</option><option value="equipment">Medical Equipment</option><option value="accessory">Other</option></select></div>
-                            <div class="col-md-3"><label class="pf-label">Sale Price (INR)</label><input type="number" class="pf-input" t-model="state.prodForm.list_price"/></div>
-                            <div class="col-md-3"><label class="pf-label">Purchase Price</label><input type="number" class="pf-input" t-model="state.prodForm.standard_price"/></div>
-                            <div class="col-md-2"><label class="pf-label">Reorder At</label><input type="number" class="pf-input" t-model="state.prodForm.reorder_level"/></div>
+                            <div class="col-md-3"><label class="pf-label">Category</label><select class="pf-input" t-model="state.prodForm.category"><option value="medicine">Medicine</option><option value="vaccine">Vaccine</option><option value="food">Pet Food</option><option value="supplement">Supplement</option><option value="grooming">Grooming Supply</option><option value="tick_flea">Tick &amp; Flea</option><option value="equipment">Medical Equipment</option><option value="accessory">Other</option></select></div>
+                            <div class="col-md-3"><label class="pf-label">Tracking</label><select class="pf-input" t-model="state.prodForm.tracking"><option value="lot">By Lots</option><option value="serial">By Serial</option><option value="none">No Tracking</option></select></div>
+                            <div class="col-md-2"><label class="pf-label">Sale (INR)</label><input type="number" min="0" step="0.01" class="pf-input" t-model="state.prodForm.list_price"/></div>
+                            <div class="col-md-2"><label class="pf-label">Cost (INR)</label><input type="number" min="0" step="0.01" class="pf-input" t-model="state.prodForm.standard_price"/></div>
+                            <div class="col-md-2"><label class="pf-label">Reorder At</label><input type="number" min="0" class="pf-input" t-model="state.prodForm.reorder_level"/></div>
                             <div class="col-md-4"><label class="pf-label">Manufacturer</label><input type="text" class="pf-input" t-model="state.prodForm.manufacturer"/></div>
                             <div class="col-md-4"><label class="pf-label">Composition</label><input type="text" class="pf-input" t-model="state.prodForm.composition"/></div>
                             <div class="col-md-4"><label class="pf-label">Storage Instructions</label><input type="text" class="pf-input" t-model="state.prodForm.storage_instructions"/></div>
@@ -287,7 +289,7 @@
                         <div class="mb-3"><label class="pf-label">Reason *</label><input type="text" class="pf-input" placeholder="e.g. Opening count / physical audit" t-model="state.adjForm.reason"/></div>
                         <div class="d-flex justify-content-end gap-2">
                             <button class="pf-btn-outline sm" t-on-click="() => state.showAdjModal = false">Cancel</button>
-                            <button class="pf-btn-primary sm" t-on-click="submitStockAdj">Apply Adjustment</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitStockAdj">Apply Adjustment</button>
                         </div>
                     </div>
                 </div>
@@ -300,15 +302,16 @@
                             <div class="col-md-7"><label class="pf-label">Supplier *</label><select class="pf-input" t-model="state.poForm.supplier_id"><option value="">Select supplier...</option><option t-foreach="state.stockData.suppliers" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/></option></select></div>
                             <div class="col-md-5"><label class="pf-label">Expected Delivery</label><input type="date" class="pf-input" t-model="state.poForm.date_planned"/></div>
                         </div>
-                        <div t-foreach="state.poForm.lines" t-as="ln" t-key="ln_index" class="row g-2 mb-2">
-                            <div class="col-md-6"><select class="pf-input" t-model="ln.product_id"><option value="">Select product...</option><option t-foreach="state.stockData.products" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
+                        <div t-foreach="state.poForm.lines" t-as="ln" t-key="ln_index" class="row g-2 mb-2 align-items-center">
+                            <div class="col-md-5"><select class="pf-input" t-model="ln.product_id"><option value="">Select product...</option><option t-foreach="state.stockData.products" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
                             <div class="col-md-3"><input type="number" min="1" class="pf-input" placeholder="Qty" t-model="ln.qty"/></div>
-                            <div class="col-md-3"><input type="number" class="pf-input" placeholder="Unit Price" t-model="ln.price"/></div>
+                            <div class="col-md-3"><input type="number" min="0" step="0.01" class="pf-input" placeholder="Unit Price" t-model="ln.price"/></div>
+                            <div class="col-md-1"><button class="pf-act-btn danger" title="Remove Line" t-if="state.poForm.lines.length > 1" t-on-click="() => this.removePoLine(ln_index)"><i class="fa fa-times"/></button></div>
                         </div>
                         <button class="pf-btn-outline sm mb-3" t-on-click="addPoLine">+ Add Line</button>
                         <div class="d-flex justify-content-end gap-2">
                             <button class="pf-btn-outline sm" t-on-click="() => state.showPoModal = false">Cancel</button>
-                            <button class="pf-btn-primary sm" t-on-click="submitPo">Create PO</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitPo">Create PO</button>
                         </div>
                     </div>
                 </div>
