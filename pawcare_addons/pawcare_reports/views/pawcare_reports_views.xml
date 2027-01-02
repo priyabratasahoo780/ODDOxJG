@@ -398,12 +398,12 @@
         </field>
     </record>
 
-    <!-- Enquiry Conversion Pivot & Graph Views (backed by live CRM enquiries) -->
+    <!-- Enquiry Conversion Pivot, Graph, List & Search Views (backed by live CRM enquiries) -->
     <record id="view_pawcare_enquiry_report_pivot" model="ir.ui.view">
         <field name="name">pawcare.crm.enquiry.report.pivot</field>
         <field name="model">crm.lead</field>
         <field name="arch" type="xml">
-            <pivot string="Enquiry Conversion Analysis">
+            <pivot string="Enquiry Conversion Analysis" display_quantity="1" sample="0">
                 <field name="pawcare_source" type="row"/>
                 <field name="pawcare_stage" type="col"/>
             </pivot>
@@ -414,10 +414,63 @@
         <field name="name">pawcare.crm.enquiry.report.graph</field>
         <field name="model">crm.lead</field>
         <field name="arch" type="xml">
-            <graph string="Enquiry Pipeline Breakdown" type="bar">
+            <graph string="Enquiry Pipeline Breakdown" type="bar" sample="0">
                 <field name="pawcare_stage"/>
                 <field name="pawcare_source"/>
             </graph>
+        </field>
+    </record>
+
+    <record id="view_pawcare_enquiry_report_list" model="ir.ui.view">
+        <field name="name">pawcare.crm.enquiry.report.list</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <list string="Enquiry Conversion Report" create="0"
+                  decoration-success="pawcare_stage == 'converted'"
+                  decoration-muted="pawcare_stage == 'lost'">
+                <field name="pawcare_code" string="Enquiry ID"/>
+                <field name="name" string="Enquiry"/>
+                <field name="contact_name" string="Customer"/>
+                <field name="phone" string="Phone" optional="show"/>
+                <field name="pawcare_pet_name" string="Pet" optional="show"/>
+                <field name="pawcare_service_interest" string="Service" widget="badge"/>
+                <field name="pawcare_source" string="Source" widget="badge"/>
+                <field name="pawcare_budget" string="Budget (₹)" sum="Total Budget" optional="show"/>
+                <field name="pawcare_next_followup" string="Follow-up" optional="show"/>
+                <field name="pawcare_stage" string="Status" widget="badge"
+                       decoration-success="pawcare_stage == 'converted'"
+                       decoration-info="pawcare_stage in ('contacted', 'interested')"
+                       decoration-warning="pawcare_stage in ('new', 'follow_up')"
+                       decoration-danger="pawcare_stage == 'lost'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_enquiry_report_search" model="ir.ui.view">
+        <field name="name">pawcare.crm.enquiry.report.search</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <search string="Search Enquiry Conversion">
+                <field name="pawcare_code" string="Enquiry ID"/>
+                <field name="name" string="Enquiry"/>
+                <field name="contact_name" string="Customer"/>
+                <field name="pawcare_pet_name" string="Pet"/>
+                <filter string="New" name="filter_new" domain="[('pawcare_stage', '=', 'new')]"/>
+                <filter string="Contacted" name="filter_contacted" domain="[('pawcare_stage', '=', 'contacted')]"/>
+                <filter string="Follow-up" name="filter_follow_up" domain="[('pawcare_stage', '=', 'follow_up')]"/>
+                <filter string="Interested" name="filter_interested" domain="[('pawcare_stage', '=', 'interested')]"/>
+                <filter string="Converted" name="filter_converted" domain="[('pawcare_stage', '=', 'converted')]"/>
+                <filter string="Lost" name="filter_lost" domain="[('pawcare_stage', '=', 'lost')]"/>
+                <separator/>
+                <filter string="Created Date" name="filter_create_date" date="create_date"/>
+                <group>
+                    <filter string="Source" name="group_source" context="{'group_by': 'pawcare_source'}"/>
+                    <filter string="Status" name="group_stage" context="{'group_by': 'pawcare_stage'}"/>
+                    <filter string="Requested Service" name="group_service" context="{'group_by': 'pawcare_service_interest'}"/>
+                    <filter string="Salesperson" name="group_user" context="{'group_by': 'user_id'}"/>
+                    <filter string="Month" name="group_month" context="{'group_by': 'create_date:month'}"/>
+                </group>
+            </search>
         </field>
     </record>
 
@@ -425,12 +478,18 @@
     <record id="action_pawcare_report_enquiries" model="ir.actions.act_window">
         <field name="name">Enquiry Conversion Report</field>
         <field name="res_model">crm.lead</field>
-        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_mode">pivot,graph,list,form</field>
         <field name="domain">[('is_pawcare_enquiry', '=', True)]</field>
+        <field name="search_view_id" ref="view_pawcare_enquiry_report_search"/>
         <field name="view_ids" eval="[(5, 0, 0),
             (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_pawcare_enquiry_report_pivot')}),
             (0, 0, {'view_mode': 'graph', 'view_id': ref('view_pawcare_enquiry_report_graph')}),
-            (0, 0, {'view_mode': 'list'})]"/>
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pawcare_enquiry_report_list')}),
+            (0, 0, {'view_mode': 'form'})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No PawCare enquiries yet</p>
+            <p>Lead sources, pipeline stages, and conversion progress will appear here automatically once enquiries are added in <strong>CRM &amp; Enquiries</strong>.</p>
+        </field>
     </record>
 
     <!-- Pharmacy Sales Pivot, Graph, List & Search Views (confirmed pharmacy order lines) -->
