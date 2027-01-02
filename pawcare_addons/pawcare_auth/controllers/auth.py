@@ -24,6 +24,26 @@ _SAFE_ERROR_MAP = {
 }
 
 
+_ROLE_LABELS = {
+    'auto': 'Auto-detect Role',
+    'admin': 'Admin / Clinic Manager',
+    'front_desk': 'Front Desk',
+    'vet': 'Veterinarian',
+    'groomer': 'Groomer',
+    'caretaker': 'Boarding Caretaker',
+    'pharmacy': 'Pharmacist',
+    'pet_parent': 'Pet Parent',
+}
+
+
+def _role_matches_tab(selected_role, actual_role):
+    if not selected_role or selected_role == 'auto':
+        return True
+    if selected_role == 'admin':
+        return actual_role in ('admin', 'manager')
+    return selected_role == actual_role
+
+
 def _client_ip():
     return request.httprequest.environ.get('HTTP_X_FORWARDED_FOR', request.httprequest.remote_addr or '').split(',')[0].strip()
 
@@ -111,7 +131,8 @@ class PawcareAuthController(http.Controller):
             )
             return {'accepted': False, 'state': 'exception'}
 
-    def _render_login(self, mode='login', error='', success='', redirect_url='', login_val='', reset_token=''):
+    def _render_login(self, mode='login', error='', success='', redirect_url='', login_val='', reset_token='', selected_role='auto'):
+        role_key = selected_role if selected_role in _ROLE_LABELS else 'auto'
         return request.render('pawcare_auth.login_page', {
             'redirect': redirect_url,
             'error': error,
@@ -119,6 +140,7 @@ class PawcareAuthController(http.Controller):
             'mode': mode,
             'login_val': login_val,
             'reset_token': reset_token,
+            'selected_role': role_key,
         })
 
     # ============================================================
@@ -152,6 +174,9 @@ class PawcareAuthController(http.Controller):
         login = _clean_text(post.get('login'), max_len=120)
         password = post.get('password') or ''
         remember = bool(post.get('remember_me'))
+        selected_role = (post.get('selected_role') or 'auto').strip()
+        if selected_role not in _ROLE_LABELS:
+            selected_role = 'auto'
         ip = _client_ip()
         AuthLog = request.env['pawcare.auth.log'].sudo()
         safe_next = pawcare_safe_redirect_url(raw_next)
@@ -161,6 +186,7 @@ class PawcareAuthController(http.Controller):
                 error='Please enter both your email/username and password.',
                 redirect_url=safe_next,
                 login_val=login,
+                selected_role=selected_role,
             )
 
         if AuthLog.is_rate_limited(login_identifier=login, ip_address=ip):
@@ -169,6 +195,7 @@ class PawcareAuthController(http.Controller):
                 error='Too many failed login attempts. Please wait 15 minutes or reset your password.',
                 redirect_url=safe_next,
                 login_val=login,
+                selected_role=selected_role,
             )
 
         try:
@@ -176,6 +203,18 @@ class PawcareAuthController(http.Controller):
             auth_info = request.session.authenticate(request.env, credential)
             uid = auth_info['uid']
             user = request.env['res.users'].sudo().browse(uid)
+            actual_role = user.pawcare_get_primary_role()
+
+            # Server-side role-tab check: never trust client role; never grant extra privileges
+            if not _role_matches_tab(selected_role, actual_role):
+                request.session.logout(keep_db=True)
+                AuthLog.log_event('login_failed', login, ip, user_id=uid, notes=f'Role tab mismatch: selected={selected_role}')
+                return self._render_login(
+                    error=f'This account does not have access to the "{_ROLE_LABELS[selected_role]}" workspace. Choose the correct role or select "All Roles".',
+                    redirect_url=safe_next,
+                    login_val=login,
+                    selected_role=selected_role,
+                )
 
             require_verify = request.env['ir.config_parameter'].sudo().get_param('pawcare.require_email_verification', 'False') == 'True'
             if require_verify and not user.pawcare_email_verified and user.has_group('base.group_portal'):
@@ -184,12 +223,13 @@ class PawcareAuthController(http.Controller):
                     error='Please verify your email address before signing in. You can resend the verification link below.',
                     redirect_url=safe_next,
                     login_val=login,
+                    selected_role=selected_role,
                 )
 
             if remember:
                 request.session.lifetime = 60 * 60 * 24 * 14  # 14 days
 
-            AuthLog.log_event('login_success', login, ip, user_id=uid, notes='Authenticated via /pawcare/login')
+            AuthLog.log_event('login_success', login, ip, user_id=uid, notes=f'role={actual_role}; via /pawcare/login')
             target = pawcare_safe_redirect_url(raw_next, user=user) or user.pawcare_get_landing_url()
             return request.redirect(target)
         except AccessDenied:
@@ -198,6 +238,7 @@ class PawcareAuthController(http.Controller):
                 error='Invalid email/username or password. Please try again.',
                 redirect_url=safe_next,
                 login_val=login,
+                selected_role=selected_role,
             )
 
     @http.route(['/pawcare/forgot-password'], type='http', auth='public', website=True, methods=['POST'], csrf=True)

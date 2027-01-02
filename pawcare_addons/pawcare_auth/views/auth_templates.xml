@@ -34,10 +34,23 @@
                         <!-- LOGIN MODE -->
                         <div t-attf-class="#{'' if mode == 'login' else 'd-none'}" id="pauthLoginBox">
                             <h2 class="pauth-title">Welcome Back</h2>
-                            <p class="pauth-subtitle">Sign in to access your authorized PawCare workspace</p>
+                            <p class="pauth-subtitle" id="pauthRoleHint">Choose your role or keep All Roles — server verifies your actual Odoo permissions.</p>
+
+                            <div class="pauth-role-tabs" role="tablist" aria-label="Select Role">
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'auto' else ''}" data-role-key="auto" data-role-hint="Auto-routes you to your authorized dashboard based on server-side Odoo groups.">All Roles</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'admin' else ''}" data-role-key="admin" data-role-hint="Opens PawCare Main Clinic Management Dashboard (Admin / Manager).">Admin</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'front_desk' else ''}" data-role-key="front_desk" data-role-hint="Opens Front Desk Appointment &amp; Reception Dashboard.">Front Desk</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'vet' else ''}" data-role-key="vet" data-role-hint="Opens Veterinary Consultation Queue &amp; Medical Workspace.">Vet</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'groomer' else ''}" data-role-key="groomer" data-role-hint="Opens Grooming Schedule &amp; Care Checklist Dashboard.">Groomer</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'caretaker' else ''}" data-role-key="caretaker" data-role-hint="Opens Boarding Kennel Board &amp; Daily Care Workspace.">Caretaker</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'pharmacy' else ''}" data-role-key="pharmacy" data-role-hint="Opens Pharmacy &amp; Inventory Hub Dashboard.">Pharmacist</button>
+                                <button type="button" t-attf-class="pauth-role-chip #{'active' if selected_role == 'pet_parent' else ''}" data-role-key="pet_parent" data-role-hint="Opens Pet Parent Customer Portal (/my/pawcare).">Pet Parent</button>
+                            </div>
+
                             <form action="/pawcare/login" method="post" class="pauth-form">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <input type="hidden" name="redirect" t-att-value="redirect"/>
+                                <input type="hidden" name="selected_role" id="pauthSelectedRole" t-att-value="selected_role or 'auto'"/>
 
                                 <div class="mb-3">
                                     <label class="pauth-label" for="loginEmail">Email or Username</label>
@@ -136,6 +149,19 @@
                 if (document.getElementById('pauthResetBox') &amp;&amp; window.history &amp;&amp; window.history.replaceState) {
                     window.history.replaceState({}, document.title, window.location.pathname);
                 }
+                document.querySelectorAll('[data-role-key]').forEach(function (chip) {
+                    chip.addEventListener('click', function () {
+                        var rk = chip.getAttribute('data-role-key');
+                        var hint = chip.getAttribute('data-role-hint');
+                        var inp = document.getElementById('pauthSelectedRole');
+                        var hintEl = document.getElementById('pauthRoleHint');
+                        if (inp) inp.value = rk;
+                        if (hintEl &amp;&amp; hint) hintEl.textContent = hint;
+                        document.querySelectorAll('[data-role-key]').forEach(function (c) {
+                            c.classList.toggle('active', c === chip);
+                        });
+                    });
+                });
                 document.querySelectorAll('[data-show-panel]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         var targetId = btn.getAttribute('data-show-panel');
@@ -203,8 +229,23 @@
 
                     <!-- Right Registration Form -->
                     <section class="pauth-right">
-                        <h2 class="pauth-title">Create Pet Parent Account</h2>
-                        <p class="pauth-subtitle">Public registration is for pet parents only. Staff accounts are provisioned by clinic administrators.</p>
+                        <h2 class="pauth-title">Create Account</h2>
+                        <div class="pauth-role-tabs mb-2" role="tablist" aria-label="Registration Role Type">
+                            <button type="button" class="pauth-role-chip active" data-su-tab="parent"><i class="fa fa-paw me-1"/>Pet Parent (Self Register)</button>
+                            <button type="button" class="pauth-role-chip" data-su-tab="staff"><i class="fa fa-shield me-1"/>Clinic Staff (Invite Only)</button>
+                        </div>
+
+                        <div id="pauthStaffInviteInfo" class="pauth-staff-note d-none mb-3">
+                            <h5 class="fw-bold mb-1" style="font-family:'Cormorant Garamond',serif;font-size:24px;">Staff Accounts Are Invite-Only</h5>
+                            <p class="small mb-2" style="color:#5E554F;">For clinic security, <strong>Admin / Manager</strong>, <strong>Front Desk</strong>, <strong>Veterinarian</strong>, <strong>Groomer</strong>, <strong>Boarding Caretaker</strong>, and <strong>Pharmacist</strong> accounts cannot be publicly self-registered.</p>
+                            <ul class="small mb-3" style="color:#5E554F;">
+                                <li>Ask your Clinic Administrator to provision your account in <strong>Settings → Users</strong> (or via <code>pawcare_provision_staff_user</code>).</li>
+                                <li>Accept your secure email invitation link to set your password and unlock your role dashboard.</li>
+                            </ul>
+                            <a href="/pawcare/login" class="pauth-btn-primary d-block text-center text-decoration-none">Go to Role-Wise Login</a>
+                        </div>
+
+                        <p class="pauth-subtitle" id="pauthSuSub">Register as a Pet Parent to manage pets, appointments, vaccinations &amp; invoices.</p>
 
                         <div t-if="error" class="alert alert-danger rounded-3 small py-2 mb-3" role="alert"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
                         <div t-if="success" class="alert alert-success rounded-3 small py-2 mb-3" role="status"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
@@ -306,6 +347,19 @@
                     });
                 }
                 var suForm = document.getElementById('pauthSignupForm');
+                var staffInfo = document.getElementById('pauthStaffInviteInfo');
+                var suSub = document.getElementById('pauthSuSub');
+                document.querySelectorAll('[data-su-tab]').forEach(function (tab) {
+                    tab.addEventListener('click', function () {
+                        var isStaff = tab.getAttribute('data-su-tab') === 'staff';
+                        document.querySelectorAll('[data-su-tab]').forEach(function (t) {
+                            t.classList.toggle('active', t === tab);
+                        });
+                        if (suForm) suForm.classList.toggle('d-none', isStaff);
+                        if (suSub) suSub.classList.toggle('d-none', isStaff);
+                        if (staffInfo) staffInfo.classList.toggle('d-none', !isStaff);
+                    });
+                });
                 if (suForm) {
                     suForm.addEventListener('submit', function () {
                         var submitBtn = suForm.querySelector('button[type="submit"]');
