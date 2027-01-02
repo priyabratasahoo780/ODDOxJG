@@ -54,7 +54,7 @@
                     <div class="pf-header">
                         <div>
                             <h1 class="pf-title">Appointment Calendar</h1>
-                            <p class="pf-subtitle">Schedule and manage veterinary, grooming and other pet-care appointments</p>
+                            <p class="pf-subtitle"><t t-esc="anchorRangeLabel"/> · Schedule and manage veterinary, grooming and other pet-care appointments</p>
                         </div>
                         <div class="d-flex flex-wrap gap-2 align-items-center">
                             <button class="pf-btn-outline sm" t-on-click="() => this.shiftAnchor(-1)">←</button>
@@ -107,6 +107,7 @@
                                 <option value="completed">Completed</option>
                                 <option value="cancelled">Cancelled</option>
                             </select>
+                            <button type="button" class="pf-btn-outline sm ms-auto" t-on-click="clearCalFilters">Clear Filters</button>
                         </div>
                     </section>
 
@@ -223,12 +224,14 @@
                             <select class="pf-select" t-att-value="state.listFilters.state" t-on-change="(ev) => this.onListFilter('state', ev)">
                                 <option value="all">All Status</option>
                                 <option value="pending">Pending</option><option value="confirmed">Confirmed</option>
+                                <option value="checked_in">Checked In</option><option value="in_progress">In Progress</option>
                                 <option value="completed">Completed</option><option value="cancelled">Cancelled</option>
                             </select>
                             <select class="pf-select" t-att-value="state.listFilters.priority" t-on-change="(ev) => this.onListFilter('priority', ev)">
                                 <option value="all">All Priorities</option>
                                 <option value="normal">Normal</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option>
                             </select>
+                            <button type="button" class="pf-btn-outline sm ms-auto" t-on-click="clearListFilters">Clear Filters</button>
                         </div>
 
                         <div t-if="state.loading" class="text-center py-5">

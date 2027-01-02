@@ -7,22 +7,29 @@ import { Component, useState, onWillStart } from "@odoo/owl";
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
 const NAV_ITEMS = [
-    { id: "dashboard", label: "Dashboard", icon: "fa-home", clientAction: "pawcare_dashboard.main_dashboard" },
+    { id: "dashboard", label: "Dashboard", icon: "fa-th-large", clientAction: "pawcare_dashboard.main_dashboard" },
     { id: "parents", label: "Pet Parents", icon: "fa-users", clientAction: "pawcare_dashboard.pet_parents" },
-    { id: "pets", label: "Pet Profiles", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
+    { id: "pets", label: "Pets", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
     { id: "appointments", label: "Appointments", icon: "fa-calendar", active: true },
-    { id: "consultations", label: "Veterinary & Consultation", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
-    { id: "vaccinations", label: "Vaccination Management", icon: "fa-medkit", clientAction: "pawcare_dashboard.vaccinations" },
-    { id: "grooming", label: "Grooming Management", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
-    { id: "boarding", label: "Boarding & Kennels", icon: "fa-bed", clientAction: "pawcare_dashboard.boarding" },
-    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-shopping-bag", clientAction: "pawcare_dashboard.pharmacy" },
-    { id: "memberships", label: "Packages & Memberships", icon: "fa-id-card-o", clientAction: "pawcare_dashboard.memberships" },
+    { id: "consultations", label: "Consultations", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
+    { id: "vaccinations", label: "Vaccinations", icon: "fa-eyedropper", clientAction: "pawcare_dashboard.vaccinations" },
+    { id: "grooming", label: "Grooming", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
+    { id: "boarding", label: "Boarding & Kennels", icon: "fa-home", clientAction: "pawcare_dashboard.boarding" },
+    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-medkit", clientAction: "pawcare_dashboard.pharmacy" },
+    { id: "memberships", label: "Packages & Memberships", icon: "fa-briefcase", clientAction: "pawcare_dashboard.memberships" },
     { id: "billing", label: "Billing & Payments", icon: "fa-credit-card", clientAction: "pawcare_dashboard.billing" },
-    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-comments", clientAction: "pawcare_dashboard.crm_enquiries" },
+    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-file-text-o", clientAction: "pawcare_dashboard.crm_enquiries" },
     { id: "reports", label: "Reports & Analytics", icon: "fa-bar-chart", clientAction: "pawcare_dashboard.reports" },
-    { id: "staff", label: "Staff Management", icon: "fa-user-md", model: "pawcare.staff" },
+    { id: "staff", label: "Staff Management", icon: "fa-users", model: "pawcare.staff" },
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
+
+const toLocalISO = (d = new Date()) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+};
 
 const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 9).padStart(2, "0") + ":00");
 
@@ -33,7 +40,7 @@ const EMPTY_BOOKING = (dateStr = "", startTime = "10:00") => ({
     service_type: "consultation",
     staff_id: "",
     room_id: "",
-    date_str: dateStr || new Date().toISOString().slice(0, 10),
+    date_str: dateStr || toLocalISO(),
     start_time: startTime,
     duration_minutes: 20,
     priority: "normal",
@@ -57,7 +64,7 @@ export class PawcareAppointments extends Component {
         this.navItems = NAV_ITEMS;
         this.hours = HOURS;
 
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = toLocalISO();
         const initPage = this.props?.action?.params?.page || "calendar";
         const initApptId = this.props?.action?.params?.appt_id || null;
 
@@ -140,16 +147,29 @@ export class PawcareAppointments extends Component {
         const dayIdx = (anchor.getDay() + 6) % 7; // Mon=0
         const start = new Date(anchor);
         start.setDate(anchor.getDate() - dayIdx);
+        const todayIso = toLocalISO();
         return Array.from({ length: 7 }, (_, i) => {
             const d = new Date(start);
             d.setDate(start.getDate() + i);
-            const iso = d.toISOString().slice(0, 10);
+            const iso = toLocalISO(d);
             return {
                 iso,
                 label: d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" }),
-                isToday: iso === new Date().toISOString().slice(0, 10),
+                isToday: iso === todayIso,
             };
         });
+    }
+
+    get anchorRangeLabel() {
+        const anchor = new Date(this.state.anchorDate + "T00:00:00");
+        if (this.state.calView === "day") {
+            return anchor.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        }
+        if (this.state.calView === "month") {
+            return anchor.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        }
+        const days = this.weekDays;
+        return `${days[0].label} – ${days[6].label}, ${anchor.getFullYear()}`;
     }
 
     get monthCells() {
@@ -160,7 +180,7 @@ export class PawcareAppointments extends Component {
         const cursor = new Date(first);
         cursor.setDate(first.getDate() - startOffset);
         for (let i = 0; i < 35; i++) {
-            const iso = cursor.toISOString().slice(0, 10);
+            const iso = toLocalISO(cursor);
             cells.push({
                 iso,
                 dayNum: cursor.getDate(),
@@ -231,7 +251,7 @@ export class PawcareAppointments extends Component {
             this.state.dailySummary = res.daily_summary;
             this.state.resources = res.resources;
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load calendar.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Could not load calendar.";
         } finally {
             this.state.loading = false;
         }
@@ -242,13 +262,25 @@ export class PawcareAppointments extends Component {
         if (this.state.calView === "day") d.setDate(d.getDate() + dir);
         else if (this.state.calView === "month") d.setMonth(d.getMonth() + dir);
         else d.setDate(d.getDate() + dir * 7);
-        this.state.anchorDate = d.toISOString().slice(0, 10);
+        this.state.anchorDate = toLocalISO(d);
         await this.loadCalendar();
     }
 
     async goToday() {
-        this.state.anchorDate = new Date().toISOString().slice(0, 10);
+        this.state.anchorDate = toLocalISO();
         await this.loadCalendar();
+    }
+
+    async clearCalFilters() {
+        this.state.calFilters = { service: "all", staff: "all", room: "all", state: "all" };
+        await this.loadCalendar();
+    }
+
+    async clearListFilters() {
+        this.state.search = "";
+        this.state.listFilters = { dateFrom: "", dateTo: "", service: "all", staff: "all", room: "all", state: "all", priority: "all" };
+        this.state.currentPage = 1;
+        await this.loadList();
     }
 
     async setCalView(mode) {
@@ -292,7 +324,7 @@ export class PawcareAppointments extends Component {
             this.state.currentPage = res.pagination.page;
             this.state.resources = res.resources;
         } catch (err) {
-            this.state.errorBanner = err.message || "Failed to load appointments.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Failed to load appointments.";
         } finally {
             this.state.loading = false;
         }
@@ -342,7 +374,7 @@ export class PawcareAppointments extends Component {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `pawcare_appointments_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `pawcare_appointments_${toLocalISO()}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -350,12 +382,27 @@ export class PawcareAppointments extends Component {
         this.notification.add(`Exported ${rows.length} appointments to CSV.`, { type: "success" });
     }
 
+    autoAssignDefaults(serviceType) {
+        const isGroom = serviceType === "grooming";
+        const targetRole = isGroom ? "groomer" : "vet";
+        const targetRoom = isGroom ? "grooming" : "consultation";
+        const stf = (this.state.resources.staff || []).find((s) => s.role === targetRole);
+        const rm = (this.state.resources.rooms || []).find((r) => r.room_type === targetRoom);
+        if (stf) this.state.form.staff_id = String(stf.id);
+        if (rm) this.state.form.room_id = String(rm.id);
+    }
+
     // ---------- Page 3: Booking Details / Form ----------
     async openNewBooking(dateStr = "", startTime = "10:00", returnTo = this.state.page) {
-        if (!this.state.resources.pets.length) {
-            this.state.resources = await this.orm.call("pawcare.appointments.service", "get_resources", []);
+        try {
+            if (!this.state.resources.pets.length || !this.state.resources.staff.length) {
+                this.state.resources = await this.orm.call("pawcare.appointments.service", "get_resources", []);
+            }
+        } catch (err) {
+            this.state.errorBanner = err?.data?.message || err?.message || "Could not load booking resources.";
         }
         this.state.form = EMPTY_BOOKING(dateStr || this.state.anchorDate, startTime);
+        this.autoAssignDefaults(this.state.form.service_type);
         this.state.messages = [];
         this.state.formErrors = {};
         this.state.returnPage = returnTo === "booking" ? "calendar" : returnTo;
@@ -376,7 +423,7 @@ export class PawcareAppointments extends Component {
             this.state.formErrors = {};
             await this.refreshAvailability();
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load booking details.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Could not load booking details.";
         } finally {
             this.state.loading = false;
         }
@@ -386,21 +433,26 @@ export class PawcareAppointments extends Component {
         this.state.form.service_type = ev.target.value;
         this.state.form.duration_minutes = ev.target.value === "grooming" ? 60 : 20;
         if (ev.target.value === "emergency") this.state.form.priority = "emergency";
+        this.autoAssignDefaults(ev.target.value);
         await this.refreshAvailability();
     }
 
     async refreshAvailability() {
         const f = this.state.form;
         if (!f.date_str || !f.start_time) return;
-        this.state.availability = await this.orm.call("pawcare.appointments.service", "check_availability", [
-            f.date_str,
-            f.start_time,
-            Number(f.duration_minutes || 20),
-            f.service_type,
-            f.staff_id ? Number(f.staff_id) : false,
-            f.room_id ? Number(f.room_id) : false,
-            f.id || false,
-        ]);
+        try {
+            this.state.availability = await this.orm.call("pawcare.appointments.service", "check_availability", [
+                f.date_str,
+                f.start_time,
+                Number(f.duration_minutes || 20),
+                f.service_type,
+                f.staff_id ? Number(f.staff_id) : false,
+                f.room_id ? Number(f.room_id) : false,
+                f.id || false,
+            ]);
+        } catch (err) {
+            this.state.availability = { ok: true, conflicts: [], alternatives: [] };
+        }
     }
 
     async pickAlternativeSlot(slot) {
@@ -437,7 +489,7 @@ export class PawcareAppointments extends Component {
             this.notification.add(f.id ? "Appointment updated." : "Appointment booked!", { type: "success" });
             await this.openBookingDetail(res.appt.id, this.state.returnPage);
         } catch (err) {
-            this.state.errorBanner = err.message || "Booking conflict or validation error.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Booking conflict or validation error.";
         } finally {
             this.state.saving = false;
         }
@@ -451,7 +503,7 @@ export class PawcareAppointments extends Component {
             else if (reloadFrom === "list") await this.loadList();
             else await this.loadCalendar();
         } catch (err) {
-            this.notification.add(err.message || "Could not update appointment.", { type: "danger" });
+            this.notification.add(err?.data?.message || err?.message || "Could not update appointment.", { type: "danger" });
         }
     }
 }
