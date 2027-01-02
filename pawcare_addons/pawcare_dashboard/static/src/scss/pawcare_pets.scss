@@ -17,6 +17,17 @@ $pf-border: #F5DCC5;
     color: $pf-text;
     font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif;
     overflow: hidden;
+
+    h1, h2, h3, h4, h5, .pf-brand-name, .pf-page-title, .pf-section-title, .pf-kpi-value, .pf-kpi-val {
+        font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+        letter-spacing: -0.02em;
+    }
+
+    .pf-brand-sub {
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        font-weight: 500;
+    }
 }
 
 .pf-sidebar {

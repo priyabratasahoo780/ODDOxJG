@@ -25,6 +25,18 @@ $pc-kennel-green: #4ADE80;
     color: $pc-text;
     font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     overflow: hidden;
+
+    h1, h2, h3, .pc-brand-name, .pc-hero-title, .pc-card-title, .pc-kpi-val, .pc-section-title {
+        font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+
+    .pc-brand-sub {
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        font-weight: 500;
+    }
 }
 
 /* ==================== LEFT SIDEBAR ==================== */

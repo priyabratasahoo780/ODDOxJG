@@ -7,7 +7,7 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 .pauth-shell {
@@ -52,16 +52,21 @@
 }
 
 .pauth-brand-name {
-    font-size: 22px;
-    font-weight: 800;
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    font-size: 28px;
+    font-weight: 600;
     color: #24212B;
-    line-height: 1.1;
+    line-height: 1;
+    letter-spacing: -0.02em;
 }
 
 .pauth-brand-sub {
-    font-size: 12px;
+    font-size: 10px;
     color: #6B5D51;
     font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-top: 3px;
 }
 
 .pauth-hero-img {
@@ -74,11 +79,13 @@
 }
 
 .pauth-left-title {
-    font-size: 28px;
-    font-weight: 800;
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    font-size: 40px;
+    font-weight: 500;
     color: #24212B;
-    margin: 0 0 8px;
-    line-height: 1.2;
+    margin: 0 0 10px;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
 }
 
 .pauth-left-sub {
@@ -119,10 +126,13 @@
 }
 
 .pauth-title {
-    font-size: 26px;
-    font-weight: 800;
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    font-size: 38px;
+    font-weight: 500;
     color: #24212B;
     margin: 0 0 6px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
 }
 
 .pauth-subtitle {
