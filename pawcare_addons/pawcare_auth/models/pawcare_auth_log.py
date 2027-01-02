@@ -27,6 +27,7 @@ class PawcareAuthLog(models.Model):
             ('verify_failed', 'Email Verification Failed'),
             ('mail_failed', 'Auth Email Delivery Failed'),
             ('staff_invite', 'Staff Account Provisioned'),
+            ('staff_access_req', 'Staff Access Requested (Pending Approval)'),
         ],
         required=True,
         index=True,

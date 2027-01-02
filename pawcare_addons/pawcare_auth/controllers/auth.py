@@ -36,6 +36,18 @@ _ROLE_LABELS = {
 }
 
 
+_SIGNUP_ROLE_OPTIONS = (
+    ('pet_parent', 'Pet Parent (Instant Portal Access)'),
+    ('front_desk', 'Front Desk Staff (Admin Approval Required)'),
+    ('vet', 'Veterinarian (Admin Approval Required)'),
+    ('groomer', 'Groomer (Admin Approval Required)'),
+    ('caretaker', 'Boarding Caretaker (Admin Approval Required)'),
+    ('pharmacy', 'Pharmacist (Admin Approval Required)'),
+    ('manager', 'Clinic Manager / Admin (Admin Approval Required)'),
+)
+_STAFF_REQUEST_ROLES = {'front_desk', 'vet', 'groomer', 'caretaker', 'pharmacy', 'manager'}
+
+
 def _role_matches_tab(selected_role, actual_role):
     if not selected_role or selected_role == 'auto':
         return True
@@ -163,9 +175,10 @@ class PawcareAuthController(http.Controller):
             success_msg = (
                 'Account created successfully! Please check your email to verify your account, then sign in.' if reg_code == '1'
                 else ('Account created successfully! You can sign in below.' if reg_code == 'mail_pending'
-                      else ('Email verified! You can now sign in.' if post.get('verified')
-                            else ('You have been signed out safely.' if post.get('logged_out')
-                                  else ('Password reset successfully. Please sign in.' if post.get('reset_ok') else ''))))
+                      else ('Staff access request submitted! A Clinic Administrator must approve and activate your account before you can sign in.' if reg_code == 'staff_pending'
+                            else ('Email verified! You can now sign in.' if post.get('verified')
+                                  else ('You have been signed out safely.' if post.get('logged_out')
+                                        else ('Password reset successfully. Please sign in.' if post.get('reset_ok') else '')))))
             )
             return self._render_login(
                 mode='login',
@@ -394,12 +407,15 @@ class PawcareAuthController(http.Controller):
         email = _clean_text(post.get('email'), max_len=120).lower()
         mobile = _clean_text(post.get('mobile'), max_len=24)
         address = _clean_text(post.get('address'), max_len=250)
+        requested_role = (post.get('requested_role') or 'pet_parent').strip()
+        if requested_role not in dict(_SIGNUP_ROLE_OPTIONS):
+            requested_role = 'pet_parent'
         password = post.get('password') or ''
         confirm_password = post.get('confirm_password') or ''
         terms = bool(post.get('terms'))
-        form_keep = {'full_name': full_name, 'email': email, 'mobile': mobile, 'address': address}
+        form_keep = {'full_name': full_name, 'email': email, 'mobile': mobile, 'address': address, 'requested_role': requested_role}
 
-        # Server-side validations (ignores any client-supplied role/group/admin fields!)
+        # Server-side validations (NEVER grants staff/internal permissions from public signup!)
         if len(full_name) < 2:
             return request.render('pawcare_auth.signup_page', {'error': 'Please enter your full name (2–120 characters).', 'success': '', 'form': form_keep})
         if not EMAIL_RE.match(email):
@@ -412,6 +428,16 @@ class PawcareAuthController(http.Controller):
             return request.render('pawcare_auth.signup_page', {'error': 'Password and Confirm Password do not match.', 'success': '', 'form': form_keep})
         if not terms:
             return request.render('pawcare_auth.signup_page', {'error': 'Please accept the Terms & Conditions and Privacy Policy to create your account.', 'success': '', 'form': form_keep})
+
+        # Staff role selected -> record approval request ONLY (never auto-create privileged account!)
+        if requested_role in _STAFF_REQUEST_ROLES:
+            AuthLog.log_event(
+                'staff_access_req',
+                email,
+                ip,
+                notes=f'Requested role={requested_role}; name={full_name}; phone={mobile}',
+            )
+            return request.redirect('/pawcare/login?registered=staff_pending')
 
         Users = request.env['res.users'].sudo()
         Partner = request.env['res.partner'].sudo()

@@ -257,6 +257,19 @@
                                 <label for="suWebsiteUrl">Leave this field blank</label>
                                 <input id="suWebsiteUrl" name="website_url" type="text" tabindex="-1" autocomplete="off"/>
                             </div>
+                            <div class="mb-2">
+                                <label class="pauth-label" for="suRole">Choose Your Role *</label>
+                                <select id="suRole" name="requested_role" class="pauth-input" required="required">
+                                    <option value="pet_parent" t-att-selected="form.get('requested_role', 'pet_parent') == 'pet_parent' and 'selected' or None">Pet Parent — Instant Customer Portal Access</option>
+                                    <option value="front_desk" t-att-selected="form.get('requested_role') == 'front_desk' and 'selected' or None">Front Desk Staff — Requires Admin Approval</option>
+                                    <option value="vet" t-att-selected="form.get('requested_role') == 'vet' and 'selected' or None">Veterinarian — Requires Admin Approval</option>
+                                    <option value="groomer" t-att-selected="form.get('requested_role') == 'groomer' and 'selected' or None">Groomer — Requires Admin Approval</option>
+                                    <option value="caretaker" t-att-selected="form.get('requested_role') == 'caretaker' and 'selected' or None">Boarding Caretaker — Requires Admin Approval</option>
+                                    <option value="pharmacy" t-att-selected="form.get('requested_role') == 'pharmacy' and 'selected' or None">Pharmacist — Requires Admin Approval</option>
+                                    <option value="manager" t-att-selected="form.get('requested_role') == 'manager' and 'selected' or None">Clinic Manager / Admin — Requires Admin Approval</option>
+                                </select>
+                                <div class="small mt-1" id="suRoleHint" style="color:#1F7A3E;font-size:11px;font-weight:600;">Instant self-registration for Pet Parent Customer Portal (/my/pawcare).</div>
+                            </div>
                             <div class="row g-2 mb-2">
                                 <div class="col-md-6">
                                     <label class="pauth-label" for="suName">Full Name *</label>
@@ -360,6 +373,19 @@
                         if (staffInfo) staffInfo.classList.toggle('d-none', !isStaff);
                     });
                 });
+                var suRole = document.getElementById('suRole');
+                var suRoleHint = document.getElementById('suRoleHint');
+                if (suRole &amp;&amp; suRoleHint) {
+                    var syncRoleHint = function () {
+                        var isParent = suRole.value === 'pet_parent';
+                        suRoleHint.textContent = isParent
+                            ? 'Instant self-registration for Pet Parent Customer Portal (/my/pawcare).'
+                            : 'Security policy: staff role access is NOT auto-granted. Submitting sends a request for Clinic Admin approval.';
+                        suRoleHint.style.color = isParent ? '#1F7A3E' : '#B44D08';
+                    };
+                    suRole.addEventListener('change', syncRoleHint);
+                    syncRoleHint();
+                }
                 if (suForm) {
                     suForm.addEventListener('submit', function () {
                         var submitBtn = suForm.querySelector('button[type="submit"]');
