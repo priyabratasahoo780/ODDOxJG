@@ -18,6 +18,52 @@
             <field name="room_type">grooming</field>
         </record>
 
+        <!-- Default Clinic Staff (Veterinarians & Groomers for slot scheduling) -->
+        <record id="staff_vet_mehta" model="pawcare.staff">
+            <field name="name">Dr. Amit Mehta</field>
+            <field name="role">vet</field>
+            <field name="is_senior" eval="True"/>
+            <field name="specialization">General Medicine &amp; Surgery</field>
+            <field name="phone">+91 98765 11001</field>
+            <field name="email">dr.mehta@pawcare.example</field>
+            <field name="work_start_hour">9.0</field>
+            <field name="work_end_hour">20.0</field>
+            <field name="is_available" eval="True"/>
+        </record>
+        <record id="staff_vet_sharma" model="pawcare.staff">
+            <field name="name">Dr. Neha Sharma</field>
+            <field name="role">vet</field>
+            <field name="is_senior" eval="False"/>
+            <field name="specialization">Vaccinations &amp; Diagnostics</field>
+            <field name="phone">+91 98765 11002</field>
+            <field name="email">dr.sharma@pawcare.example</field>
+            <field name="work_start_hour">9.0</field>
+            <field name="work_end_hour">20.0</field>
+            <field name="is_available" eval="True"/>
+        </record>
+        <record id="staff_groomer_priya" model="pawcare.staff">
+            <field name="name">Priya Nair</field>
+            <field name="role">groomer</field>
+            <field name="is_senior" eval="True"/>
+            <field name="specialization">Full Grooming &amp; Sensitive Pets</field>
+            <field name="phone">+91 98765 11003</field>
+            <field name="email">priya.groomer@pawcare.example</field>
+            <field name="work_start_hour">9.0</field>
+            <field name="work_end_hour">19.0</field>
+            <field name="is_available" eval="True"/>
+        </record>
+        <record id="staff_groomer_rohan" model="pawcare.staff">
+            <field name="name">Rohan Desai</field>
+            <field name="role">groomer</field>
+            <field name="is_senior" eval="False"/>
+            <field name="specialization">Bath, Hygiene &amp; De-shedding</field>
+            <field name="phone">+91 98765 11004</field>
+            <field name="email">rohan.groomer@pawcare.example</field>
+            <field name="work_start_hour">10.0</field>
+            <field name="work_end_hour">19.0</field>
+            <field name="is_available" eval="True"/>
+        </record>
+
         <!-- Core Service Products -->
         <record id="product_service_consultation" model="product.product">
             <field name="name">Veterinary Consultation</field>

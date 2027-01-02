@@ -56,6 +56,12 @@ class PawcarePortal(CustomerPortal):
             'hours': hours,
         }
 
+    def _format_local_dt(self, dt_utc):
+        if not dt_utc:
+            return ''
+        clinic_tz = self._get_clinic_tz()
+        return pytz.utc.localize(dt_utc).astimezone(clinic_tz).strftime('%d %b %Y, %I:%M %p')
+
     def _compute_available_slots(self, service_type, date_str, staff_id=0):
         if service_type not in _ALLOWED_SERVICE_TYPES:
             return []
@@ -75,7 +81,9 @@ class PawcarePortal(CustomerPortal):
         staff_domain = [('role', '=', staff_role), ('is_available', '=', True), ('active', '=', True)]
         sid = self._safe_int(staff_id, 0)
         if sid:
-            staff_domain.append(('id', '=', sid))
+            requested = Staff.browse(sid).exists()
+            if requested and requested.role == staff_role and requested.active and requested.is_available:
+                staff_domain.append(('id', '=', sid))
         staff_list = Staff.search(staff_domain)
         rooms = request.env['pawcare.room'].sudo().search([
             ('room_type', '=', room_type),
@@ -85,8 +93,14 @@ class PawcarePortal(CustomerPortal):
         if not staff_list or not rooms:
             return []
 
-        day_start_local = clinic_tz.localize(datetime.combine(target_date, time(9, 0)))
-        day_end_local = clinic_tz.localize(datetime.combine(target_date, time(19, 0)))
+        # Respect staff shift hours bounded by clinic hours (09:00–20:00 IST)
+        min_hr = max(9, int(min(s.work_start_hour or 9.0 for s in staff_list)))
+        max_hr = min(20, int(max(s.work_end_hour or 19.0 for s in staff_list)))
+        if max_hr <= min_hr:
+            min_hr, max_hr = 9, 19
+
+        day_start_local = clinic_tz.localize(datetime.combine(target_date, time(min_hr, 0)))
+        day_end_local = clinic_tz.localize(datetime.combine(target_date, time(max_hr, 0)))
         day_start_utc = day_start_local.astimezone(pytz.utc).replace(tzinfo=None)
         day_end_utc = day_end_local.astimezone(pytz.utc).replace(tzinfo=None)
 
@@ -103,9 +117,15 @@ class PawcarePortal(CustomerPortal):
         while cur + timedelta(minutes=duration) <= day_end_local:
             slot_start_utc = cur.astimezone(pytz.utc).replace(tzinfo=None)
             slot_end_utc = slot_start_utc + timedelta(minutes=duration)
+            local_start_hr = cur.hour + cur.minute / 60.0
+            local_end_hr = local_start_hr + duration / 60.0
             if slot_start_utc > now_utc + timedelta(minutes=15):
                 free_staff = False
                 for st in staff_list:
+                    sh_start = st.work_start_hour if st.work_start_hour is not None else 9.0
+                    sh_end = st.work_end_hour if st.work_end_hour is not None else 20.0
+                    if local_start_hr < sh_start or local_end_hr > sh_end:
+                        continue
                     busy = existing.filtered(lambda a, s_id=st.id: a.staff_id.id == s_id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
                     if not busy and st.is_available_for_slot(slot_start_utc, slot_end_utc):
                         free_staff = st
@@ -426,9 +446,17 @@ class PawcarePortal(CustomerPortal):
         cancelled_appts = all_appts.filtered(lambda a: a.state in ('cancelled', 'no_show'))
 
         pets = request.env['pawcare.pet'].sudo().search([('partner_id', 'child_of', partner.id), ('active', '=', True)])
+        pending_pet_requests = request.env['pawcare.pet.request'].sudo().search_count([
+            ('partner_id', 'child_of', partner.id),
+            ('request_type', '=', 'new_pet'),
+            ('state', '=', 'pending'),
+        ])
         staff = request.env['pawcare.staff'].sudo().search([('role', 'in', ('vet', 'groomer')), ('is_available', '=', True), ('active', '=', True)])
-        default_date = (self._local_today() + timedelta(days=1)).strftime('%Y-%m-%d')
+        today_local = self._local_today()
+        today_str = today_local.strftime('%Y-%m-%d')
+        default_date = (today_local + timedelta(days=1)).strftime('%Y-%m-%d')
         initial_slots = self._compute_available_slots('consultation', default_date)
+        now_local_min = (datetime.now(self._get_clinic_tz()) + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
 
         return request.render('pawcare_portal.portal_my_appointments', {
             'partner': partner,
@@ -436,9 +464,13 @@ class PawcarePortal(CustomerPortal):
             'completed_appts': completed_appts,
             'cancelled_appts': cancelled_appts,
             'pets': pets,
+            'pending_pet_requests': pending_pet_requests,
             'staff_list': staff,
+            'today_str': today_str,
+            'now_local_min': now_local_min,
             'default_date': default_date,
             'initial_slots': initial_slots,
+            'fmt_dt': self._format_local_dt,
             'clinic': self._get_clinic_info(),
             'error': kw.get('error'),
             'success': kw.get('success'),

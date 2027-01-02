@@ -535,62 +535,111 @@
                 </button>
             </div>
 
-            <div t-if="error" class="alert alert-danger rounded-3"><t t-esc="error"/></div>
-            <div t-if="success" class="alert alert-success rounded-3"><t t-esc="success"/></div>
+            <div t-if="error" class="alert alert-danger rounded-3"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
 
-            <!-- Booking Form with Dynamic Slot Loader & Summary Confirmation -->
+            <!-- Booking Form with Dynamic Slot Loader, Clickable Pills & Summary -->
             <div class="collapse show mb-4" id="bookApptCard">
                 <div class="pcp-card">
-                    <h5 class="fw-bold mb-3">Book a Clinic Visit</h5>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="fw-bold mb-0">Book a Clinic Visit</h5>
+                        <span class="pcp-badge pending" id="pcpSlotCountBadge">
+                            <t t-esc="len(initial_slots)"/> open slot(s)
+                        </span>
+                    </div>
+
+                    <!-- Helpful Banner when no pets are linked yet -->
+                    <div t-if="not pets" class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-3"
+                         style="background:#FFF4E6;border:1px solid #F5CFA5;">
+                        <div class="small" style="color:#5E3B1E;">
+                            <i class="fa fa-paw me-1" style="color:#E96A12;"/>
+                            <t t-if="pending_pet_requests">
+                                <strong>Pet approval pending!</strong> You have <t t-esc="pending_pet_requests"/> pet request(s) awaiting clinic verification. Once approved, you can book instantly.
+                            </t>
+                            <t t-else="">
+                                <strong>No pets linked to your account yet.</strong> Please submit your pet profile first so we can attach the appointment to your pet's health record.
+                            </t>
+                        </div>
+                        <a href="/my/pawcare/pets" class="pcp-btn-primary text-nowrap py-1 px-3">
+                            <i class="fa fa-plus"/> Add My Pet
+                        </a>
+                    </div>
+
                     <form action="/my/pawcare/appointments/book" method="post" id="pcpBookForm" class="row g-3">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <div class="col-md-3">
-                            <label class="small fw-bold">Pet *</label>
+                            <label class="small fw-bold" for="pcpPetSel">Pet *</label>
                             <select name="pet_id" id="pcpPetSel" class="pcp-input" required="required">
                                 <option t-if="not pets" value="">No pets linked yet</option>
                                 <option t-foreach="pets" t-as="p" t-att-value="p.id"><t t-esc="p.name"/></option>
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="small fw-bold">Service Type *</label>
+                            <label class="small fw-bold" for="pcpServiceSel">Service Type *</label>
                             <select name="service_type" id="pcpServiceSel" class="pcp-input" required="required">
-                                <option value="consultation">Veterinary Consultation</option>
-                                <option value="vaccination">Vaccination</option>
-                                <option value="grooming">Grooming Session</option>
-                                <option value="follow_up">Follow-up Check</option>
+                                <option value="consultation">Veterinary Consultation (20 min)</option>
+                                <option value="vaccination">Vaccination (20 min)</option>
+                                <option value="grooming">Grooming Session (60 min)</option>
+                                <option value="follow_up">Follow-up Check (20 min)</option>
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="small fw-bold">Preferred Date *</label>
-                            <input type="date" id="pcpDateSel" class="pcp-input" t-att-value="default_date" required="required"/>
+                            <label class="small fw-bold" for="pcpDateSel">Preferred Date *</label>
+                            <input type="date" id="pcpDateSel" class="pcp-input" t-att-value="default_date" t-att-min="today_str" required="required"/>
                         </div>
                         <div class="col-md-3">
-                            <label class="small fw-bold">Staff Preference</label>
+                            <label class="small fw-bold" for="pcpStaffSel">Staff Preference</label>
                             <select name="staff_id" id="pcpStaffSel" class="pcp-input">
-                                <option value="">Any Available</option>
-                                <option t-foreach="staff_list" t-as="s" t-att-value="s.id"><t t-esc="s.name"/> (<t t-esc="s.role"/>)</option>
+                                <option value="" data-role="all">Any Available</option>
+                                <option t-foreach="staff_list" t-as="s" t-att-value="s.id" t-att-data-role="s.role">
+                                    <t t-esc="s.name"/> (<t t-esc="'Vet' if s.role == 'vet' else 'Groomer'"/>)
+                                </option>
                             </select>
                         </div>
                         <div class="col-md-5">
-                            <label class="small fw-bold">Available Time Slot (IST) *</label>
+                            <label class="small fw-bold" for="pcpSlotSel">Available Time Slot (IST) *</label>
                             <select name="start_datetime" id="pcpSlotSel" class="pcp-input" required="required">
                                 <option t-if="not initial_slots" value="">No open slots on this date</option>
-                                <option t-foreach="initial_slots" t-as="sl" t-att-value="sl['value']">
+                                <option t-foreach="initial_slots" t-as="sl" t-att-value="sl['value']"
+                                        t-att-data-label="sl['label']" t-att-data-staff="sl['staff_name']" t-att-data-room="sl['room_name']">
                                     <t t-esc="sl['label']"/> — <t t-esc="sl['staff_name']"/> (<t t-esc="sl['room_name']"/>)
                                 </option>
                             </select>
                         </div>
                         <div class="col-md-7">
-                            <label class="small fw-bold">Notes / Reason for Visit</label>
-                            <input type="text" name="reason" class="pcp-input" placeholder="Symptoms, vaccine due, grooming preference..."/>
+                            <label class="small fw-bold" for="pcpReason">Notes / Reason for Visit</label>
+                            <input type="text" id="pcpReason" name="reason" class="pcp-input" placeholder="Symptoms, vaccine due, grooming preference..."/>
                         </div>
+
+                        <!-- Quick-select visual slot pills -->
+                        <div class="col-12">
+                            <div id="pcpSlotPills" class="d-flex flex-wrap gap-2">
+                                <t t-foreach="initial_slots[:12]" t-as="sl">
+                                    <button type="button" class="btn btn-sm rounded-pill pcp-slot-pill"
+                                            t-att-data-value="sl['value']"
+                                            style="border:1px solid #F3CFA9;background:#FFF7EE;color:#5E3B1E;font-weight:600;">
+                                        <t t-esc="sl['label']"/>
+                                    </button>
+                                </t>
+                            </div>
+                        </div>
+
+                        <!-- Live Booking Summary -->
+                        <div class="col-12">
+                            <div class="p-3 rounded-3 small d-flex flex-wrap gap-3 align-items-center justify-content-between"
+                                 style="background:#FFFBF6;border:1px dashed #F2B57B;color:#5E554F;" id="pcpSummaryBar">
+                                <span><strong>Summary:</strong> <span id="pcpSumText">Select a pet and slot to review your booking.</span></span>
+                                <span style="color:#E96A12;font-weight:600;"><i class="fa fa-clock-o me-1"/>All times in IST</span>
+                            </div>
+                        </div>
+
                         <div class="col-12">
                             <div class="pcp-item-row small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
                                 <label class="d-flex align-items-center gap-2 mb-0">
-                                    <input type="checkbox" required="required"/>
+                                    <input type="checkbox" id="pcpConfirmChk" required="required"/>
                                     <span>I confirm this booking request. Appointments are finalized once confirmed by clinic staff.</span>
                                 </label>
-                                <button type="submit" class="pcp-btn-primary" t-att-disabled="not pets">Confirm Booking Request</button>
+                                <button type="submit" id="pcpSubmitBtn" class="pcp-btn-primary" t-att-disabled="not pets or not initial_slots">Confirm Booking Request</button>
                             </div>
                         </div>
                     </form>
@@ -621,7 +670,7 @@
                                     </div>
                                     <div class="fw-bold"><t t-esc="a.pet_id.name"/> — <t t-esc="(a.service_type or '').replace('_', ' ').title()"/></div>
                                     <div class="small" style="color:#77716B;">
-                                        <t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/> ·
+                                        <t t-esc="fmt_dt(a.start_datetime)"/> IST ·
                                         <t t-esc="a.staff_id.name if a.staff_id else 'Assigned Staff'"/> ·
                                         <t t-esc="a.room_id.name if a.room_id else clinic['name']"/>
                                     </div>
@@ -635,7 +684,9 @@
                         <div class="collapse mt-3" t-attf-id="resch-#{a.id}">
                             <form t-attf-action="/my/pawcare/appointments/#{a.id}/request-reschedule" method="post" class="row g-2 pcp-item-row mb-0">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                <div class="col-md-4"><input type="datetime-local" name="new_datetime" class="pcp-input" required="required"/></div>
+                                <div class="col-md-4">
+                                    <input type="datetime-local" name="new_datetime" class="pcp-input" t-att-min="now_local_min" required="required"/>
+                                </div>
                                 <div class="col-md-5"><input type="text" name="reason" class="pcp-input" placeholder="Preferred reason or note..."/></div>
                                 <div class="col-md-3"><button type="submit" class="pcp-btn-primary w-100 justify-content-center">Send Request</button></div>
                             </form>
@@ -654,12 +705,12 @@
                     <div class="pcp-card">
                         <p t-if="not completed_appts" class="small mb-0" style="color:#77716B;">No completed appointments yet.</p>
                         <table t-else="" class="table table-sm mb-0">
-                            <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Date</th><th>Staff</th><th>Status</th></tr></thead>
+                            <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Date (IST)</th><th>Staff</th><th>Status</th></tr></thead>
                             <tbody>
                                 <tr t-foreach="completed_appts" t-as="a">
                                     <td><strong><t t-esc="a.name"/></strong></td><td><t t-esc="a.pet_id.name"/></td>
                                     <td><t t-esc="(a.service_type or '').replace('_', ' ').title()"/></td>
-                                    <td><t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/></td>
+                                    <td><t t-esc="fmt_dt(a.start_datetime)"/></td>
                                     <td><t t-esc="a.staff_id.name"/></td>
                                     <td><span class="pcp-badge verified">Completed</span></td>
                                 </tr>
@@ -672,12 +723,12 @@
                     <div class="pcp-card">
                         <p t-if="not cancelled_appts" class="small mb-0" style="color:#77716B;">No cancelled appointments.</p>
                         <table t-else="" class="table table-sm mb-0">
-                            <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Date</th><th>Status</th></tr></thead>
+                            <thead><tr><th>Ref</th><th>Pet</th><th>Service</th><th>Date (IST)</th><th>Status</th></tr></thead>
                             <tbody>
                                 <tr t-foreach="cancelled_appts" t-as="a">
                                     <td><strong><t t-esc="a.name"/></strong></td><td><t t-esc="a.pet_id.name"/></td>
                                     <td><t t-esc="(a.service_type or '').replace('_', ' ').title()"/></td>
-                                    <td><t t-esc="a.start_datetime.strftime('%d %b %Y, %I:%M %p') if a.start_datetime else ''"/></td>
+                                    <td><t t-esc="fmt_dt(a.start_datetime)"/></td>
                                     <td><span class="pcp-badge alert"><t t-esc="(a.state or '').replace('_', ' ').title()"/></span></td>
                                 </tr>
                             </tbody>
@@ -688,33 +739,141 @@
 
             <script type="text/javascript">
                 (function () {
+                    const petSel = document.getElementById('pcpPetSel');
                     const srv = document.getElementById('pcpServiceSel');
                     const dt = document.getElementById('pcpDateSel');
                     const stf = document.getElementById('pcpStaffSel');
                     const slt = document.getElementById('pcpSlotSel');
+                    const pills = document.getElementById('pcpSlotPills');
+                    const badge = document.getElementById('pcpSlotCountBadge');
+                    const sumText = document.getElementById('pcpSumText');
+                    const submitBtn = document.getElementById('pcpSubmitBtn');
                     if (!srv || !dt || !slt) return;
+
+                    function requiredRole() {
+                        return srv.value === 'grooming' ? 'groomer' : 'vet';
+                    }
+
+                    function filterStaffOptions() {
+                        if (!stf) return;
+                        const role = requiredRole();
+                        Array.from(stf.options).forEach(opt => {
+                            const r = opt.dataset.role || 'all';
+                            const show = (r === 'all' || r === role);
+                            opt.hidden = !show;
+                            opt.disabled = !show;
+                            if (!show &amp;&amp; opt.selected) stf.value = '';
+                        });
+                    }
+
+                    function updateSummary() {
+                        const hasPet = petSel &amp;&amp; petSel.value !== '';
+                        const opt = slt.options[slt.selectedIndex];
+                        const hasSlot = Boolean(slt.value &amp;&amp; opt);
+                        if (submitBtn) submitBtn.disabled = !(hasPet &amp;&amp; hasSlot);
+                        if (pills) {
+                            pills.querySelectorAll('.pcp-slot-pill').forEach(btn => {
+                                const active = btn.dataset.value === slt.value;
+                                btn.style.background = active ? '#FF861B' : '#FFF7EE';
+                                btn.style.color = active ? '#FFFFFF' : '#5E3B1E';
+                                btn.style.borderColor = active ? '#E96A12' : '#F3CFA9';
+                            });
+                        }
+                        if (!sumText) return;
+                        if (!hasSlot) {
+                            sumText.textContent = 'Select an available time slot to preview your booking.';
+                            return;
+                        }
+                        const petLbl = hasPet ? petSel.options[petSel.selectedIndex].text : 'Pet (add first)';
+                        const srvLbl = srv.options[srv.selectedIndex].text;
+                        const timeLbl = opt.dataset.label || opt.text;
+                        const stfLbl = opt.dataset.staff || '';
+                        const rmLbl = opt.dataset.room || '';
+                        sumText.textContent = `${petLbl} · ${srvLbl} · ${dt.value} at ${timeLbl} with ${stfLbl} (${rmLbl})`;
+                    }
+
+                    function bindPills() {
+                        if (!pills) return;
+                        pills.querySelectorAll('.pcp-slot-pill').forEach(btn => {
+                            btn.addEventListener('click', () => {
+                                slt.value = btn.dataset.value;
+                                updateSummary();
+                            });
+                        });
+                    }
+
+                    function setSelectMessage(msg) {
+                        slt.replaceChildren();
+                        const o = document.createElement('option');
+                        o.value = '';
+                        o.textContent = msg;
+                        slt.appendChild(o);
+                    }
+
                     async function refreshSlots() {
-                        slt.innerHTML = '&lt;option value=""&gt;Loading open slots...&lt;/option&gt;';
+                        filterStaffOptions();
+                        setSelectMessage('Loading open slots...');
+                        if (pills) pills.replaceChildren();
+                        if (badge) badge.textContent = 'Loading...';
                         try {
                             const resp = await fetch('/my/pawcare/appointments/slots', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service_type: srv.value, date_str: dt.value, staff_id: Number(stf.value || 0) } })
+                                body: JSON.stringify({
+                                    jsonrpc: '2.0',
+                                    method: 'call',
+                                    params: { service_type: srv.value, date_str: dt.value, staff_id: Number(stf ? (stf.value || 0) : 0) }
+                                })
                             });
                             const data = await resp.json();
                             const slots = (data.result &amp;&amp; data.result.slots) || [];
+                            if (badge) badge.textContent = `${slots.length} open slot(s)`;
                             if (!slots.length) {
-                                slt.innerHTML = '&lt;option value=""&gt;No open slots available on this date&lt;/option&gt;';
+                                setSelectMessage('No open slots on this date — try another date');
+                                updateSummary();
                                 return;
                             }
-                            slt.innerHTML = slots.map(s =&gt; `&lt;option value="${s.value}"&gt;${s.label} — ${s.staff_name} (${s.room_name})&lt;/option&gt;`).join('');
+                            slt.replaceChildren();
+                            slots.forEach(s => {
+                                const o = document.createElement('option');
+                                o.value = s.value;
+                                o.dataset.label = s.label;
+                                o.dataset.staff = s.staff_name;
+                                o.dataset.room = s.room_name;
+                                o.textContent = `${s.label} — ${s.staff_name} (${s.room_name})`;
+                                slt.appendChild(o);
+                            });
+                            if (pills) {
+                                slots.slice(0, 12).forEach(s => {
+                                    const b = document.createElement('button');
+                                    b.type = 'button';
+                                    b.className = 'btn btn-sm rounded-pill pcp-slot-pill';
+                                    b.dataset.value = s.value;
+                                    b.style.border = '1px solid #F3CFA9';
+                                    b.style.background = '#FFF7EE';
+                                    b.style.color = '#5E3B1E';
+                                    b.style.fontWeight = '600';
+                                    b.textContent = s.label;
+                                    pills.appendChild(b);
+                                });
+                                bindPills();
+                            }
+                            updateSummary();
                         } catch (e) {
-                            slt.innerHTML = '&lt;option value=""&gt;Could not load slots&lt;/option&gt;';
+                            if (badge) badge.textContent = 'Error';
+                            setSelectMessage('Could not load slots — please refresh');
+                            updateSummary();
                         }
                     }
+
+                    filterStaffOptions();
+                    bindPills();
+                    updateSummary();
                     srv.addEventListener('change', refreshSlots);
                     dt.addEventListener('change', refreshSlots);
                     if (stf) stf.addEventListener('change', refreshSlots);
+                    if (petSel) petSel.addEventListener('change', updateSummary);
+                    slt.addEventListener('change', updateSummary);
                 })();
             </script>
         </t>
