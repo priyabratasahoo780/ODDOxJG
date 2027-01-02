@@ -5,6 +5,8 @@ import { useService } from "@web/core/utils/hooks";
 import { Component, useState, onWillStart } from "@odoo/owl";
 
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const NAV_ITEMS = [
     { id: "dashboard", label: "Dashboard", icon: "fa-home", clientAction: "pawcare_dashboard.main_dashboard" },
@@ -24,12 +26,19 @@ const NAV_ITEMS = [
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
-const EMPTY_FORM = () => ({
+function localDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
+const EMPTY_FORM = (today = "") => ({
     id: null,
     pet_id: "",
     groomer_id: "",
     bay_id: "",
-    date_str: new Date().toISOString().slice(0, 10),
+    date_str: today || localDateStr(),
     start_time: "10:00",
     priority: "normal",
     booking_source: "phone",
@@ -63,8 +72,8 @@ export class PawcareGroomingUI extends Component {
             saving: false,
             errorBanner: "",
             viewMode: "list", // "list" | "month"
-            anchorDate: new Date().toISOString().slice(0, 10),
-            meta: { can_complete: true, pets: [], groomers: [], bays: [], catalog: [] },
+            anchorDate: localDateStr(),
+            meta: { today: localDateStr(), can_complete: false, can_write: false, can_bill: false, pets: [], groomers: [], bays: [], catalog: [] },
 
             // Filters
             search: "",
@@ -85,6 +94,10 @@ export class PawcareGroomingUI extends Component {
             detail: null,
             editForm: EMPTY_FORM(),
             checklist: [],
+            checklistDone: 0,
+            checklistTotal: 10,
+            history: [],
+            photoTick: Date.now(),
 
             // Modal
             showNewModal: false,
@@ -102,7 +115,7 @@ export class PawcareGroomingUI extends Component {
     }
 
     photoUrl(id, field) {
-        return `/web/image?model=pawcare.grooming&id=${id}&field=${field}&unique=${Date.now()}`;
+        return `/web/image?model=pawcare.grooming&id=${id}&field=${field}&unique=${this.state.photoTick}`;
     }
 
     stateBadgeCls(st) {
@@ -113,14 +126,15 @@ export class PawcareGroomingUI extends Component {
     }
 
     get monthCells() {
-        const anchor = new Date(this.state.anchorDate + "T00:00:00");
+        const parts = String(this.state.anchorDate || localDateStr()).split("-").map(Number);
+        const anchor = new Date(parts[0], parts[1] - 1, parts[2] || 1);
         const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
         const startOffset = (first.getDay() + 6) % 7;
         const cells = [];
         const cursor = new Date(first);
         cursor.setDate(first.getDate() - startOffset);
         for (let i = 0; i < 35; i++) {
-            const iso = cursor.toISOString().slice(0, 10);
+            const iso = localDateStr(cursor);
             cells.push({
                 iso,
                 dayNum: cursor.getDate(),
@@ -139,6 +153,10 @@ export class PawcareGroomingUI extends Component {
             price: items.reduce((a, b) => a + b.price, 0),
             duration: items.reduce((a, b) => a + b.duration, 0),
         };
+    }
+
+    get isDetailLocked() {
+        return !this.state.detail || ["completed", "cancelled"].includes(this.state.detail.state);
     }
 
     onNavClick(item) {
@@ -180,7 +198,7 @@ export class PawcareGroomingUI extends Component {
             this.state.bayAvail = res.bay_avail;
             this.state.meta = res.meta;
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load grooming schedule.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load grooming schedule.";
         } finally {
             this.state.loading = false;
         }
@@ -191,9 +209,21 @@ export class PawcareGroomingUI extends Component {
         await this.loadSchedule();
     }
 
+    async resetFilters() {
+        this.state.search = "";
+        this.state.dateFrom = "";
+        this.state.dateTo = "";
+        this.state.groomerFilter = "all";
+        this.state.serviceFilter = "all";
+        this.state.stateFilter = "all";
+        this.state.priorityFilter = "all";
+        await this.loadSchedule();
+    }
+
     openNewBooking() {
-        this.state.newForm = EMPTY_FORM();
-        if (this.state.meta.bays.length) this.state.newForm.bay_id = String(this.state.meta.bays[0].id);
+        this.state.newForm = EMPTY_FORM(this.state.meta.today || localDateStr());
+        const freeBay = this.state.meta.bays.find((b) => b.status !== "maintenance");
+        if (freeBay) this.state.newForm.bay_id = String(freeBay.id);
         this.state.showNewModal = true;
     }
 
@@ -205,6 +235,11 @@ export class PawcareGroomingUI extends Component {
     }
 
     async submitNewBooking() {
+        if (this.state.saving) return;
+        if (!this.state.newForm.pet_id || !this.state.newForm.groomer_id || !this.state.newForm.bay_id) {
+            this.notification.add("Please select a pet, groomer, and grooming bay.", { type: "warning" });
+            return;
+        }
         this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.grooming.service.api", "save_booking", [this.state.newForm, false]);
@@ -212,7 +247,7 @@ export class PawcareGroomingUI extends Component {
             this.notification.add("Grooming booking created.", { type: "success" });
             await this.openDetail(res.booking.id);
         } catch (err) {
-            this.notification.add(err.message || "Booking conflict or validation error.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Booking conflict or validation error.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
@@ -226,7 +261,11 @@ export class PawcareGroomingUI extends Component {
             const res = await this.orm.call("pawcare.grooming.service.api", "get_detail_data", [id]);
             this.state.detail = res.booking;
             this.state.checklist = res.checklist;
+            this.state.checklistDone = res.checklist_done || 0;
+            this.state.checklistTotal = res.checklist_total || res.checklist.length;
+            this.state.history = res.history || [];
             this.state.meta = res.meta;
+            this.state.photoTick = Date.now();
             this.state.editForm = {
                 id: res.booking.id,
                 pet_id: String(res.booking.pet_id),
@@ -242,13 +281,14 @@ export class PawcareGroomingUI extends Component {
                 next_recommended_date: res.booking.next_recommended_date || "",
             };
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load grooming booking.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load grooming booking.";
         } finally {
             this.state.loading = false;
         }
     }
 
     toggleEditService(sid) {
+        if (this.isDetailLocked || !this.state.meta.can_write) return;
         const list = this.state.editForm.service_ids;
         const idx = list.indexOf(sid);
         if (idx >= 0) list.splice(idx, 1);
@@ -256,66 +296,125 @@ export class PawcareGroomingUI extends Component {
     }
 
     async saveDetail() {
+        if (this.state.saving || this.isDetailLocked) return;
         this.state.saving = true;
         try {
             await this.orm.call("pawcare.grooming.service.api", "save_booking", [this.state.editForm, this.state.detail.id]);
             this.notification.add("Grooming booking updated.", { type: "success" });
             await this.openDetail(this.state.detail.id);
         } catch (err) {
-            this.notification.add(err.message || "Could not save changes.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not save changes.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
     async toggleChecklist(item) {
-        const nextDone = !item.is_done;
-        await this.orm.call("pawcare.grooming.service.api", "toggle_checklist_item", [item.id, nextDone, item.notes || ""]);
-        await this.openDetail(this.state.detail.id);
+        if (this.state.saving || this.isDetailLocked || !this.state.meta.can_complete) return;
+        this.state.saving = true;
+        try {
+            const nextDone = !item.is_done;
+            await this.orm.call("pawcare.grooming.service.api", "toggle_checklist_item", [item.id, nextDone, item.notes || ""]);
+            await this.openDetail(this.state.detail.id);
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not update checklist item.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
     }
 
     async onPhotoUpload(slot, ev) {
-        const file = ev.target.files?.[0];
+        const input = ev.target;
+        const file = input.files?.[0];
         if (!file || !this.state.detail) return;
+        if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+            this.notification.add("Only JPEG, PNG, GIF, or WEBP images are allowed.", { type: "danger" });
+            input.value = "";
+            return;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+            this.notification.add("Image size must be under 5 MB.", { type: "danger" });
+            input.value = "";
+            return;
+        }
         const reader = new FileReader();
         reader.onload = async () => {
+            this.state.saving = true;
             try {
                 await this.orm.call("pawcare.grooming.service.api", "upload_photo", [this.state.detail.id, slot, reader.result]);
                 this.notification.add(`${slot === "before" ? "Before" : "After"} photo uploaded.`, { type: "success" });
                 await this.openDetail(this.state.detail.id);
             } catch (err) {
-                this.notification.add(err.message || "Photo upload failed.", { type: "danger" });
+                this.notification.add(err.data?.message || err.message || "Photo upload failed.", { type: "danger" });
+            } finally {
+                this.state.saving = false;
+                input.value = "";
             }
+        };
+        reader.onerror = () => {
+            this.notification.add("Could not read selected file.", { type: "danger" });
+            input.value = "";
         };
         reader.readAsDataURL(file);
     }
 
+    async removePhoto(slot) {
+        if (this.state.saving || !this.state.detail) return;
+        this.state.saving = true;
+        try {
+            await this.orm.call("pawcare.grooming.service.api", "delete_photo", [this.state.detail.id, slot]);
+            this.notification.add(`${slot === "before" ? "Before" : "After"} photo removed.`, { type: "success" });
+            await this.openDetail(this.state.detail.id);
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not remove photo.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
+    }
+
     async setBookingState(id, targetState, reloadDetail = true) {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             await this.orm.call("pawcare.grooming.service.api", "transition_state", [id, targetState]);
-            this.notification.add(`Grooming status updated to ${targetState}.`, { type: "success" });
+            this.notification.add(`Grooming status updated to ${targetState.replace("_", " ")}.`, { type: "success" });
             if (reloadDetail) await this.openDetail(id);
             else await this.loadSchedule();
         } catch (err) {
-            this.notification.add(err.message || "Could not update status.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not update status.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     async generateInvoice() {
+        if (this.state.saving || !this.state.detail) return;
+        this.state.saving = true;
         try {
             const act = await this.orm.call("pawcare.grooming.service.api", "create_invoice", [this.state.detail.id]);
             this.action.doAction(act);
         } catch (err) {
-            this.notification.add(err.message || "Invoice generation failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Invoice generation failed.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     exportCsv() {
         const rows = this.state.rows || [];
-        if (!rows.length) return;
+        if (!rows.length) {
+            this.notification.add("No grooming bookings to export.", { type: "warning" });
+            return;
+        }
         const headers = ["Booking ID", "Pet", "Parent", "Services", "Date", "Time", "Duration", "Groomer", "Bay", "Total INR", "Status"];
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const lines = [headers.join(",")];
+        const esc = (v) => {
+            let s = String(v ?? "");
+            if (/^[=+\-@\t\r]/.test(s)) {
+                s = `'${s}`;
+            }
+            return `"${s.replace(/"/g, '""')}"`;
+        };
+        const lines = [headers.map(esc).join(",")];
         for (const r of rows) {
             lines.push([r.name, r.pet_name, r.partner_name, r.service_summary, r.date_str, r.time_label, r.duration_minutes, r.groomer_name, r.bay_name, r.price, r.state_label].map(esc).join(","));
         }
@@ -323,11 +422,12 @@ export class PawcareGroomingUI extends Component {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `pawcare_grooming_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `pawcare_grooming_${localDateStr()}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+        this.notification.add(`Exported ${rows.length} grooming bookings.`, { type: "success" });
     }
 }
 

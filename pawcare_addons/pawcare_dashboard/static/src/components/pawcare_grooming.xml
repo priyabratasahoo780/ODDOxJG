@@ -36,7 +36,7 @@
                                 <button t-attf-class="#{state.viewMode === 'month' ? 'active' : ''}" t-on-click="() => state.viewMode = 'month'">Calendar</button>
                             </div>
                             <button class="pf-btn-outline sm" t-on-click="exportCsv"><i class="fa fa-download me-1"/> Export</button>
-                            <button class="pf-btn-primary sm" t-on-click="openNewBooking"><i class="fa fa-plus me-1"/> New Grooming Booking</button>
+                            <button t-if="state.meta.can_write" class="pf-btn-primary sm" t-on-click="openNewBooking"><i class="fa fa-plus me-1"/> New Grooming Booking</button>
                         </div>
                     </div>
 
@@ -55,7 +55,7 @@
                         </div>
                         <div t-foreach="state.bayAvail" t-as="b" t-key="'b-' + b.id" t-attf-class="pvet-room-pill #{b.busy ? 'busy' : 'free'}">
                             <strong><i class="fa fa-bath me-1"/><t t-esc="b.name"/></strong>
-                            <span><t t-esc="b.busy ? 'Occupied' : 'Open'"/></span>
+                            <span><t t-esc="b.maintenance ? 'Maintenance' : (b.busy ? 'Occupied' : 'Open')"/></span>
                         </div>
                     </section>
 
@@ -72,12 +72,19 @@
                                 <option value="all">All Services</option>
                                 <option t-foreach="state.meta.catalog" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/></option>
                             </select>
+                            <select class="pf-select" t-att-value="state.priorityFilter" t-on-change="(ev) => this.onFilter('priorityFilter', ev)">
+                                <option value="all">All Priority</option>
+                                <option value="normal">Normal</option>
+                                <option value="special_care">Special Care</option>
+                                <option value="urgent">Urgent</option>
+                            </select>
                             <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
                                 <option value="all">All Status</option>
                                 <option value="scheduled">Scheduled</option><option value="checked_in">Checked In</option>
                                 <option value="in_progress">In Progress</option><option value="waiting_owner">Waiting for Owner</option>
                                 <option value="completed">Completed</option><option value="cancelled">Cancelled</option>
                             </select>
+                            <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
                         </div>
                     </section>
 
@@ -104,8 +111,8 @@
                                         <td class="text-end">
                                             <div class="pf-actions">
                                                 <button class="pf-act-btn" title="View Details" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
-                                                <button t-if="row.state === 'scheduled' or row.state === 'checked_in'" class="pf-act-btn ok" title="Start Grooming" t-on-click="() => this.setBookingState(row.id, 'in_progress', false)"><i class="fa fa-play"/></button>
-                                                <button t-if="row.state !== 'completed' and row.state !== 'cancelled'" class="pf-act-btn warn" title="Cancel" t-on-click="() => this.setBookingState(row.id, 'cancelled', false)"><i class="fa fa-times"/></button>
+                                                <button t-if="state.meta.can_complete &amp;&amp; (row.state === 'scheduled' or row.state === 'checked_in')" class="pf-act-btn ok" title="Start Grooming" t-on-click="() => this.setBookingState(row.id, 'in_progress', false)"><i class="fa fa-play"/></button>
+                                                <button t-if="state.meta.can_write &amp;&amp; row.state !== 'completed' and row.state !== 'cancelled'" class="pf-act-btn warn" title="Cancel" t-on-click="() => this.setBookingState(row.id, 'cancelled', false)"><i class="fa fa-times"/></button>
                                             </div>
                                         </td>
                                     </tr>
@@ -144,9 +151,10 @@
                             </div>
                             <div class="d-flex flex-wrap gap-2">
                                 <button class="pf-btn-outline sm" t-on-click="() => this.openPetProfile(bk.pet_id)"><i class="fa fa-paw me-1"/> Pet Profile</button>
-                                <button t-if="bk.state === 'scheduled' or bk.state === 'checked_in'" class="pf-btn-outline sm" t-on-click="() => this.setBookingState(bk.id, 'in_progress')">Start Grooming</button>
-                                <button t-if="state.meta.can_complete and bk.state !== 'completed' and bk.state !== 'cancelled'" class="pf-btn-primary sm" t-on-click="() => this.setBookingState(bk.id, 'completed')">Mark Completed</button>
-                                <button class="pf-btn-outline sm" t-on-click="generateInvoice"><i class="fa fa-file-text-o me-1"/><t t-esc="bk.invoice_name || 'Generate Invoice'"/></button>
+                                <button t-if="state.meta.can_complete &amp;&amp; (bk.state === 'scheduled' or bk.state === 'checked_in')" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="() => this.setBookingState(bk.id, 'in_progress')">Start Grooming</button>
+                                <button t-if="state.meta.can_complete &amp;&amp; (bk.state === 'in_progress' or bk.state === 'waiting_owner')" class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="() => this.setBookingState(bk.id, 'completed')">Mark Completed</button>
+                                <button t-if="state.meta.can_write &amp;&amp; bk.state !== 'completed' &amp;&amp; bk.state !== 'cancelled'" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="() => this.setBookingState(bk.id, 'cancelled')">Cancel</button>
+                                <button t-if="state.meta.can_bill &amp;&amp; bk.state !== 'cancelled'" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="generateInvoice"><i class="fa fa-file-text-o me-1"/><t t-esc="bk.invoice_name || 'Generate Invoice'"/></button>
                             </div>
                         </div>
 
@@ -154,6 +162,7 @@
                         <div class="pgrm-progress mb-3">
                             <button t-foreach="stages" t-as="st" t-key="st.code"
                                     t-attf-class="pgrm-step #{bk.state === st.code ? 'active' : ''}"
+                                    t-att-disabled="state.saving or isDetailLocked"
                                     t-on-click="() => this.setBookingState(bk.id, st.code)">
                                 <t t-esc="st.label"/>
                             </button>
@@ -162,6 +171,7 @@
                         <!-- Health & Anxiety Alerts -->
                         <div class="pf-alert-strip mb-3" t-if="bk.pet_allergies || bk.pet_conditions || bk.pet_special_care || bk.pet_temperament === 'anxious' || bk.pet_temperament === 'reactive'">
                             <div class="pf-alert-card danger" t-if="bk.pet_allergies"><i class="fa fa-exclamation-triangle"/><div><strong>Allergy Alert</strong><div class="small"><t t-esc="bk.pet_allergies"/></div></div></div>
+                            <div class="pf-alert-card warn" t-if="bk.pet_conditions"><i class="fa fa-medkit"/><div><strong>Medical / Skin Conditions</strong><div class="small"><t t-esc="bk.pet_conditions"/></div></div></div>
                             <div class="pf-alert-card warn" t-if="bk.pet_temperament === 'anxious' or bk.pet_temperament === 'reactive'"><i class="fa fa-paw"/><div><strong>Temperament: <t t-esc="bk.pet_temperament"/></strong><div class="small">Senior groomer required</div></div></div>
                             <div class="pf-alert-card orange" t-if="bk.pet_special_care"><i class="fa fa-info-circle"/><div><strong>Special Care</strong><div class="small"><t t-esc="bk.pet_special_care"/></div></div></div>
                         </div>
@@ -177,6 +187,7 @@
                                     <div class="pgrm-srv-grid">
                                         <button t-foreach="state.meta.catalog" t-as="sv" t-key="sv.id" type="button"
                                                 t-attf-class="pgrm-srv-chip #{state.editForm.service_ids.includes(sv.id) ? 'selected' : ''}"
+                                                t-att-disabled="isDetailLocked || !state.meta.can_write"
                                                 t-on-click="() => this.toggleEditService(sv.id)">
                                             <strong><t t-esc="sv.name"/></strong>
                                             <span>₹<t t-esc="sv.price"/> · <t t-esc="sv.duration"/>m</span>
@@ -188,14 +199,15 @@
                                 <div class="pf-card">
                                     <h5 class="pf-section-title mb-2">Booking Details</h5>
                                     <div class="row g-2">
-                                        <div class="col-md-4"><label class="pf-label">Date</label><input type="date" class="pf-input" t-model="state.editForm.date_str"/></div>
-                                        <div class="col-md-3"><label class="pf-label">Start Time</label><input type="time" class="pf-input" t-model="state.editForm.start_time"/></div>
-                                        <div class="col-md-5"><label class="pf-label">Groomer</label><select class="pf-input" t-model="state.editForm.groomer_id"><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> (Senior)</t></option></select></div>
-                                        <div class="col-md-6"><label class="pf-label">Grooming Bay</label><select class="pf-input" t-model="state.editForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/></option></select></div>
-                                        <div class="col-md-6"><label class="pf-label">Next Recommended Grooming</label><input type="date" class="pf-input" t-model="state.editForm.next_recommended_date"/></div>
-                                        <div class="col-md-12"><label class="pf-label">Special Instructions / Notes</label><textarea class="pf-input" rows="2" t-model="state.editForm.notes"/></div>
+                                        <div class="col-md-4"><label class="pf-label">Date</label><input type="date" class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.date_str"/></div>
+                                        <div class="col-md-3"><label class="pf-label">Start Time</label><input type="time" class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.start_time"/></div>
+                                        <div class="col-md-5"><label class="pf-label">Groomer</label><select class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.groomer_id"><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> (Senior)</t></option></select></div>
+                                        <div class="col-md-6"><label class="pf-label">Grooming Bay</label><select class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/><t t-if="b.status === 'maintenance'"> (Maintenance)</t></option></select></div>
+                                        <div class="col-md-6"><label class="pf-label">Next Recommended Grooming</label><input type="date" class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.next_recommended_date"/></div>
+                                        <div class="col-md-12"><label class="pf-label">Special Instructions</label><textarea class="pf-input" rows="2" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.special_instructions"/></div>
+                                        <div class="col-md-12"><label class="pf-label">Groomer Notes</label><textarea class="pf-input" rows="2" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.notes"/></div>
                                     </div>
-                                    <div class="d-flex justify-content-end mt-3">
+                                    <div class="d-flex justify-content-end mt-3" t-if="state.meta.can_write &amp;&amp; !isDetailLocked">
                                         <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="saveDetail">Save Changes</button>
                                     </div>
                                 </div>
@@ -209,23 +221,32 @@
                                                 <img t-if="bk.has_before_photo" t-att-src="photoUrl(bk.id, 'before_photo')" alt="Before"/>
                                                 <span t-else="" class="pf-tiny pf-muted">No Before Photo</span>
                                             </div>
-                                            <label class="pf-btn-outline sm mt-2" style="cursor:pointer;">Upload Before<input type="file" accept="image/*" hidden="hidden" t-on-change="(ev) => this.onPhotoUpload('before', ev)"/></label>
+                                            <div class="d-flex justify-content-center gap-2 mt-2" t-if="state.meta.can_complete &amp;&amp; bk.state !== 'cancelled'">
+                                                <label class="pf-btn-outline sm" style="cursor:pointer;">Upload Before<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden="hidden" t-on-change="(ev) => this.onPhotoUpload('before', ev)"/></label>
+                                                <button t-if="bk.has_before_photo &amp;&amp; !isDetailLocked" class="pf-act-btn danger" title="Remove Before Photo" t-on-click="() => this.removePhoto('before')"><i class="fa fa-trash"/></button>
+                                            </div>
                                         </div>
                                         <div class="col-6">
                                             <div class="pgrm-photo-box">
                                                 <img t-if="bk.has_after_photo" t-att-src="photoUrl(bk.id, 'after_photo')" alt="After"/>
                                                 <span t-else="" class="pf-tiny pf-muted">No After Photo</span>
                                             </div>
-                                            <label class="pf-btn-outline sm mt-2" style="cursor:pointer;">Upload After<input type="file" accept="image/*" hidden="hidden" t-on-change="(ev) => this.onPhotoUpload('after', ev)"/></label>
+                                            <div class="d-flex justify-content-center gap-2 mt-2" t-if="state.meta.can_complete &amp;&amp; bk.state !== 'cancelled'">
+                                                <label class="pf-btn-outline sm" style="cursor:pointer;">Upload After<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden="hidden" t-on-change="(ev) => this.onPhotoUpload('after', ev)"/></label>
+                                                <button t-if="bk.has_after_photo &amp;&amp; !isDetailLocked" class="pf-act-btn danger" title="Remove After Photo" t-on-click="() => this.removePhoto('after')"><i class="fa fa-trash"/></button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- 10-Step Grooming Checklist -->
-                            <div class="col-lg-5">
+                            <!-- Right Column: 10-Step Checklist + Previous Grooming History -->
+                            <div class="col-lg-5 d-flex flex-column gap-3">
                                 <div class="pf-card">
-                                    <h5 class="pf-section-title mb-3"><i class="fa fa-check-square-o me-2"/>Grooming Checklist (10 Steps)</h5>
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h5 class="pf-section-title mb-0 border-0 pb-0"><i class="fa fa-check-square-o me-2"/>Grooming Checklist</h5>
+                                        <span class="pf-soft-pill"><t t-esc="state.checklistDone"/> / <t t-esc="state.checklistTotal"/></span>
+                                    </div>
                                     <div class="d-flex flex-column gap-2">
                                         <div t-foreach="state.checklist" t-as="cl" t-key="cl.id" t-attf-class="pgrm-check-row #{cl.is_done ? 'done' : ''}" t-on-click="() => this.toggleChecklist(cl)">
                                             <i t-attf-class="fa #{cl.is_done ? 'fa-check-circle' : 'fa-circle-o'}"/>
@@ -233,6 +254,16 @@
                                                 <strong class="small"><t t-esc="cl.name"/></strong>
                                                 <div class="pf-tiny pf-muted" t-if="cl.done_at"><t t-esc="cl.done_at"/> · <t t-esc="cl.done_by"/></div>
                                             </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pf-card" t-if="state.history.length">
+                                    <h5 class="pf-section-title mb-2">Previous Grooming History</h5>
+                                    <div class="d-flex flex-column gap-2">
+                                        <div t-foreach="state.history" t-as="h" t-key="h.id" class="d-flex justify-content-between align-items-center small p-2" style="background:#FFF9F2;border-radius:10px;border:1px solid #F5DCC5;cursor:pointer;" t-on-click="() => this.openDetail(h.id)">
+                                            <div><strong><t t-esc="h.name"/></strong><div class="pf-tiny pf-muted"><t t-esc="h.date_str"/> · <t t-esc="h.groomer_name"/></div></div>
+                                            <span t-attf-class="pf-badge #{stateBadgeCls(h.state)}"><t t-esc="h.state_label"/></span>
                                         </div>
                                     </div>
                                 </div>
@@ -248,7 +279,7 @@
                         <div class="row g-2 mb-2">
                             <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.newForm.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.temperament"/> · <t t-esc="p.partner_name"/>)</option></select></div>
                             <div class="col-md-6"><label class="pf-label">Groomer *</label><select class="pf-input" t-model="state.newForm.groomer_id"><option value="">Select groomer...</option><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> ★ Senior</t></option></select></div>
-                            <div class="col-md-4"><label class="pf-label">Bay *</label><select class="pf-input" t-model="state.newForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Bay *</label><select class="pf-input" t-model="state.newForm.bay_id"><option value="">Select bay...</option><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/><t t-if="b.status === 'maintenance'"> (Maintenance)</t></option></select></div>
                             <div class="col-md-4"><label class="pf-label">Date *</label><input type="date" class="pf-input" t-model="state.newForm.date_str"/></div>
                             <div class="col-md-4"><label class="pf-label">Start Time *</label><input type="time" class="pf-input" t-model="state.newForm.start_time"/></div>
                         </div>
@@ -257,7 +288,7 @@
                             <button t-foreach="state.meta.catalog" t-as="sv" t-key="sv.id" type="button"
                                     t-attf-class="pgrm-srv-chip #{state.newForm.service_ids.includes(sv.id) ? 'selected' : ''}"
                                     t-on-click="() => this.toggleNewService(sv.id)">
-                                <strong><t t-esc="sv.name"/></strong><span>₹<t t-esc="sv.price"/></span>
+                                <strong><t t-esc="sv.name"/></strong><span>₹<t t-esc="sv.price"/> · <t t-esc="sv.duration"/>m</span>
                             </button>
                         </div>
                         <div class="d-flex justify-content-end gap-2">

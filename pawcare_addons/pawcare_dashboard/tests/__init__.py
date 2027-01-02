@@ -6,3 +6,4 @@ from . import test_crm_service
 from . import test_appointments_service
 from . import test_vet_service
 from . import test_vaccination_service
+from . import test_grooming_service
