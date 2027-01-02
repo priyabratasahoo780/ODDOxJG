@@ -410,7 +410,7 @@ class PawcarePortal(CustomerPortal):
     # ============================================================
     # PAGE 3: MY APPOINTMENTS & BOOKING
     # ============================================================
-    @http.route(['/my/pawcare/appointments/slots'], type='json', auth='user', website=True)
+    @http.route(['/my/pawcare/appointments/slots'], type='jsonrpc', auth='user', website=True)
     def portal_appointment_slots(self, service_type='consultation', date_str='', staff_id=0, **kw):
         slots = self._compute_available_slots(service_type, date_str, staff_id=staff_id)
         return {'slots': slots}

@@ -49,6 +49,7 @@ class ResPartner(models.Model):
     pawcare_outstanding_amount = fields.Monetary(
         string='Outstanding Balance',
         compute='_compute_pawcare_invoice_count',
+        search='_search_pawcare_outstanding_amount',
         currency_field='currency_id',
     )
 
@@ -81,6 +82,38 @@ class ResPartner(models.Model):
         for partner in self:
             partner.pawcare_invoice_count = counts.get(partner.id, 0)
             partner.pawcare_outstanding_amount = residuals.get(partner.id, 0.0)
+
+    def _search_pawcare_outstanding_amount(self, operator, value):
+        groups = self.env['account.move']._read_group(
+            [
+                ('move_type', '=', 'out_invoice'),
+                ('state', '=', 'posted'),
+                ('amount_residual', '>', 0),
+                ('partner_id', '!=', False),
+            ],
+            ['partner_id'],
+            ['amount_residual:sum'],
+        )
+        matched_ids = []
+        if operator == '>':
+            matched_ids = [p.id for p, amt in groups if (amt or 0.0) > value]
+        elif operator == '>=':
+            matched_ids = [p.id for p, amt in groups if (amt or 0.0) >= value]
+        elif operator == '<':
+            pos_ids = {p.id for p, amt in groups if (amt or 0.0) >= value}
+            return [('id', 'not in', list(pos_ids))]
+        elif operator == '=':
+            if value == 0:
+                pos_ids = [p.id for p, amt in groups if (amt or 0.0) > 0]
+                return [('id', 'not in', pos_ids)]
+            matched_ids = [p.id for p, amt in groups if (amt or 0.0) == value]
+        elif operator == '!=':
+            if value == 0:
+                matched_ids = [p.id for p, amt in groups if (amt or 0.0) > 0]
+            else:
+                bad_ids = [p.id for p, amt in groups if (amt or 0.0) == value]
+                return [('id', 'not in', bad_ids)]
+        return [('id', 'in', matched_ids)]
 
     @api.model_create_multi
     def create(self, vals_list):

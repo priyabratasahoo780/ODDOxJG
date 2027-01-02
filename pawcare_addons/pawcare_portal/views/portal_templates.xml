@@ -42,16 +42,16 @@
                         </div>
                     </div>
                     <nav class="pcp-nav">
-                        <a href="/my/pawcare" t-attf-class="#{page_name == 'pawcare_home' ? 'active' : ''}">
+                        <a href="/my/pawcare" t-attf-class="#{'active' if page_name == 'pawcare_home' else ''}">
                             <i class="fa fa-home"/><span>Dashboard</span>
                         </a>
-                        <a href="/my/pawcare/pets" t-attf-class="#{page_name == 'pawcare_pets' ? 'active' : ''}">
+                        <a href="/my/pawcare/pets" t-attf-class="#{'active' if page_name == 'pawcare_pets' else ''}">
                             <i class="fa fa-paw"/><span>My Pets</span>
                         </a>
-                        <a href="/my/pawcare/appointments" t-attf-class="#{page_name == 'pawcare_appointments' ? 'active' : ''}">
+                        <a href="/my/pawcare/appointments" t-attf-class="#{'active' if page_name == 'pawcare_appointments' else ''}">
                             <i class="fa fa-calendar"/><span>Appointments</span>
                         </a>
-                        <a href="/my/pawcare/billing" t-attf-class="#{page_name == 'pawcare_billing' ? 'active' : ''}">
+                        <a href="/my/pawcare/billing" t-attf-class="#{'active' if page_name == 'pawcare_billing' else ''}">
                             <i class="fa fa-credit-card"/><span>Billing &amp; Memberships</span>
                         </a>
                         <a href="/my/pawcare#clinic-contact">
@@ -119,7 +119,7 @@
                                 <strong><t t-esc="v.pet_id.name"/></strong> — <t t-esc="v.vaccine_name"/>
                                 <div class="small" style="color:#77716B;">Due: <t t-esc="v.next_due_date"/></div>
                             </div>
-                            <span t-attf-class="pcp-badge #{v.state == 'overdue' ? 'alert' : 'pending'}"><t t-esc="v.state.replace('_', ' ').title()"/></span>
+                            <span t-attf-class="pcp-badge #{'alert' if v.state == 'overdue' else 'pending'}"><t t-esc="v.state.replace('_', ' ').title()"/></span>
                         </div>
                     </div>
                 </div>
@@ -321,8 +321,8 @@
                                 <td><t t-esc="req.species"/> / <t t-esc="req.breed or '—'"/></td>
                                 <td><t t-esc="req.notes or req.staff_notes or '—'"/></td>
                                 <td>
-                                    <span t-attf-class="pcp-badge #{req.state == 'approved' ? 'verified' : (req.state == 'rejected' ? 'alert' : 'pending')}">
-                                        <t t-esc="req.state == 'pending' ? 'Pending Approval' : req.state.title()"/>
+                                    <span t-attf-class="pcp-badge #{'verified' if req.state == 'approved' else ('alert' if req.state == 'rejected' else 'pending')}">
+                                        <t t-esc="'Pending Approval' if req.state == 'pending' else (req.state or '').title()"/>
                                     </span>
                                 </td>
                             </tr>
@@ -417,7 +417,7 @@
                         <h6 class="fw-bold">Customer-Submitted Update Requests</h6>
                         <div t-foreach="pet_requests" t-as="pr" class="pcp-item-row small d-flex justify-content-between">
                             <span><t t-esc="pr.notes or 'Profile update requested'"/> (<t t-esc="pr.create_date.strftime('%d %b %Y')"/>)</span>
-                            <span t-attf-class="pcp-badge #{pr.state == 'approved' ? 'verified' : (pr.state == 'rejected' ? 'alert' : 'pending')}"><t t-esc="pr.state == 'pending' ? 'Pending Approval' : pr.state.title()"/></span>
+                            <span t-attf-class="pcp-badge #{'verified' if pr.state == 'approved' else ('alert' if pr.state == 'rejected' else 'pending')}"><t t-esc="'Pending Approval' if pr.state == 'pending' else (pr.state or '').title()"/></span>
                         </div>
                     </t>
                 </div>
@@ -450,7 +450,7 @@
                                 <td><t t-esc="v.batch_number or '—'"/></td>
                                 <td><t t-esc="v.date_administered or '—'"/></td>
                                 <td><t t-esc="v.next_due_date or '—'"/></td>
-                                <td><span t-attf-class="pcp-badge #{v.state == 'overdue' ? 'alert' : (v.state == 'completed' ? 'verified' : 'pending')}"><t t-esc="(v.state or '').replace('_', ' ').title()"/></span></td>
+                                <td><span t-attf-class="pcp-badge #{'alert' if v.state == 'overdue' else ('verified' if v.state == 'completed' else 'pending')}"><t t-esc="(v.state or '').replace('_', ' ').title()"/></span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -787,7 +787,7 @@
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <strong><t t-esc="m.package_id.name"/></strong>
                                 <span class="small" style="color:#77716B;">(<t t-esc="m.name"/>)</span>
-                                <span t-attf-class="pcp-badge #{m.state == 'active' ? 'verified' : (m.state == 'expired' ? 'alert' : 'pending')}"><t t-esc="(m.state or '').title()"/></span>
+                                <span t-attf-class="pcp-badge #{'verified' if m.state == 'active' else ('alert' if m.state == 'expired' else 'pending')}"><t t-esc="(m.state or '').title()"/></span>
                                 <span t-if="m.state == 'active' and m.expiry_date and m.expiry_date &lt;= exp_cutoff" class="pcp-badge alert">Expiring Soon</span>
                             </div>
                             <div class="small mt-1" style="color:#77716B;">

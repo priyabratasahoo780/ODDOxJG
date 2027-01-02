@@ -32,7 +32,7 @@
                         <div t-if="success" class="alert alert-success rounded-3 small py-2 mb-3" role="status"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
 
                         <!-- LOGIN MODE -->
-                        <div t-attf-class="#{mode == 'login' ? '' : 'd-none'}" id="pauthLoginBox">
+                        <div t-attf-class="#{'' if mode == 'login' else 'd-none'}" id="pauthLoginBox">
                             <h2 class="pauth-title">Welcome Back</h2>
                             <p class="pauth-subtitle">Sign in to access your authorized PawCare workspace</p>
                             <form action="/pawcare/login" method="post" class="pauth-form">
@@ -72,7 +72,7 @@
                         </div>
 
                         <!-- INLINE FORGOT PASSWORD PANEL (no extra page!) -->
-                        <div t-attf-class="#{mode == 'forgot' ? '' : 'd-none'}" id="pauthForgotBox">
+                        <div t-attf-class="#{'' if mode == 'forgot' else 'd-none'}" id="pauthForgotBox">
                             <h2 class="pauth-title">Reset Password</h2>
                             <p class="pauth-subtitle">Enter your registered email to receive a single-use reset link (valid 30 minutes).</p>
                             <form action="/pawcare/forgot-password" method="post" class="pauth-form">
@@ -89,7 +89,7 @@
                         </div>
 
                         <!-- INLINE RESEND EMAIL VERIFICATION PANEL (no extra page!) -->
-                        <div t-attf-class="#{mode == 'resend' ? '' : 'd-none'}" id="pauthResendBox">
+                        <div t-attf-class="#{'' if mode == 'resend' else 'd-none'}" id="pauthResendBox">
                             <h2 class="pauth-title">Resend Verification</h2>
                             <p class="pauth-subtitle">Enter your Pet Parent email to receive a new verification link.</p>
                             <form action="/pawcare/resend-verification" method="post" class="pauth-form">
