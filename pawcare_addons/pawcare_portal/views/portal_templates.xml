@@ -29,9 +29,12 @@
         </xpath>
     </template>
 
-    <!-- Reusable Customer-Facing Portal Sidebar Wrapper -->
+    <!-- Reusable Customer-Facing Portal Sidebar Wrapper (Full-Bleed, No Default Odoo Header/Footer) -->
     <template id="pawcare_portal_shell" name="PawCare Portal Shell">
-        <t t-call="portal.portal_layout">
+        <t t-call="web.frontend_layout">
+            <t t-set="no_header" t-value="True"/>
+            <t t-set="no_footer" t-value="True"/>
+            <t t-set="title">PawCare — Pet Parent Portal</t>
             <div class="pcp-shell">
                 <aside class="pcp-sidebar">
                     <div class="pcp-brand">
