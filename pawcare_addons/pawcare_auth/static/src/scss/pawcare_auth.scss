@@ -1,12 +1,17 @@
 /* PawCare Split-Screen Login & Sign Up — Warm Peach / Orange Theme */
 .pauth-page {
     min-height: 100vh;
-    background: #FFF0DF;
+    background-color: #FFF0DF;
+    background-image: linear-gradient(rgba(255, 240, 223, 0.12), rgba(255, 231, 208, 0.18)), url('/pawcare_auth/static/src/img/auth_bg_peach.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: #24212B;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
+    padding: 28px 24px;
     font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
@@ -14,12 +19,12 @@
     width: 100%;
     max-width: 1040px;
     background: #FFFFFF;
-    border: 1px solid #F5DCC5;
+    border: 1px solid rgba(245, 220, 197, 0.92);
     border-radius: 28px;
     overflow: hidden;
     display: grid;
     grid-template-columns: 1.05fr 1fr;
-    box-shadow: 0 24px 60px rgba(233, 106, 18, 0.14);
+    box-shadow: 0 28px 70px rgba(233, 106, 18, 0.18), 0 4px 16px rgba(36, 33, 43, 0.06);
 }
 
 .pauth-left {
