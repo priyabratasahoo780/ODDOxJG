@@ -107,6 +107,8 @@ export class PawcareAppointments extends Component {
             this.navItems = await filterNavForUser(this.orm, NAV_ITEMS);
             if (initPage === "booking" && initApptId) {
                 await this.openBookingDetail(initApptId);
+            } else if (initPage === "booking") {
+                await this.openNewBooking(todayStr, "10:00", "calendar");
             } else if (initPage === "list") {
                 await this.loadList();
             } else {

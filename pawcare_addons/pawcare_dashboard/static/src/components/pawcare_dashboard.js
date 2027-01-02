@@ -243,19 +243,21 @@ export class PawcareDashboard extends Component {
     }
 
     openAction(resModel, name, domain = [], views = [[false, "list"], [false, "form"]], context = {}) {
-        if (resModel === "pawcare.pet" && !domain.length) {
+        const tagMap = {
+            "pawcare.pet": "pawcare_dashboard.pets",
+            "pawcare.enquiry": "pawcare_dashboard.crm_enquiries",
+            "pawcare.appointment": "pawcare_dashboard.appointments",
+            "pawcare.kennel": "pawcare_dashboard.boarding",
+            "pawcare.vaccination": "pawcare_dashboard.vaccinations",
+            "product.template": "pawcare_dashboard.pharmacy",
+            "stock.lot": "pawcare_dashboard.pharmacy",
+            "account.move": "pawcare_dashboard.billing",
+        };
+        if (tagMap[resModel]) {
             this.action.doAction({
                 type: "ir.actions.client",
-                tag: "pawcare_dashboard.pets",
-                name: "Pet Profiles",
-            });
-            return;
-        }
-        if (resModel === "pawcare.enquiry") {
-            this.action.doAction({
-                type: "ir.actions.client",
-                tag: "pawcare_dashboard.crm_enquiries",
-                name: "CRM & Enquiries",
+                tag: tagMap[resModel],
+                name: name || "PawCare",
             });
             return;
         }
@@ -306,6 +308,22 @@ export class PawcareDashboard extends Component {
             });
             return;
         }
+        if (resModel === "account.move") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.billing",
+                name: "Billing & Payments",
+            });
+            return;
+        }
+        if (resModel === "pawcare.vaccination") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.vaccinations",
+                name: "Vaccination Management",
+            });
+            return;
+        }
         this.action.doAction({
             type: "ir.actions.act_window",
             res_model: resModel,
@@ -322,6 +340,23 @@ export class PawcareDashboard extends Component {
                 tag: "pawcare_dashboard.pets",
                 name: "Add New Pet",
                 params: { page: "form" },
+            });
+            return;
+        }
+        if (resModel === "pawcare.appointment") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.appointments",
+                name: "Book Appointment",
+                params: { page: "booking" },
+            });
+            return;
+        }
+        if (resModel === "account.move") {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.billing",
+                name: "Billing & Payments",
             });
             return;
         }
