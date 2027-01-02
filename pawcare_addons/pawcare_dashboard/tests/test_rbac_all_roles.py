@@ -195,3 +195,32 @@ class TestPawcareRbacAllRoles(TransactionCase):
         self.assertNotIn('settings', groom_dash['allowed_nav'])
         self.assertNotIn('pharmacy', groom_dash['allowed_nav'])
         self.assertIn('grooming', groom_dash['allowed_nav'])
+
+    def test_07_strict_role_sidebars_dashboards_and_search(self):
+        expected_nav = {
+            'admin': {'dashboard', 'parents', 'pets', 'appointments', 'consultations', 'vaccinations', 'grooming', 'boarding', 'pharmacy', 'memberships', 'billing', 'enquiries', 'reports', 'staff', 'settings', 'docs'},
+            'manager': {'dashboard', 'parents', 'pets', 'appointments', 'consultations', 'vaccinations', 'grooming', 'boarding', 'pharmacy', 'memberships', 'billing', 'enquiries', 'reports', 'staff', 'settings', 'docs'},
+            'front_desk': {'dashboard', 'parents', 'pets', 'appointments', 'consultations', 'enquiries', 'vaccinations', 'grooming', 'boarding', 'memberships', 'billing'},
+            'vet': {'dashboard', 'pets', 'parents', 'appointments', 'consultations', 'vaccinations', 'boarding'},
+            'groomer': {'dashboard', 'pets', 'appointments', 'grooming'},
+            'caretaker': {'dashboard', 'pets', 'boarding'},
+            'pharmacy': {'dashboard', 'pharmacy', 'reports'},
+        }
+        user_map = {
+            'admin': self.u_admin, 'manager': self.u_mgr, 'front_desk': self.u_fd,
+            'vet': self.u_vet, 'groomer': self.u_groom, 'caretaker': self.u_care, 'pharmacy': self.u_pharm,
+        }
+        for rk, u in user_map.items():
+            d = self.env['pawcare.dashboard.service'].with_user(u).get_dashboard_data()
+            self.assertEqual(d['role_key'], rk)
+            self.assertEqual(set(d['allowed_nav']), expected_nav[rk], f'Nav mismatch for {rk}')
+            if rk not in ('admin', 'manager'):
+                self.assertTrue(len(d['role_dashboard']['kpis']) == 4, f'Missing role KPIs for {rk}')
+                self.assertEqual(d['kpis']['todays_revenue'], 0)
+            # Global search isolation
+            hits_med = self.env['pawcare.dashboard.service'].with_user(u).global_search('Amox')
+            if rk in ('groomer', 'caretaker', 'front_desk', 'vet'):
+                self.assertFalse(any(h['type'] == 'Pharmacy' for h in hits_med), f'{rk} leaked Pharmacy search hit')
+            hits_par = self.env['pawcare.dashboard.service'].with_user(u).global_search('Parent A')
+            if rk in ('groomer', 'caretaker', 'pharmacy'):
+                self.assertFalse(any(h['type'] == 'Parent' for h in hits_par), f'{rk} leaked Parent search hit')

@@ -71,21 +71,21 @@ class PawcareDashboardService(models.AbstractModel):
         role_nav = {
             'front_desk': [
                 'dashboard', 'parents', 'pets', 'appointments', 'consultations',
-                'vaccinations', 'grooming', 'boarding', 'memberships', 'billing',
-                'enquiries', 'reports',
+                'enquiries', 'vaccinations', 'grooming', 'boarding', 'memberships',
+                'billing',
             ],
             'vet': [
-                'dashboard', 'parents', 'pets', 'appointments', 'consultations',
-                'vaccinations', 'grooming', 'boarding', 'pharmacy', 'reports',
+                'dashboard', 'pets', 'parents', 'appointments', 'consultations',
+                'vaccinations', 'boarding',
             ],
             'groomer': [
-                'dashboard', 'parents', 'pets', 'appointments', 'grooming', 'reports',
+                'dashboard', 'pets', 'appointments', 'grooming',
             ],
             'caretaker': [
-                'dashboard', 'parents', 'pets', 'appointments', 'boarding', 'reports',
+                'dashboard', 'pets', 'boarding',
             ],
             'pharmacy': [
-                'dashboard', 'parents', 'pets', 'pharmacy', 'memberships', 'reports',
+                'dashboard', 'pharmacy', 'reports',
             ],
         }
         return role_nav.get(rk, ['dashboard'])
@@ -458,12 +458,130 @@ class PawcareDashboardService(models.AbstractModel):
                 'domain': [['product_id.is_pharmacy_product', '=', True]],
             })
 
+        role_key = self._get_role_key(user)
+        # Build dedicated live role_dashboard payload (zero unauthorized KPIs)
+        role_dashboard = {'kpis': [], 'items': [], 'items_title': '', 'quick_actions': []}
+        if role_key == 'front_desk':
+            waiting_cnt = Appt.search_count([('start_datetime', '>=', today_start), ('start_datetime', '<=', today_end), ('state', 'in', ('pending', 'confirmed', 'checked_in'))])
+            fd_appts = todays_appointments[:5]
+            role_dashboard = {
+                'kpis': [
+                    {'label': "Today's Appointments", 'value': str(todays_appts_count), 'icon': 'fa-calendar', 'tag': 'pawcare_dashboard.appointments'},
+                    {'label': 'Waiting Patients', 'value': str(waiting_cnt), 'icon': 'fa-clock-o', 'tag': 'pawcare_dashboard.vet_consultation'},
+                    {'label': 'New Pet Registrations', 'value': str(new_pets_this_month), 'icon': 'fa-paw', 'tag': 'pawcare_dashboard.pets'},
+                    {'label': 'New Enquiries', 'value': str(new_enquiries), 'icon': 'fa-commenting', 'tag': 'pawcare_dashboard.crm_enquiries'},
+                ],
+                'items_title': "Today's Appointments & Queue",
+                'items': [
+                    {'title': a['pet_name'], 'sub': f"{a['doctor_name']} · {a['service_label']}", 'badge': a['time_label'], 'tag': 'pawcare_dashboard.appointments'}
+                    for a in fd_appts
+                ],
+                'quick_actions': [
+                    {'label': 'Book Appointment', 'icon': 'fa-calendar-plus-o', 'tag': 'pawcare_dashboard.appointments'},
+                    {'label': 'Pet Parents', 'icon': 'fa-users', 'tag': 'pawcare_dashboard.pet_parents'},
+                    {'label': 'CRM Enquiries', 'icon': 'fa-commenting', 'tag': 'pawcare_dashboard.crm_enquiries'},
+                    {'label': 'Billing', 'icon': 'fa-credit-card', 'tag': 'pawcare_dashboard.billing'},
+                ],
+            }
+        elif role_key == 'vet':
+            vet_appts = Appt.search([('start_datetime', '>=', today_start), ('start_datetime', '<=', today_end), ('service_type', 'in', ('consultation', 'vaccination', 'follow_up', 'emergency'))], order='is_emergency desc, start_datetime asc', limit=5)
+            waiting_v = len(vet_appts.filtered(lambda a: a.state in ('pending', 'confirmed', 'checked_in')))
+            emg_v = Appt.search_count([('start_datetime', '>=', today_start), ('start_datetime', '<=', today_end), ('is_emergency', '=', True)])
+            role_dashboard = {
+                'kpis': [
+                    {'label': "Today's Consultations", 'value': str(len(vet_appts)), 'icon': 'fa-stethoscope', 'tag': 'pawcare_dashboard.vet_consultation'},
+                    {'label': 'Waiting Patients', 'value': str(waiting_v), 'icon': 'fa-clock-o', 'tag': 'pawcare_dashboard.vet_consultation'},
+                    {'label': 'Emergency Cases', 'value': str(emg_v), 'icon': 'fa-ambulance', 'tag': 'pawcare_dashboard.vet_consultation'},
+                    {'label': 'Vaccinations Due', 'value': str(due_vacs), 'icon': 'fa-medkit', 'tag': 'pawcare_dashboard.vaccinations'},
+                ],
+                'items_title': 'Clinical Consultation Queue',
+                'items': [
+                    {'title': a.pet_id.name, 'sub': f"{a.partner_id.name} · {(a.service_type or '').replace('_', ' ').title()}", 'badge': ('Emergency' if a.is_emergency else a.state.replace('_', ' ').title()), 'tag': 'pawcare_dashboard.vet_consultation'}
+                    for a in vet_appts
+                ],
+                'quick_actions': [
+                    {'label': 'Consultation Queue', 'icon': 'fa-stethoscope', 'tag': 'pawcare_dashboard.vet_consultation'},
+                    {'label': 'Vaccinations', 'icon': 'fa-medkit', 'tag': 'pawcare_dashboard.vaccinations'},
+                    {'label': 'Pet Profiles', 'icon': 'fa-paw', 'tag': 'pawcare_dashboard.pets'},
+                    {'label': 'Boarding Health', 'icon': 'fa-home', 'tag': 'pawcare_dashboard.boarding'},
+                ],
+            }
+        elif role_key == 'groomer':
+            Groom = self.env['pawcare.grooming'].sudo()
+            g_today = Groom.search([('scheduled_datetime', '>=', today_start), ('scheduled_datetime', '<=', today_end)], order='scheduled_datetime asc', limit=6)
+            if not g_today:
+                g_today = Groom.search([('state', 'in', ('scheduled', 'checked_in', 'in_progress'))], order='scheduled_datetime asc', limit=6)
+            g_pend = Groom.search_count([('state', 'in', ('scheduled', 'checked_in', 'in_progress'))])
+            g_done = Groom.search_count([('state', '=', 'completed')])
+            role_dashboard = {
+                'kpis': [
+                    {'label': "Today's Grooming", 'value': str(len(g_today)), 'icon': 'fa-scissors', 'tag': 'pawcare_dashboard.grooming'},
+                    {'label': 'Assigned Pets', 'value': str(len(set(g_today.mapped('pet_id').ids))), 'icon': 'fa-paw', 'tag': 'pawcare_dashboard.pets'},
+                    {'label': 'Pending Sessions', 'value': str(g_pend), 'icon': 'fa-hourglass-half', 'tag': 'pawcare_dashboard.grooming'},
+                    {'label': 'Completed Sessions', 'value': str(g_done), 'icon': 'fa-check-circle-o', 'tag': 'pawcare_dashboard.grooming'},
+                ],
+                'items_title': 'Assigned Grooming Sessions',
+                'items': [
+                    {'title': g.pet_id.name, 'sub': f"{g.pet_id.breed or g.pet_id.species} · {g.groomer_id.name or 'Unassigned'}", 'badge': g.state.replace('_', ' ').title(), 'tag': 'pawcare_dashboard.grooming'}
+                    for g in g_today
+                ],
+                'quick_actions': [
+                    {'label': 'Grooming Schedule', 'icon': 'fa-scissors', 'tag': 'pawcare_dashboard.grooming'},
+                    {'label': 'My Appointments', 'icon': 'fa-calendar', 'tag': 'pawcare_dashboard.appointments'},
+                    {'label': 'Assigned Pets', 'icon': 'fa-paw', 'tag': 'pawcare_dashboard.pets'},
+                ],
+            }
+        elif role_key == 'caretaker':
+            Bkg = self.env['pawcare.boarding.booking'].sudo()
+            Task = self.env['pawcare.boarding.task'].sudo()
+            active_b = Bkg.search([('state', 'in', ('reserved', 'confirmed', 'checked_in'))], order='check_in_date asc', limit=6)
+            pend_tasks = Task.search_count([('morning_feeding', '=', False)])
+            role_dashboard = {
+                'kpis': [
+                    {'label': 'Total Kennels', 'value': str(total_kennels), 'icon': 'fa-home', 'tag': 'pawcare_dashboard.boarding'},
+                    {'label': 'Occupied Kennels', 'value': str(occupied_kennels), 'icon': 'fa-bed', 'tag': 'pawcare_dashboard.boarding'},
+                    {'label': 'Active Boarders', 'value': str(len(active_b)), 'icon': 'fa-paw', 'tag': 'pawcare_dashboard.pets'},
+                    {'label': 'Pending Care Tasks', 'value': str(pend_tasks), 'icon': 'fa-tasks', 'tag': 'pawcare_dashboard.boarding'},
+                ],
+                'items_title': 'Assigned Boarding Pets',
+                'items': [
+                    {'title': b.pet_id.name, 'sub': f"Kennel: {b.kennel_id.name or '—'} · Check-out: {b.check_out_date or '—'}", 'badge': b.state.replace('_', ' ').title(), 'tag': 'pawcare_dashboard.boarding'}
+                    for b in active_b
+                ],
+                'quick_actions': [
+                    {'label': 'Kennel Board', 'icon': 'fa-home', 'tag': 'pawcare_dashboard.boarding'},
+                    {'label': 'Boarding Pets', 'icon': 'fa-paw', 'tag': 'pawcare_dashboard.pets'},
+                ],
+            }
+        elif role_key == 'pharmacy':
+            Rx = self.env['pawcare.prescription'].sudo()
+            pend_rx = Rx.search([('state', '=', 'active')], order='prescription_date desc', limit=6)
+            all_pharm_cnt = Product.search_count([('is_pharmacy_product', '=', True)])
+            role_dashboard = {
+                'kpis': [
+                    {'label': 'Pharmacy Products', 'value': str(all_pharm_cnt), 'icon': 'fa-medkit', 'tag': 'pawcare_dashboard.pharmacy'},
+                    {'label': 'Low Stock Alerts', 'value': str(len(low_products)), 'icon': 'fa-exclamation-triangle', 'tag': 'pawcare_dashboard.pharmacy'},
+                    {'label': 'Expiring Soon', 'value': str(len(exp_lots)), 'icon': 'fa-clock-o', 'tag': 'pawcare_dashboard.pharmacy'},
+                    {'label': 'Pending Prescriptions', 'value': str(len(pend_rx)), 'icon': 'fa-file-text-o', 'tag': 'pawcare_dashboard.pharmacy'},
+                ],
+                'items_title': 'Finalized Prescriptions Ready to Dispense',
+                'items': [
+                    {'title': f"{r.name} — {r.pet_id.name}", 'sub': f"Prescribed by {r.vet_id.name or 'Vet'} · {r.prescription_date}", 'badge': 'Ready', 'tag': 'pawcare_dashboard.pharmacy'}
+                    for r in pend_rx
+                ],
+                'quick_actions': [
+                    {'label': 'Pharmacy & Stock', 'icon': 'fa-medkit', 'tag': 'pawcare_dashboard.pharmacy'},
+                    {'label': 'Product Reports', 'icon': 'fa-bar-chart', 'tag': 'pawcare_dashboard.reports'},
+                ],
+            }
+
         return {
             'greeting': greeting,
             'today_label': now_local.strftime('%a, %b %d, %Y'),
             'can_view_financial': can_view_fin,
-            'role_key': self._get_role_key(user),
+            'role_key': role_key,
             'allowed_nav': self._allowed_nav_for_user(user),
+            'role_dashboard': role_dashboard,
             'user': {
                 'first_name': (user.name or 'Admin').split(' ')[0],
                 'full_name': user.name or 'Admin',
@@ -509,11 +627,21 @@ class PawcareDashboardService(models.AbstractModel):
         q = (query or '').strip()
         if len(q) < 2:
             return []
+        rk = self._get_role_key(self.env.user)
         results = []
-        for pet in self.env['pawcare.pet'].search(['|', ('name', 'ilike', q), ('breed', 'ilike', q)], limit=4):
-            results.append({'type': 'Pet', 'label': pet.name, 'sub': f'{pet.breed or pet.species} · {pet.partner_id.name}', 'model': 'pawcare.pet', 'res_id': pet.id})
-        for parent in self.env['res.partner'].search([('is_pet_parent', '=', True), '|', ('name', 'ilike', q), ('phone', 'ilike', q)], limit=4):
-            results.append({'type': 'Parent', 'label': parent.name, 'sub': parent.phone or parent.email or '', 'model': 'res.partner', 'res_id': parent.id})
-        for prod in self.env['product.template'].search([('is_pharmacy_product', '=', True), ('name', 'ilike', q)], limit=4):
-            results.append({'type': 'Pharmacy', 'label': prod.name, 'sub': f'₹{prod.list_price:.0f}', 'model': 'product.template', 'res_id': prod.id})
+        if rk in ('admin', 'manager', 'front_desk', 'vet', 'groomer'):
+            for pet in self.env['pawcare.pet'].search(['|', ('name', 'ilike', q), ('breed', 'ilike', q)], limit=4):
+                results.append({'type': 'Pet', 'label': pet.name, 'sub': f'{pet.breed or pet.species}', 'model': 'pawcare.pet', 'res_id': pet.id})
+        if rk == 'caretaker':
+            for bk in self.env['pawcare.boarding.booking'].sudo().search([('state', 'in', ('reserved', 'confirmed', 'checked_in')), ('pet_id.name', 'ilike', q)], limit=4):
+                results.append({'type': 'Boarder', 'label': bk.pet_id.name, 'sub': f'Kennel {bk.kennel_id.name or "—"}', 'model': 'pawcare.boarding.booking', 'res_id': bk.id})
+        if rk in ('admin', 'manager', 'front_desk', 'vet'):
+            for parent in self.env['res.partner'].search([('is_pet_parent', '=', True), '|', ('name', 'ilike', q), ('phone', 'ilike', q)], limit=4):
+                results.append({'type': 'Parent', 'label': parent.name, 'sub': parent.phone or parent.email or '', 'model': 'res.partner', 'res_id': parent.id})
+        if rk in ('admin', 'manager', 'pharmacy'):
+            for prod in self.env['product.template'].search([('is_pharmacy_product', '=', True), ('name', 'ilike', q)], limit=4):
+                results.append({'type': 'Pharmacy', 'label': prod.name, 'sub': f'₹{prod.list_price:.0f}', 'model': 'product.template', 'res_id': prod.id})
+        if rk == 'pharmacy':
+            for rx in self.env['pawcare.prescription'].sudo().search([('state', 'in', ('active', 'dispensed')), '|', ('name', 'ilike', q), ('pet_id.name', 'ilike', q)], limit=4):
+                results.append({'type': 'Rx', 'label': f'{rx.name} ({rx.pet_id.name})', 'sub': rx.state.title(), 'model': 'pawcare.prescription', 'res_id': rx.id})
         return results[:8]

@@ -270,6 +270,14 @@ export class PawcareDashboard extends Component {
         });
     }
 
+    openClientTag(tag, name = "") {
+        this.action.doAction({
+            type: "ir.actions.client",
+            tag,
+            name: name || "PawCare",
+        });
+    }
+
     openRecord(resModel, resId) {
         if (resModel === "res.partner") {
             this.action.doAction({

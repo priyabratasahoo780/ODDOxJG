@@ -66,7 +66,6 @@
                             <div t-if="state.showAlerts" class="pc-popover-card">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                     <strong class="small">Notifications &amp; Alerts</strong>
-                                    <button type="button" class="pc-link-btn" t-on-click="() => { this.closePopovers(); this.openAction('pawcare.vaccination', 'Alerts', [['state', 'in', ['overdue', 'due_today']]]); }">View All →</button>
                                 </div>
                                 <div t-if="state.data.important_alerts.length" class="pc-feed-list">
                                     <div class="pc-feed-row" t-foreach="state.data.important_alerts" t-as="al" t-key="al.text"
@@ -98,7 +97,8 @@
                             </button>
                             <div t-if="state.showProfileMenu" class="pc-popover-card pc-profile-menu">
                                 <button type="button" class="pc-menu-opt" t-on-click="() => { this.closePopovers(); this.openRecord('res.users', state.data.user.id); }"><i class="fa fa-user-o"/>My Profile</button>
-                                <button type="button" class="pc-menu-opt" t-on-click="() => { this.closePopovers(); this.openAction('res.config.settings', 'Settings', [], [[false, 'form']], { module: 'pawcare_core' }); }"><i class="fa fa-cog"/>Account Settings</button>
+                                <button t-if="state.data.role_key === 'admin' || state.data.role_key === 'manager'" type="button" class="pc-menu-opt" t-on-click="() => { this.closePopovers(); this.openClientTag('pawcare_dashboard.staff', 'Staff Management'); }"><i class="fa fa-users"/>Staff Management</button>
+                                <button t-if="state.data.role_key === 'admin' || state.data.role_key === 'manager'" type="button" class="pc-menu-opt" t-on-click="() => { this.closePopovers(); this.openClientTag('pawcare_dashboard.settings', 'Settings'); }"><i class="fa fa-cog"/>Settings</button>
                                 <div class="pc-menu-sep"/>
                                 <a href="/pawcare/logout" class="pc-menu-opt text-danger text-decoration-none"><i class="fa fa-sign-out"/>Sign Out</a>
                             </div>
@@ -136,6 +136,69 @@
                         </div>
                     </section>
 
+                    <!-- ==================== ROLE-SPECIFIC DASHBOARD (NON-ADMIN ROLES) ==================== -->
+                    <t t-if="state.data.role_key !== 'admin' &amp;&amp; state.data.role_key !== 'manager'">
+                        <section class="pc-kpi-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+                            <div class="pc-kpi-card" t-foreach="state.data.role_dashboard.kpis" t-as="kpi" t-key="kpi.label"
+                                 t-on-click="() => this.openClientTag(kpi.tag, kpi.label)">
+                                <div class="pc-kpi-icon"><i t-attf-class="fa #{kpi.icon}"/></div>
+                                <div class="pc-kpi-body">
+                                    <div class="pc-kpi-val"><t t-esc="kpi.value"/></div>
+                                    <div class="pc-kpi-lbl"><t t-esc="kpi.label"/></div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section style="display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:18px;">
+                            <div class="pc-card">
+                                <div class="pc-card-head">
+                                    <div class="pc-card-title"><i class="fa fa-list-ul"/><span><t t-esc="state.data.role_dashboard.items_title"/></span></div>
+                                </div>
+                                <div class="pc-appt-list" t-if="state.data.role_dashboard.items.length">
+                                    <div class="pc-appt-row" t-foreach="state.data.role_dashboard.items" t-as="it" t-key="it.title + '-' + it.sub"
+                                         t-on-click="() => this.openClientTag(it.tag, it.title)">
+                                        <div class="pc-appt-pet">
+                                            <strong><t t-esc="it.title"/></strong>
+                                            <span><t t-esc="it.sub"/></span>
+                                        </div>
+                                        <div class="pc-time-pill ms-auto"><t t-esc="it.badge"/></div>
+                                    </div>
+                                </div>
+                                <p t-else="" class="text-muted small my-auto py-4 text-center">No active items assigned right now.</p>
+                            </div>
+
+                            <div class="d-flex flex-column gap-3">
+                                <div class="pc-card">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-bolt"/><span>Quick Actions</span></div>
+                                    </div>
+                                    <div class="pc-quick-grid">
+                                        <button t-foreach="state.data.role_dashboard.quick_actions" t-as="qa" t-key="qa.label"
+                                                class="pc-quick-btn" t-on-click="() => this.openClientTag(qa.tag, qa.label)">
+                                            <i t-attf-class="fa #{qa.icon}"/>
+                                            <span><t t-esc="qa.label"/></span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="pc-card" t-if="state.data.important_alerts.length">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-bell"/><span>Alerts</span></div>
+                                    </div>
+                                    <div class="pc-feed-list">
+                                        <div class="pc-feed-row" t-foreach="state.data.important_alerts" t-as="al" t-key="al.text"
+                                             t-on-click="() => this.openAction(al.model, 'Alerts', al.domain)">
+                                            <div t-attf-class="pc-feed-icon #{al.severity}"><i t-attf-class="fa #{al.icon}"/></div>
+                                            <div class="pc-feed-text"><t t-esc="al.text"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </t>
+
+                    <!-- ==================== ADMIN / CLINIC MANAGER FULL DASHBOARD ==================== -->
+                    <t t-else="">
                     <!-- ==================== ROW 1: 5 KPI CARDS ==================== -->
                     <section class="pc-kpi-grid">
                         <div class="pc-kpi-card" t-on-click="() => this.openAction('pawcare.pet', 'Pets')">
@@ -395,6 +458,7 @@
                             </div>
                         </div>
                     </section>
+                    </t>
                 </t>
             </main>
         </div>
