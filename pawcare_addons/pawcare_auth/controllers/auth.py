@@ -172,10 +172,15 @@ class PawcareAuthController(http.Controller):
             safe_next = pawcare_safe_redirect_url(raw_next)
             err_code = (post.get('err') or '').strip()
             reg_code = (post.get('registered') or '').strip()
+            role_param = (post.get('role') or 'auto').strip()
+            if role_param == 'manager':
+                role_param = 'admin'
+            if role_param not in _ROLE_LABELS:
+                role_param = 'auto'
             success_msg = (
                 'Account created successfully! Please check your email to verify your account, then sign in.' if reg_code == '1'
                 else ('Account created successfully! You can sign in below.' if reg_code == 'mail_pending'
-                      else ('Staff access request submitted! A Clinic Administrator must approve and activate your account before you can sign in.' if reg_code == 'staff_pending'
+                      else ('Staff access request submitted! Once a Clinic Administrator approves and activates your account, sign in below.' if reg_code == 'staff_pending'
                             else ('Email verified! You can now sign in.' if post.get('verified')
                                   else ('You have been signed out safely.' if post.get('logged_out')
                                         else ('Password reset successfully. Please sign in.' if post.get('reset_ok') else '')))))
@@ -185,6 +190,7 @@ class PawcareAuthController(http.Controller):
                 error=_SAFE_ERROR_MAP.get(err_code, ''),
                 success=success_msg,
                 redirect_url=safe_next,
+                selected_role=role_param,
             )
 
         login = _clean_text(post.get('login'), max_len=120)
@@ -437,7 +443,8 @@ class PawcareAuthController(http.Controller):
                 ip,
                 notes=f'Requested role={requested_role}; name={full_name}; phone={mobile}',
             )
-            return request.redirect('/pawcare/login?registered=staff_pending')
+            login_role_chip = 'admin' if requested_role == 'manager' else requested_role
+            return request.redirect(f'/pawcare/login?registered=staff_pending&role={login_role_chip}')
 
         Users = request.env['res.users'].sudo()
         Partner = request.env['res.partner'].sudo()
@@ -482,8 +489,8 @@ class PawcareAuthController(http.Controller):
         AuthLog.log_event('signup', email, ip, user_id=user.id, notes=f"Public portal signup; mail_accepted={mail_res['accepted']}")
 
         if mail_res['accepted']:
-            return request.redirect('/pawcare/login?registered=1')
-        return request.redirect('/pawcare/login?registered=mail_pending')
+            return request.redirect('/pawcare/login?registered=1&role=pet_parent')
+        return request.redirect('/pawcare/login?registered=mail_pending&role=pet_parent')
 
     @http.route(['/pawcare/verify-email'], type='http', auth='public', website=True)
     def pawcare_verify_email(self, token='', **kw):

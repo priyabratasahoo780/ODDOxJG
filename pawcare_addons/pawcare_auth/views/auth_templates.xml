@@ -149,6 +149,12 @@
                 if (document.getElementById('pauthResetBox') &amp;&amp; window.history &amp;&amp; window.history.replaceState) {
                     window.history.replaceState({}, document.title, window.location.pathname);
                 }
+                var activeChip = document.querySelector('.pauth-role-chip.active[data-role-key]');
+                if (activeChip) {
+                    var initHint = activeChip.getAttribute('data-role-hint');
+                    var hintElInit = document.getElementById('pauthRoleHint');
+                    if (hintElInit &amp;&amp; initHint) hintElInit.textContent = initHint;
+                }
                 document.querySelectorAll('[data-role-key]').forEach(function (chip) {
                     chip.addEventListener('click', function () {
                         var rk = chip.getAttribute('data-role-key');
