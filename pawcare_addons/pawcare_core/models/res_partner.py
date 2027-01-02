@@ -89,7 +89,7 @@ class ResPartner(models.Model):
     )
     enquiry_count = fields.Integer(
         string='Enquiry Count',
-        compute='_compute_pawcare_counts',
+        compute='_compute_pawcare_enquiry_count',
     )
     pawcare_invoice_count = fields.Integer(
         string='Invoice Count',
@@ -107,11 +107,21 @@ class ResPartner(models.Model):
         'The Pet Parent ID must be unique!',
     )
 
-    @api.depends('pet_ids', 'enquiry_ids')
+    @api.depends('pet_ids')
     def _compute_pawcare_counts(self):
         for partner in self:
             partner.pet_count = len(partner.pet_ids)
-            partner.enquiry_count = len(partner.enquiry_ids)
+
+    def _compute_pawcare_enquiry_count(self):
+        user = self.env.user
+        can_read_enq = (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+        )
+        for partner in self:
+            partner.enquiry_count = len(partner.enquiry_ids) if can_read_enq else 0
 
     def _compute_pawcare_invoice_count(self):
         user = self.env.user
