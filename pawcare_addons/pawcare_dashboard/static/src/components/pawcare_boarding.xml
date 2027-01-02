@@ -26,7 +26,7 @@
                         <button t-attf-class="#{state.page === 'board' ? 'active' : ''}" t-on-click="() => this.switchPage('board')"><i class="fa fa-th-large me-1"/> Kennel Board</button>
                         <button t-attf-class="#{state.page === 'bookings' ? 'active' : ''}" t-on-click="() => this.switchPage('bookings')"><i class="fa fa-list me-1"/> Boarding Bookings</button>
                     </div>
-                    <button class="pf-btn-primary sm" t-on-click="() => this.openNewBooking('')"><i class="fa fa-plus me-1"/> New Boarding Booking</button>
+                    <button t-if="state.meta.can_manage_billing" class="pf-btn-primary sm" t-on-click="() => this.openNewBooking('')"><i class="fa fa-plus me-1"/> New Boarding Booking</button>
                 </header>
 
                 <div t-if="state.errorBanner" class="pf-alert-danger mb-3"><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorBanner"/></div>
@@ -46,6 +46,7 @@
                         <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.available"/></div><div class="pf-kpi-lbl">Available</div></div></div>
                         <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.reserved"/></div><div class="pf-kpi-lbl">Reserved</div></div></div>
                         <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-tint"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.cleaning"/></div><div class="pf-kpi-lbl">Cleaning</div></div></div>
+                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-wrench"/></div><div><div class="pf-kpi-val"><t t-esc="state.boardKpis.maintenance"/></div><div class="pf-kpi-lbl">Maintenance</div></div></div>
                     </section>
 
                     <section class="pf-card py-2 mb-3">
@@ -79,9 +80,10 @@
                                 <div t-else="" class="small pf-muted py-3 text-center">Ready for guest</div>
                                 <div class="d-flex flex-wrap gap-1 mt-auto">
                                     <button t-if="k.booking_id" class="pf-btn-outline sm flex-grow-1" t-on-click="() => this.openDetail(k.booking_id)">View Stay</button>
-                                    <button t-if="k.status === 'available'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.openNewBooking(k.id)">Assign Pet</button>
-                                    <button t-if="k.status === 'cleaning' or k.status === 'maintenance'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.setKennelStatus(k.id, 'available')">Mark Available</button>
-                                    <button t-if="k.status === 'available'" class="pf-act-btn" title="Start Cleaning" t-on-click="() => this.setKennelStatus(k.id, 'cleaning')"><i class="fa fa-tint"/></button>
+                                    <button t-if="state.meta.can_manage_billing &amp;&amp; k.status === 'available'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.openNewBooking(k.id)">Assign Pet</button>
+                                    <button t-if="state.meta.can_update_kennel &amp;&amp; (k.status === 'cleaning' or (k.status === 'maintenance' and state.meta.is_manager))" class="pf-btn-primary sm flex-grow-1" t-att-disabled="state.saving" t-on-click="() => this.setKennelStatus(k.id, 'available')">Mark Available</button>
+                                    <button t-if="state.meta.can_update_kennel &amp;&amp; k.status === 'available'" class="pf-act-btn" title="Start Cleaning" t-att-disabled="state.saving" t-on-click="() => this.setKennelStatus(k.id, 'cleaning')"><i class="fa fa-tint"/></button>
+                                    <button t-if="state.meta.is_manager &amp;&amp; k.status === 'available'" class="pf-act-btn danger" title="Mark Maintenance" t-att-disabled="state.saving" t-on-click="() => this.setKennelStatus(k.id, 'maintenance')"><i class="fa fa-wrench"/></button>
                                 </div>
                             </div>
                         </div>
@@ -104,9 +106,10 @@
                                 <div t-else="" class="small pf-muted py-3 text-center">Ready for guest</div>
                                 <div class="d-flex flex-wrap gap-1 mt-auto">
                                     <button t-if="k.booking_id" class="pf-btn-outline sm flex-grow-1" t-on-click="() => this.openDetail(k.booking_id)">View Stay</button>
-                                    <button t-if="k.status === 'available'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.openNewBooking(k.id)">Assign Pet</button>
-                                    <button t-if="k.status === 'cleaning' or k.status === 'maintenance'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.setKennelStatus(k.id, 'available')">Mark Available</button>
-                                    <button t-if="k.status === 'available'" class="pf-act-btn" title="Start Cleaning" t-on-click="() => this.setKennelStatus(k.id, 'cleaning')"><i class="fa fa-tint"/></button>
+                                    <button t-if="state.meta.can_manage_billing &amp;&amp; k.status === 'available'" class="pf-btn-primary sm flex-grow-1" t-on-click="() => this.openNewBooking(k.id)">Assign Pet</button>
+                                    <button t-if="state.meta.can_update_kennel &amp;&amp; (k.status === 'cleaning' or (k.status === 'maintenance' and state.meta.is_manager))" class="pf-btn-primary sm flex-grow-1" t-att-disabled="state.saving" t-on-click="() => this.setKennelStatus(k.id, 'available')">Mark Available</button>
+                                    <button t-if="state.meta.can_update_kennel &amp;&amp; k.status === 'available'" class="pf-act-btn" title="Start Cleaning" t-att-disabled="state.saving" t-on-click="() => this.setKennelStatus(k.id, 'cleaning')"><i class="fa fa-tint"/></button>
+                                    <button t-if="state.meta.is_manager &amp;&amp; k.status === 'available'" class="pf-act-btn danger" title="Mark Maintenance" t-att-disabled="state.saving" t-on-click="() => this.setKennelStatus(k.id, 'maintenance')"><i class="fa fa-wrench"/></button>
                                 </div>
                             </div>
                         </div>
@@ -131,15 +134,19 @@
                     <section class="pf-card">
                         <div class="pf-filter-bar">
                             <input type="text" class="pf-select" placeholder="Search ID, pet, parent, phone..." t-att-value="state.search" t-on-input="(ev) => this.onBFilter('search', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.bFrom" t-on-change="(ev) => this.onBFilter('bFrom', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.bTo" t-on-change="(ev) => this.onBFilter('bTo', ev)"/>
                             <select class="pf-select" t-att-value="state.bState" t-on-change="(ev) => this.onBFilter('bState', ev)"><option value="all">All Status</option><option value="draft">Enquiry</option><option value="reserved">Reserved</option><option value="confirmed">Confirmed</option><option value="checked_in">Checked In</option><option value="checked_out">Checked Out</option><option value="cancelled">Cancelled</option></select>
                             <select class="pf-select" t-att-value="state.bKennelType" t-on-change="(ev) => this.onBFilter('bKennelType', ev)"><option value="all">All Kennels</option><option value="dog">Dog</option><option value="cat">Cat</option></select>
+                            <select class="pf-select" t-att-value="state.bSpecies" t-on-change="(ev) => this.onBFilter('bSpecies', ev)"><option value="all">All Species</option><option value="dog">Dog</option><option value="cat">Cat</option></select>
                             <select class="pf-select" t-att-value="state.bPayStatus" t-on-change="(ev) => this.onBFilter('bPayStatus', ev)"><option value="all">All Payments</option><option value="paid">Paid</option><option value="partial">Partial</option><option value="unpaid">Unpaid</option></select>
+                            <button class="pf-link-reset" t-on-click="resetBookingFilters">Reset</button>
                         </div>
                         <div class="table-responsive">
                             <table class="pf-table">
-                                <thead><tr><th class="sortable" t-on-click="() => this.toggleSort('name')">ID</th><th>Photo</th><th>Pet</th><th>Parent</th><th>Check-in</th><th>Check-out</th><th>Nights</th><th>Kennel</th><th>50% Adv.</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                                <thead><tr><th class="sortable" t-on-click="() => this.toggleSort('name')">ID</th><th>Photo</th><th class="sortable" t-on-click="() => this.toggleSort('pet_name')">Pet</th><th>Parent</th><th class="sortable" t-on-click="() => this.toggleSort('check_in_date')">Check-in</th><th class="sortable" t-on-click="() => this.toggleSort('check_out_date')">Check-out</th><th>Nights</th><th>Kennel</th><th class="sortable" t-on-click="() => this.toggleSort('total_amount')">Total</th><th>50% Adv.</th><th class="sortable" t-on-click="() => this.toggleSort('state')">Status</th><th class="text-end">Actions</th></tr></thead>
                                 <tbody>
-                                    <tr t-if="!state.bookRows.length"><td colspan="11" class="text-center py-4 pf-muted">No boarding bookings found.</td></tr>
+                                    <tr t-if="!state.bookRows.length"><td colspan="12" class="text-center py-4 pf-muted">No boarding bookings found.</td></tr>
                                     <tr t-foreach="state.bookRows" t-as="r" t-key="r.id">
                                         <td><span class="pf-soft-pill"><t t-esc="r.name"/></span></td>
                                         <td><img class="pf-table-photo" t-att-src="petPhoto(r)" alt=""/></td>
@@ -149,19 +156,28 @@
                                         <td><t t-esc="r.check_out_date"/></td>
                                         <td><t t-esc="r.nights"/></td>
                                         <td><t t-esc="r.kennel_name"/></td>
+                                        <td><t t-esc="formatINR(r.total_amount)"/></td>
                                         <td><t t-esc="formatINR(r.advance_required)"/></td>
-                                        <td><span t-attf-class="pf-badge #{kennelBadgeCls(r.state === 'checked_in' ? 'occupied' : (r.state === 'checked_out' ? 'available' : 'reserved'))}"><t t-esc="r.state_label"/></span></td>
+                                        <td><span t-attf-class="pf-badge #{kennelBadgeCls(r.state === 'checked_in' ? 'occupied' : (r.state === 'checked_out' ? 'available' : (r.state === 'cancelled' ? 'maintenance' : 'reserved')))}"><t t-esc="r.state_label"/></span></td>
                                         <td class="text-end">
                                             <div class="pf-actions">
                                                 <button class="pf-act-btn" title="Details &amp; Care" t-on-click="() => this.openDetail(r.id)"><i class="fa fa-eye"/></button>
-                                                <button class="pf-act-btn" title="Edit" t-on-click="() => this.openEditBooking(r)"><i class="fa fa-pencil"/></button>
-                                                <button t-if="r.state === 'reserved' or r.state === 'confirmed'" class="pf-act-btn ok" title="Check In" t-on-click="() => this.doTransition(r.id, 'check_in')"><i class="fa fa-sign-in"/></button>
-                                                <button t-if="r.state === 'checked_in'" class="pf-act-btn ok" title="Check Out" t-on-click="() => this.doTransition(r.id, 'check_out')"><i class="fa fa-sign-out"/></button>
+                                                <button t-if="state.meta.can_manage_billing &amp;&amp; r.state !== 'checked_out' &amp;&amp; r.state !== 'cancelled'" class="pf-act-btn" title="Edit" t-on-click="() => this.openEditBooking(r)"><i class="fa fa-pencil"/></button>
+                                                <button t-if="state.meta.can_manage_billing &amp;&amp; (r.state === 'reserved' or r.state === 'confirmed')" class="pf-act-btn ok" title="Check In" t-att-disabled="state.saving" t-on-click="() => this.doTransition(r.id, 'check_in')"><i class="fa fa-sign-in"/></button>
+                                                <button t-if="state.meta.can_manage_billing &amp;&amp; r.state === 'checked_in'" class="pf-act-btn ok" title="Check Out" t-att-disabled="state.saving" t-on-click="() => this.doTransition(r.id, 'check_out')"><i class="fa fa-sign-out"/></button>
+                                                <button t-if="state.meta.can_manage_billing &amp;&amp; (r.state === 'draft' or r.state === 'reserved' or r.state === 'confirmed')" class="pf-act-btn danger" title="Cancel" t-att-disabled="state.saving" t-on-click="() => this.doTransition(r.id, 'cancel')"><i class="fa fa-times"/></button>
                                             </div>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                        <div class="pf-pagination" t-if="state.pagination.total_records">
+                            <span class="small pf-muted">Page <strong><t t-esc="state.pagination.page"/></strong> of <strong><t t-esc="state.pagination.total_pages"/></strong> · <t t-esc="state.pagination.total_records"/> total</span>
+                            <div class="d-flex gap-2">
+                                <button class="pf-btn-outline sm" t-att-disabled="state.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.pagination.page - 1)">← Previous</button>
+                                <button class="pf-btn-outline sm" t-att-disabled="state.pagination.page &gt;= state.pagination.total_pages" t-on-click="() => this.goPage(state.pagination.page + 1)">Next →</button>
+                            </div>
                         </div>
                     </section>
                 </t>
@@ -179,11 +195,18 @@
                             </div>
                             <div class="d-flex flex-wrap gap-2">
                                 <button class="pf-btn-outline sm" t-on-click="() => this.openPetProfile(bk.pet_id)">Pet Profile</button>
-                                <button t-if="bk.state === 'reserved'" class="pf-btn-outline sm" t-on-click="() => this.doTransition(bk.id, 'confirm', true)">Confirm</button>
-                                <button t-if="bk.state === 'reserved' or bk.state === 'confirmed'" class="pf-btn-outline sm" t-on-click="() => this.doTransition(bk.id, 'check_in', true)">Check In</button>
-                                <button t-if="bk.state === 'checked_in'" class="pf-btn-primary sm" t-on-click="() => this.doTransition(bk.id, 'check_out', true)">Check Out</button>
-                                <button class="pf-btn-outline sm" t-on-click="generateInvoice"><t t-esc="bk.invoice_name || 'Generate Invoice'"/></button>
+                                <button t-if="state.meta.can_manage_billing &amp;&amp; (bk.state === 'draft' or bk.state === 'reserved')" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="() => this.doTransition(bk.id, 'confirm', true)">Confirm</button>
+                                <button t-if="state.meta.can_manage_billing &amp;&amp; (bk.state === 'reserved' or bk.state === 'confirmed')" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="() => this.doTransition(bk.id, 'check_in', true)">Check In</button>
+                                <button t-if="state.meta.can_manage_billing &amp;&amp; bk.state === 'checked_in'" class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="() => this.doTransition(bk.id, 'check_out', true)">Check Out</button>
+                                <button t-if="state.meta.can_manage_billing &amp;&amp; (bk.state === 'draft' or bk.state === 'reserved' or bk.state === 'confirmed')" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="() => this.doTransition(bk.id, 'cancel', true)">Cancel</button>
+                                <button t-if="state.meta.can_manage_billing &amp;&amp; bk.state !== 'cancelled'" class="pf-btn-outline sm" t-att-disabled="state.saving" t-on-click="generateInvoice"><t t-esc="bk.invoice_name || 'Generate Invoice'"/></button>
                             </div>
+                        </div>
+
+                        <div class="pf-alert-strip mb-3" t-if="bk.pet_allergies || bk.pet_conditions || bk.pet_special_care">
+                            <div class="pf-alert-card danger" t-if="bk.pet_allergies"><i class="fa fa-exclamation-triangle"/><div><strong>Allergy Alert</strong><div class="small"><t t-esc="bk.pet_allergies"/></div></div></div>
+                            <div class="pf-alert-card warn" t-if="bk.pet_conditions"><i class="fa fa-medkit"/><div><strong>Medical Conditions</strong><div class="small"><t t-esc="bk.pet_conditions"/></div></div></div>
+                            <div class="pf-alert-card orange" t-if="bk.pet_special_care"><i class="fa fa-info-circle"/><div><strong>Special Care</strong><div class="small"><t t-esc="bk.pet_special_care"/></div></div></div>
                         </div>
 
                         <div class="pf-tabs mb-3">
@@ -207,15 +230,17 @@
                                     <div><strong>50% Advance:</strong> <t t-esc="formatINR(bk.advance_required)"/></div>
                                     <div><strong>Paid:</strong> <t t-esc="formatINR(bk.paid_amount)"/></div>
                                     <div><strong>Outstanding:</strong> <strong class="text-danger"><t t-esc="formatINR(bk.outstanding_amount)"/></strong></div>
+                                    <div t-if="bk.advance_override"><strong>Override:</strong> Approved (<t t-esc="bk.advance_override_reason || 'Manager override'"/>)</div>
+                                    <div t-if="bk.actual_check_out_at"><strong>Checked Out At:</strong> <t t-esc="bk.actual_check_out_at"/></div>
                                 </div>
                             </div></div>
-                            <div class="col-md-5"><div class="pf-card">
+                            <div class="col-md-5" t-if="state.meta.can_manage_billing &amp;&amp; bk.state !== 'checked_out' &amp;&amp; bk.state !== 'cancelled'"><div class="pf-card">
                                 <h5 class="pf-section-title mb-2">Change Kennel</h5>
                                 <div class="d-flex gap-2">
                                     <select class="pf-input" t-model="state.newKennelId">
                                         <option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="String(k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option>
                                     </select>
-                                    <button class="pf-btn-primary sm" t-on-click="applyChangeKennel">Apply</button>
+                                    <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="applyChangeKennel">Apply</button>
                                 </div>
                             </div></div>
                         </div>
@@ -227,14 +252,14 @@
                                 <tbody>
                                     <tr t-foreach="state.tasks" t-as="t" t-key="t.id">
                                         <td><strong><t t-esc="t.task_date"/></strong></td>
-                                        <td><input type="checkbox" t-att-checked="t.morning_feeding" t-on-change="() => this.toggleTask(t, 'morning_feeding')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.afternoon_feeding" t-on-change="() => this.toggleTask(t, 'afternoon_feeding')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.evening_feeding" t-on-change="() => this.toggleTask(t, 'evening_feeding')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.morning_walk" t-on-change="() => this.toggleTask(t, 'morning_walk')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.kennel_cleaned" t-on-change="() => this.toggleTask(t, 'kennel_cleaned')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.toilet_checked" t-on-change="() => this.toggleTask(t, 'toilet_checked')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.medication_given" t-on-change="() => this.toggleTask(t, 'medication_given')"/></td>
-                                        <td><input type="checkbox" t-att-checked="t.water_check" t-on-change="() => this.toggleTask(t, 'water_check')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.morning_feeding" t-on-change="() => this.toggleTask(t, 'morning_feeding')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.afternoon_feeding" t-on-change="() => this.toggleTask(t, 'afternoon_feeding')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.evening_feeding" t-on-change="() => this.toggleTask(t, 'evening_feeding')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.morning_walk" t-on-change="() => this.toggleTask(t, 'morning_walk')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.kennel_cleaned" t-on-change="() => this.toggleTask(t, 'kennel_cleaned')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.toilet_checked" t-on-change="() => this.toggleTask(t, 'toilet_checked')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.medication_given" t-on-change="() => this.toggleTask(t, 'medication_given')"/></td>
+                                        <td><input type="checkbox" t-att-disabled="!state.meta.can_care || bk.state === 'checked_out' || bk.state === 'cancelled'" t-att-checked="t.water_check" t-on-change="() => this.toggleTask(t, 'water_check')"/></td>
                                         <td class="pf-tiny pf-muted"><t t-esc="t.updated_by || '—'"/></td>
                                     </tr>
                                 </tbody>
@@ -249,12 +274,12 @@
                         </div>
 
                         <div t-if="state.detailTab === 'health'" class="pf-card">
-                            <div class="row g-2 mb-3">
+                            <div class="row g-2 mb-3" t-if="state.meta.can_health_log">
                                 <div class="col-md-2"><select class="pf-input" t-model="state.healthForm.appetite"><option value="normal">Normal Appetite</option><option value="reduced">Reduced</option><option value="none">Not Eating</option></select></div>
                                 <div class="col-md-2"><select class="pf-input" t-model="state.healthForm.activity_level"><option value="active">Active</option><option value="calm">Calm</option><option value="lethargic">Lethargic</option></select></div>
                                 <div class="col-md-4"><input type="text" class="pf-input" placeholder="Behaviour / symptoms observed..." t-model="state.healthForm.symptoms"/></div>
                                 <div class="col-md-2 d-flex align-items-center"><label class="pf-check-wrap pb-0"><input type="checkbox" t-model="state.healthForm.escalated_to_vet"/><span>Escalate to Vet</span></label></div>
-                                <div class="col-md-2"><button class="pf-btn-primary sm w-100" t-on-click="submitHealthLog">Log Update</button></div>
+                                <div class="col-md-2"><button class="pf-btn-primary sm w-100" t-att-disabled="state.saving" t-on-click="submitHealthLog">Log Update</button></div>
                             </div>
                             <div t-foreach="state.healthLogs" t-as="h" t-key="h.id" class="pcrm-msg mb-2">
                                 <div class="d-flex justify-content-between pf-tiny pf-muted"><strong><t t-esc="h.logged_by"/></strong><span><t t-esc="h.date"/></span></div>
@@ -264,9 +289,9 @@
                         </div>
 
                         <div t-if="state.detailTab === 'photos'" class="pf-card">
-                            <div class="d-flex gap-2 mb-3">
+                            <div class="d-flex gap-2 mb-3" t-if="state.meta.can_care &amp;&amp; bk.state !== 'cancelled'">
                                 <input type="text" class="pf-input" placeholder="Caption (e.g. Happy morning walk!)" t-model="state.photoCaption"/>
-                                <label class="pf-btn-primary sm mb-0 text-nowrap" style="cursor:pointer;">Upload Photo<input type="file" accept="image/*" hidden="hidden" t-on-change="onPhotoUpload"/></label>
+                                <label class="pf-btn-primary sm mb-0 text-nowrap" style="cursor:pointer;">Upload Photo<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden="hidden" t-on-change="onPhotoUpload"/></label>
                             </div>
                             <div class="row g-3">
                                 <div t-foreach="state.photos" t-as="ph" t-key="ph.id" class="col-md-3">
@@ -306,6 +331,7 @@
                             <div class="col-md-6"><label class="pf-label">Medication Instructions</label><textarea class="pf-input" rows="2" t-model="state.form.medication_instructions"/></div>
                             <div class="col-md-6"><label class="pf-label">Emergency Contact</label><input type="text" class="pf-input" t-model="state.form.emergency_contact"/></div>
                             <div class="col-md-6 d-flex align-items-end"><label class="pf-check-wrap" t-if="state.meta.is_manager"><input type="checkbox" t-model="state.form.advance_override"/><span>Manager Advance Override</span></label></div>
+                            <div class="col-md-12" t-if="state.meta.is_manager &amp;&amp; state.form.advance_override"><label class="pf-label">Override Reason</label><input type="text" class="pf-input" placeholder="Reason for waiving 50% advance..." t-model="state.form.advance_override_reason"/></div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-3">
                             <button class="pf-btn-outline sm" t-on-click="() => state.showBookingModal = false">Cancel</button>
