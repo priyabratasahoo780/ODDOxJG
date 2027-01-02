@@ -317,10 +317,10 @@ class PawcareGrooming(models.Model):
             if Appt is not None:
                 appt_domain = [
                     ('state', 'not in', ('cancelled', 'no_show')),
-                    ('appointment_datetime', '<', rec.end_datetime),
+                    ('start_datetime', '<', rec.end_datetime),
                     ('end_datetime', '>', rec.scheduled_datetime),
                     '|',
-                    ('groomer_id', '=', rec.groomer_id.id),
+                    ('staff_id', '=', rec.groomer_id.id),
                     ('room_id', '=', rec.bay_id.id),
                 ]
                 if rec.appointment_id:

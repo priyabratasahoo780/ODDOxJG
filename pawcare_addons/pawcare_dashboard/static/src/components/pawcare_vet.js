@@ -28,6 +28,13 @@ const COMPLAINT_TAGS = ["Fever", "Vomiting", "Skin Problem", "Loss of Appetite",
 
 const EMPTY_RX_LINE = () => ({ product_id: "", dosage: "", frequency: "", duration: "", route: "oral", instructions: "" });
 
+const toLocalISO = (d = new Date()) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+};
+
 export class PawcareVet extends Component {
     static template = "pawcare_dashboard.PawcareVet";
 
@@ -57,7 +64,7 @@ export class PawcareVet extends Component {
             user: { id: null, full_name: "Clinic Manager", role_label: "Clinic Manager" },
 
             // Page 1: Consultation Queue
-            qDate: new Date().toISOString().slice(0, 10),
+            qDate: toLocalISO(),
             qSearch: "",
             qVet: "all",
             qState: "all",
@@ -187,7 +194,7 @@ export class PawcareVet extends Component {
         this.state.qVet = "all";
         this.state.qState = "all";
         this.state.qPriority = "all";
-        this.state.qDate = new Date().toISOString().slice(0, 10);
+        this.state.qDate = toLocalISO();
         await this.loadQueue();
     }
 
@@ -249,7 +256,7 @@ export class PawcareVet extends Component {
             this.notification.add("Queue status updated.", { type: "success" });
             await this.loadQueue();
         } catch (err) {
-            this.notification.add(err.message || "Action not allowed.", { type: "danger" });
+            this.notification.add(err?.data?.message || err?.message || "Action not allowed.", { type: "danger" });
         }
     }
 
@@ -279,7 +286,7 @@ export class PawcareVet extends Component {
                 diagnoses: (c.diagnoses || []).map((d) => ({ ...d })),
             };
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load consultation workspace.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Could not load consultation workspace.";
         } finally {
             this.state.loading = false;
         }
@@ -311,7 +318,7 @@ export class PawcareVet extends Component {
                 this.notification.add(`Attached ${file.name}.`, { type: "success" });
                 await this.openWorkspace(this.state.ws.consultation.id);
             } catch (err) {
-                this.notification.add(err.message || "Upload failed.", { type: "danger" });
+                this.notification.add(err?.data?.message || err?.message || "Upload failed.", { type: "danger" });
             }
         };
         reader.readAsDataURL(file);
@@ -331,7 +338,7 @@ export class PawcareVet extends Component {
             this.notification.add(finalize ? "Consultation completed and locked." : "Consultation draft saved.", { type: "success" });
             await this.openWorkspace(this.state.ws.consultation.id);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not save consultation.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Could not save consultation.";
         } finally {
             this.state.saving = false;
         }
@@ -370,7 +377,7 @@ export class PawcareVet extends Component {
             if (typeof res.unread_alerts === "number") this.state.unreadAlerts = res.unread_alerts;
             if (res.user) this.state.user = res.user;
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load medical history.";
+            this.state.errorBanner = err?.data?.message || err?.message || "Could not load medical history.";
         } finally {
             this.state.loading = false;
         }
@@ -429,7 +436,7 @@ export class PawcareVet extends Component {
             this.notification.add(this.state.rxEditId ? "Prescription updated." : "Prescription created.", { type: "success" });
             await this.refreshHistory();
         } catch (err) {
-            this.notification.add(err.message || "Could not save prescription.", { type: "danger" });
+            this.notification.add(err?.data?.message || err?.message || "Could not save prescription.", { type: "danger" });
         }
     }
 

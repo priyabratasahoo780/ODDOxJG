@@ -124,7 +124,7 @@ class PawcareVaccinationService(models.AbstractModel):
         pets = self.env['pawcare.pet'].search([('active', '=', True)], order='name')
         vets = self.env['pawcare.staff'].search([('role', '=', 'vet'), ('active', '=', True)], order='name')
         schedules = self.env['pawcare.vaccine.schedule'].search([], order='species, name')
-        lots = self.env['stock.lot'].search([('product_id.is_pharmacy_product', '=', True)], order='name', limit=80)
+        lots = self.env['stock.lot'].sudo().search([('product_id.is_pharmacy_product', '=', True)], order='name', limit=80)
         return {
             'today': str(today),
             'can_administer': self._can_administer(),
@@ -322,7 +322,7 @@ class PawcareVaccinationService(models.AbstractModel):
 
         lot = False
         if lot_id:
-            lot = self.env['stock.lot'].browse(lot_id).exists()
+            lot = self.env['stock.lot'].sudo().browse(lot_id).exists()
             if not lot:
                 raise ValidationError(_('Selected inventory batch/lot was not found.'))
 
