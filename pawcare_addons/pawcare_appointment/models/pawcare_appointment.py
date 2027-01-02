@@ -243,12 +243,18 @@ class PawcareAppointment(models.Model):
                 raise UserError(_('Only a Clinic Manager can override scheduling policies.'))
         records = super().create(vals_list)
         records._sync_calendar_event()
+        for rec in records:
+            if rec.manager_override:
+                rec.message_post(body=_('Manager scheduling override applied by %s.', self.env.user.name))
         return records
 
     def write(self, vals):
         if vals.get('manager_override') and not self.env.user.has_group('pawcare_core.group_pawcare_manager'):
             raise UserError(_('Only a Clinic Manager can override scheduling policies.'))
         res = super().write(vals)
+        if vals.get('manager_override'):
+            for rec in self:
+                rec.message_post(body=_('Manager scheduling override applied by %s.', self.env.user.name))
         if any(k in vals for k in ('start_datetime', 'duration_minutes', 'pet_id', 'staff_id', 'room_id', 'state')):
             self._sync_calendar_event()
         return res

@@ -329,7 +329,11 @@ export class PawcareAppointments extends Component {
             return;
         }
         const headers = ["Appointment ID", "Pet", "Pet Parent", "Service", "Date", "Start", "End", "Staff", "Room", "Priority", "Status"];
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const esc = (v) => {
+            let s = String(v ?? "");
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
         const lines = [headers.join(",")];
         for (const r of rows) {
             lines.push([r.name, r.pet_name, r.partner_name, r.service_label, r.date_str, r.time_label, r.end_label, r.staff_name, r.room_name, r.priority_label, r.state_label].map(esc).join(","));

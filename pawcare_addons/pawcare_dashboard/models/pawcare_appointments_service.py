@@ -3,12 +3,33 @@ import re
 from datetime import date, datetime, timedelta
 import pytz
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import ValidationError, UserError, AccessError
 
 
 class PawcareAppointmentsService(models.AbstractModel):
     _name = 'pawcare.appointments.service'
     _description = 'PawCare Appointment Management 3-Page ORM Service'
+
+    def _check_internal_access(self):
+        user = self.env.user
+        if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')) or (not user.has_group('base.group_user') and not self.env.su):
+            raise AccessError(_('Only authorized internal PawCare staff can access appointments.'))
+
+    def _check_write_access(self):
+        self._check_internal_access()
+        user = self.env.user
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+            or user.has_group('pawcare_core.group_pawcare_groomer')
+        ):
+            raise AccessError(_('You do not have permission to create or modify appointments.'))
+
+    def _local_today(self):
+        return datetime.now(self._get_tz()).date()
 
     def _get_tz(self):
         return pytz.timezone(self.env.user.tz or 'Asia/Kolkata')
@@ -22,7 +43,10 @@ class PawcareAppointmentsService(models.AbstractModel):
 
     def _from_local_to_utc(self, date_str, time_str):
         tz = self._get_tz()
-        naive = datetime.strptime(f'{date_str} {time_str}', '%Y-%m-%d %H:%M')
+        try:
+            naive = datetime.strptime(f'{date_str} {time_str}', '%Y-%m-%d %H:%M')
+        except ValueError:
+            raise ValidationError(_('Invalid appointment date or time format.'))
         return tz.localize(naive).astimezone(pytz.utc).replace(tzinfo=None)
 
     def _serialize_appt(self, a):
@@ -73,6 +97,7 @@ class PawcareAppointmentsService(models.AbstractModel):
 
     @api.model
     def get_resources(self):
+        self._check_internal_access()
         staff = self.env['pawcare.staff'].search([('active', '=', True)], order='role, name')
         rooms = self.env['pawcare.room'].search([('active', '=', True)], order='room_type, name')
         pets = self.env['pawcare.pet'].search([('active', '=', True)], order='name')
@@ -97,9 +122,15 @@ class PawcareAppointmentsService(models.AbstractModel):
         if service_filter and service_filter != 'all':
             domain.append(('service_type', '=', service_filter))
         if staff_filter and staff_filter != 'all':
-            domain.append(('staff_id', '=', int(staff_filter)))
+            try:
+                domain.append(('staff_id', '=', int(staff_filter)))
+            except (ValueError, TypeError):
+                raise ValidationError(_('Invalid staff filter.'))
         if room_filter and room_filter != 'all':
-            domain.append(('room_id', '=', int(room_filter)))
+            try:
+                domain.append(('room_id', '=', int(room_filter)))
+            except (ValueError, TypeError):
+                raise ValidationError(_('Invalid room filter.'))
         if state_filter and state_filter != 'all':
             domain.append(('state', '=', state_filter))
         if priority_filter and priority_filter != 'all':
@@ -129,7 +160,8 @@ class PawcareAppointmentsService(models.AbstractModel):
         room_filter='all',
         state_filter='all',
     ):
-        anchor = fields.Date.from_string(anchor_date) if anchor_date else date.today()
+        self._check_internal_access()
+        anchor = fields.Date.from_string(anchor_date) if anchor_date else self._local_today()
         if view_mode == 'day':
             start_d, end_d = anchor, anchor
         elif view_mode == 'month':
@@ -187,8 +219,9 @@ class PawcareAppointmentsService(models.AbstractModel):
         page=1,
         page_size=10,
     ):
+        self._check_internal_access()
         Appt = self.env['pawcare.appointment']
-        today = date.today()
+        today = self._local_today()
         today_start = self._from_local_to_utc(str(today), '00:00')
         today_end = self._from_local_to_utc(str(today), '23:59')
 
@@ -240,6 +273,7 @@ class PawcareAppointmentsService(models.AbstractModel):
 
     @api.model
     def get_booking_detail(self, appt_id):
+        self._check_internal_access()
         appt = self.env['pawcare.appointment'].browse(int(appt_id)).exists()
         if not appt:
             raise UserError(_('Appointment not found.'))
@@ -265,6 +299,7 @@ class PawcareAppointmentsService(models.AbstractModel):
 
     @api.model
     def check_availability(self, date_str, start_time, duration_minutes, service_type, staff_id=False, room_id=False, exclude_id=False):
+        self._check_internal_access()
         if not date_str or not start_time:
             return {'ok': True, 'conflicts': [], 'alternatives': []}
         duration = max(int(duration_minutes or 20), 5)
@@ -293,6 +328,7 @@ class PawcareAppointmentsService(models.AbstractModel):
 
     @api.model
     def save_appointment(self, vals, appt_id=False):
+        self._check_write_access()
         pet_id = int(vals.get('pet_id') or 0)
         staff_id = int(vals.get('staff_id') or 0)
         room_id = int(vals.get('room_id') or 0)
@@ -348,6 +384,7 @@ class PawcareAppointmentsService(models.AbstractModel):
 
     @api.model
     def transition_state(self, appt_id, target_state):
+        self._check_write_access()
         rec = self.env['pawcare.appointment'].browse(int(appt_id)).exists()
         if not rec:
             raise UserError(_('Appointment not found.'))
@@ -361,6 +398,8 @@ class PawcareAppointmentsService(models.AbstractModel):
             rec.action_complete()
         elif target_state == 'cancelled':
             rec.action_cancel()
+        elif target_state == 'no_show':
+            rec.action_no_show()
         else:
             raise ValidationError(_('Invalid appointment status transition.'))
         return {'ok': True, 'appt': self._serialize_appt(rec)}
