@@ -226,12 +226,20 @@ class PawcareAuthController(http.Controller):
                     selected_role=selected_role,
                 )
 
-            if remember:
-                request.session.lifetime = 60 * 60 * 24 * 14  # 14 days
-
             AuthLog.log_event('login_success', login, ip, user_id=uid, notes=f'role={actual_role}; via /pawcare/login')
             target = pawcare_safe_redirect_url(raw_next, user=user) or user.pawcare_get_landing_url()
-            return request.redirect(target)
+            response = request.redirect(target)
+            if remember:
+                # Odoo 19 Session has no .lifetime attribute; persist cookie securely on response
+                response.set_cookie(
+                    'session_id',
+                    request.session.sid,
+                    max_age=60 * 60 * 24 * 14,  # 14 days
+                    httponly=True,
+                    samesite='Lax',
+                    secure=request.httprequest.is_secure,
+                )
+            return response
         except AccessDenied:
             AuthLog.log_event('login_failed', login, ip, notes='Invalid credentials or inactive account')
             return self._render_login(
