@@ -133,6 +133,30 @@ $pc-muted: #77716B;
 .o_main_navbar {
     background: linear-gradient(90deg, #E96A12 0%, #FF861B 100%) !important;
     border-bottom: 1px solid #D95F0B !important;
+
+    .o_menu_sections,
+    .o_menu_sections .o_nav_entry,
+    .o_menu_sections .dropdown-toggle,
+    .o_menu_brand,
+    .o_menu_systray {
+        background: transparent !important;
+        background-color: transparent !important;
+    }
+
+    .o_menu_sections .o_nav_entry:hover,
+    .o_menu_sections .dropdown-toggle:hover,
+    .o_menu_sections .show > .dropdown-toggle {
+        background: rgba(255, 255, 255, 0.16) !important;
+    }
+}
+
+// Hide Odoo's native top navbar on all custom PawCare full-screen ERP pages
+.o_web_client:has(.o_pc_sidebar) > .o_navbar,
+.o_web_client:has(.o_pc_sidebar) .o_main_navbar {
+    display: none !important;
+}
+.o_web_client:has(.o_pc_sidebar) > .o_action_manager {
+    height: 100vh !important;
 }
 
 .o_web_client {
