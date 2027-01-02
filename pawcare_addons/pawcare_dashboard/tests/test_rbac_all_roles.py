@@ -215,7 +215,7 @@ class TestPawcareRbacAllRoles(TransactionCase):
             self.assertEqual(d['role_key'], rk)
             self.assertEqual(set(d['allowed_nav']), expected_nav[rk], f'Nav mismatch for {rk}')
             if rk not in ('admin', 'manager'):
-                self.assertTrue(len(d['role_dashboard']['kpis']) == 4, f'Missing role KPIs for {rk}')
+                self.assertTrue(len(d['role_dashboard']['kpis']) == 6, f'Missing 6 role KPIs for {rk}')
                 self.assertEqual(d['kpis']['todays_revenue'], 0)
             # Global search isolation
             hits_med = self.env['pawcare.dashboard.service'].with_user(u).global_search('Amox')

@@ -138,7 +138,8 @@
 
                     <!-- ==================== ROLE-SPECIFIC DASHBOARD (NON-ADMIN ROLES) ==================== -->
                     <t t-if="state.data.role_key !== 'admin' &amp;&amp; state.data.role_key !== 'manager'">
-                        <section class="pc-kpi-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+                        <!-- 6 Interactive Role KPI Cards -->
+                        <section class="pc-kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
                             <div class="pc-kpi-card" t-foreach="state.data.role_dashboard.kpis" t-as="kpi" t-key="kpi.label"
                                  t-on-click="() => this.openClientTag(kpi.tag, kpi.label)">
                                 <div class="pc-kpi-icon"><i t-attf-class="fa #{kpi.icon}"/></div>
@@ -149,22 +150,112 @@
                             </div>
                         </section>
 
-                        <section style="display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:18px;">
+                        <!-- CARETAKER SPECIAL: Visual Kennel Grid + Daily Care Checklist Progress -->
+                        <section t-if="state.data.role_key === 'caretaker'" style="display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-top:18px;">
                             <div class="pc-card">
                                 <div class="pc-card-head">
-                                    <div class="pc-card-title"><i class="fa fa-list-ul"/><span><t t-esc="state.data.role_dashboard.items_title"/></span></div>
+                                    <div class="pc-card-title"><i class="fa fa-home"/><span>Assigned Kennel Board</span></div>
+                                    <button class="pc-link-btn" t-on-click="() => this.openClientTag('pawcare_dashboard.boarding', 'Kennel Board')">Open Board →</button>
                                 </div>
-                                <div class="pc-appt-list" t-if="state.data.role_dashboard.items.length">
-                                    <div class="pc-appt-row" t-foreach="state.data.role_dashboard.items" t-as="it" t-key="it.title + '-' + it.sub"
-                                         t-on-click="() => this.openClientTag(it.tag, it.title)">
-                                        <div class="pc-appt-pet">
-                                            <strong><t t-esc="it.title"/></strong>
-                                            <span><t t-esc="it.sub"/></span>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(135px, 1fr));gap:10px;">
+                                    <div t-foreach="state.data.role_dashboard.kennel_grid" t-as="kg" t-key="kg.name"
+                                         t-on-click="() => this.openClientTag('pawcare_dashboard.boarding', 'Kennel Board')"
+                                         t-attf-style="cursor:pointer;border:1px solid #F5DCC5;border-radius:12px;padding:10px;background:#{kg.status_key === 'occupied' ? '#FFF0DF' : (kg.status_key === 'available' ? '#F0FDF4' : '#FEF3C7')};">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <strong style="font-size:13px;color:#24212B;"><t t-esc="kg.name"/></strong>
+                                            <span style="font-size:10px;font-weight:700;color:#E96A12;"><t t-esc="kg.status"/></span>
                                         </div>
-                                        <div class="pc-time-pill ms-auto"><t t-esc="it.badge"/></div>
+                                        <div class="small fw-semibold" style="color:#24212B;"><t t-esc="kg.pet_name"/></div>
+                                        <div t-if="kg.check_out" style="font-size:10.5px;color:#77716B;">Out: <t t-esc="kg.check_out"/></div>
                                     </div>
                                 </div>
-                                <p t-else="" class="text-muted small my-auto py-4 text-center">No active items assigned right now.</p>
+                            </div>
+                            <div class="d-flex flex-column gap-3">
+                                <div class="pc-card">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-tasks"/><span>Daily Care Checklist</span></div>
+                                    </div>
+                                    <div class="d-flex flex-column gap-2">
+                                        <div t-foreach="state.data.role_dashboard.care_slots" t-as="cs" t-key="cs.slot">
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <span class="fw-semibold" style="color:#24212B;"><t t-esc="cs.slot"/></span>
+                                                <span style="color:#E96A12;font-weight:700;"><t t-esc="cs.done"/>/<t t-esc="cs.total"/></span>
+                                            </div>
+                                            <div class="pc-mini-bar" style="height:7px;">
+                                                <div class="pc-mini-bar-fill" t-attf-style="width: #{cs.pct}%;"/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="pc-card">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-bolt"/><span>Quick Actions</span></div>
+                                    </div>
+                                    <div class="pc-quick-grid">
+                                        <button t-foreach="state.data.role_dashboard.quick_actions" t-as="qa" t-key="qa.label"
+                                                class="pc-quick-btn" t-on-click="() => this.openClientTag(qa.tag, qa.label)">
+                                            <i t-attf-class="fa #{qa.icon}"/>
+                                            <span><t t-esc="qa.label"/></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- FRONT DESK / VET / GROOMER / PHARMACIST: Primary Table + Secondary Panels -->
+                        <section t-else="" style="display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-top:18px;">
+                            <div class="d-flex flex-column gap-3">
+                                <div class="pc-card">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-list-ul"/><span><t t-esc="state.data.role_dashboard.primary_title"/></span></div>
+                                    </div>
+                                    <div t-if="state.data.role_dashboard.primary_rows.length" class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0" style="font-size:12.5px;">
+                                            <tbody>
+                                                <tr t-foreach="state.data.role_dashboard.primary_rows" t-as="row" t-key="row.col1 + '-' + row.col2"
+                                                    style="cursor:pointer;" t-on-click="() => this.openClientTag(row.tag, row.col2)">
+                                                    <td class="fw-bold" style="color:#E96A12;white-space:nowrap;"><t t-esc="row.col1"/></td>
+                                                    <td class="fw-semibold" style="color:#24212B;"><t t-esc="row.col2"/></td>
+                                                    <td class="text-muted"><t t-esc="row.col3"/></td>
+                                                    <td class="text-muted"><t t-esc="row.col4"/></td>
+                                                    <td class="text-muted small"><t t-esc="row.col5"/></td>
+                                                    <td class="text-end"><span class="pc-time-pill"><t t-esc="row.badge"/></span></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p t-else="" class="text-muted small my-auto py-4 text-center">No active records scheduled right now.</p>
+                                </div>
+
+                                <div class="pc-card" t-if="state.data.role_dashboard.extra_stats.length">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-check-circle-o"/><span>Live Booking Availability</span></div>
+                                    </div>
+                                    <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
+                                        <div t-foreach="state.data.role_dashboard.extra_stats" t-as="es" t-key="es.label"
+                                             style="background:#FFF8F0;border:1px solid #F5DCC5;border-radius:12px;padding:12px;text-align:center;">
+                                            <i t-attf-class="fa #{es.icon} mb-1" style="color:#FF861B;font-size:18px;"/>
+                                            <div class="fw-bold" style="font-size:20px;color:#24212B;"><t t-esc="es.value"/></div>
+                                            <div style="font-size:11.5px;color:#77716B;"><t t-esc="es.label"/></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pc-card" t-if="state.data.role_dashboard.tertiary_rows.length">
+                                    <div class="pc-card-head">
+                                        <div class="pc-card-title"><i class="fa fa-exclamation-triangle"/><span><t t-esc="state.data.role_dashboard.tertiary_title"/></span></div>
+                                    </div>
+                                    <div class="pc-appt-list">
+                                        <div class="pc-appt-row" t-foreach="state.data.role_dashboard.tertiary_rows" t-as="tr" t-key="tr.title + '-' + tr.sub"
+                                             t-on-click="() => this.openClientTag(tr.tag, tr.title)">
+                                            <div class="pc-appt-pet">
+                                                <strong><t t-esc="tr.title"/></strong>
+                                                <span><t t-esc="tr.sub"/></span>
+                                            </div>
+                                            <div class="pc-time-pill ms-auto"><t t-esc="tr.badge"/></div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="d-flex flex-column gap-3">
@@ -181,17 +272,36 @@
                                     </div>
                                 </div>
 
-                                <div class="pc-card" t-if="state.data.important_alerts.length">
+                                <div class="pc-card" t-if="state.data.role_dashboard.secondary_rows.length">
                                     <div class="pc-card-head">
-                                        <div class="pc-card-title"><i class="fa fa-bell"/><span>Alerts</span></div>
+                                        <div class="pc-card-title"><i class="fa fa-bell"/><span><t t-esc="state.data.role_dashboard.secondary_title"/></span></div>
                                     </div>
-                                    <div class="pc-feed-list">
-                                        <div class="pc-feed-row" t-foreach="state.data.important_alerts" t-as="al" t-key="al.text"
-                                             t-on-click="() => this.openAction(al.model, 'Alerts', al.domain)">
-                                            <div t-attf-class="pc-feed-icon #{al.severity}"><i t-attf-class="fa #{al.icon}"/></div>
-                                            <div class="pc-feed-text"><t t-esc="al.text"/></div>
+                                    <div class="pc-appt-list">
+                                        <div class="pc-appt-row" t-foreach="state.data.role_dashboard.secondary_rows" t-as="sr" t-key="sr.title + '-' + sr.sub"
+                                             t-on-click="() => this.openClientTag(sr.tag, sr.title)">
+                                            <div class="pc-appt-pet">
+                                                <strong><t t-esc="sr.title"/></strong>
+                                                <span><t t-esc="sr.sub"/></span>
+                                            </div>
+                                            <div class="pc-time-pill ms-auto"><t t-esc="sr.badge"/></div>
                                         </div>
                                     </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section t-if="state.data.role_key === 'caretaker' &amp;&amp; state.data.role_dashboard.secondary_rows.length" class="pc-card mt-3">
+                            <div class="pc-card-head">
+                                <div class="pc-card-title"><i class="fa fa-paw"/><span><t t-esc="state.data.role_dashboard.secondary_title"/></span></div>
+                            </div>
+                            <div class="pc-appt-list">
+                                <div class="pc-appt-row" t-foreach="state.data.role_dashboard.secondary_rows" t-as="sr" t-key="sr.title + '-' + sr.sub"
+                                     t-on-click="() => this.openClientTag(sr.tag, sr.title)">
+                                    <div class="pc-appt-pet">
+                                        <strong><t t-esc="sr.title"/></strong>
+                                        <span><t t-esc="sr.sub"/></span>
+                                    </div>
+                                    <div class="pc-time-pill ms-auto"><t t-esc="sr.badge"/></div>
                                 </div>
                             </div>
                         </section>
@@ -250,6 +360,38 @@
                                 <div class="pc-kpi-val"><t t-esc="state.data.kpis.new_enquiries"/></div>
                                 <div class="pc-kpi-lbl">New Enquiries</div>
                                 <div class="pc-kpi-trend">↑ +<t t-esc="state.data.kpis.enquiries_trend_pct"/>%</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Extra Admin Executive KPI Strip -->
+                    <section style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:14px;margin-bottom:18px;">
+                        <div class="pc-kpi-card" t-on-click="() => this.openClientTag('pawcare_dashboard.pet_parents', 'Pet Parents')">
+                            <div class="pc-kpi-icon"><i class="fa fa-users"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.total_parents"/></div>
+                                <div class="pc-kpi-lbl">Total Pet Parents</div>
+                            </div>
+                        </div>
+                        <div class="pc-kpi-card" t-on-click="() => this.openClientTag('pawcare_dashboard.billing', 'Billing &amp; Payments')">
+                            <div class="pc-kpi-icon"><i class="fa fa-exclamation-circle"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="formatINR(state.data.kpis.outstanding_payments)"/></div>
+                                <div class="pc-kpi-lbl">Outstanding Payments</div>
+                            </div>
+                        </div>
+                        <div class="pc-kpi-card" t-on-click="() => this.openClientTag('pawcare_dashboard.boarding', 'Boarding &amp; Kennels')">
+                            <div class="pc-kpi-icon"><i class="fa fa-home"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.active_boarding"/></div>
+                                <div class="pc-kpi-lbl">Active Boarding</div>
+                            </div>
+                        </div>
+                        <div class="pc-kpi-card" t-on-click="() => this.openClientTag('pawcare_dashboard.memberships', 'Packages &amp; Memberships')">
+                            <div class="pc-kpi-icon"><i class="fa fa-id-card-o"/></div>
+                            <div class="pc-kpi-body">
+                                <div class="pc-kpi-val"><t t-esc="state.data.kpis.active_memberships"/></div>
+                                <div class="pc-kpi-lbl">Active Memberships</div>
                             </div>
                         </div>
                     </section>
