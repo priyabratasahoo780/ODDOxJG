@@ -323,6 +323,10 @@ class PawcarePetsService(models.AbstractModel):
             clean_vals['image_1920'] = False
 
         Pet = self.env['pawcare.pet'].with_context(active_test=False)
+        # Only Veterinarians and Clinic Managers/Admins may edit clinical medical fields
+        if not self._can_view_medical():
+            for restricted in ('blood_group', 'allergies', 'medical_conditions'):
+                clean_vals.pop(restricted, None)
         if pet_id:
             pet = Pet.browse(int(pet_id)).exists()
             if not pet:
@@ -335,7 +339,13 @@ class PawcarePetsService(models.AbstractModel):
 
     @api.model
     def toggle_archive_pet(self, pet_id):
-        self._check_write_access()
+        user = self.env.user
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+        ):
+            raise AccessError(_('Only Clinic Managers or Administrators can archive or restore pet profiles.'))
         pet = self.env['pawcare.pet'].with_context(active_test=False).browse(int(pet_id)).exists()
         if not pet:
             raise UserError(_('Pet record not found.'))

@@ -3,6 +3,7 @@
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { Component, useState, onWillStart } from "@odoo/owl";
+import { filterNavForUser } from "./pawcare_rbac";
 
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
@@ -113,6 +114,7 @@ export class PawcarePets extends Component {
         });
 
         onWillStart(async () => {
+            this.navItems = await filterNavForUser(this.orm, NAV_ITEMS);
             if (initPage === "detail" && initPetId) {
                 await this.openDetail(initPetId);
             } else if (initPage === "form") {

@@ -59,6 +59,17 @@
                     </div>
                 </header>
 
+                <!-- Access Denied Screen -->
+                <div t-if="state.accessDenied" class="pp-table-card p-5 text-center my-4">
+                    <div style="width:64px;height:64px;border-radius:18px;background:#FFE0BF;color:#E96A12;display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:14px;">
+                        <i class="fa fa-lock"/>
+                    </div>
+                    <h3 class="fw-bold mb-2" style="color:#24212B;">Access Denied</h3>
+                    <p class="text-muted mb-3"><t t-esc="state.errorMessage || 'Only Administrators or Clinic Managers can access Clinic Settings.'"/></p>
+                    <button type="button" class="pp-btn-primary" t-on-click="() => this.onNavClick({ id: 'dashboard', clientAction: 'pawcare_dashboard.main_dashboard', label: 'Dashboard' })">Back to Dashboard</button>
+                </div>
+
+                <t t-else="">
                 <div t-if="state.errorMessage" class="alert alert-danger rounded-3 mb-3">
                     <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/>
                 </div>
@@ -202,6 +213,7 @@
                             <i class="fa fa-check me-1"/> <t t-esc="state.saving ? 'Saving...' : 'Save Settings'"/>
                         </button>
                     </div>
+                </t>
                 </t>
             </main>
         </div>

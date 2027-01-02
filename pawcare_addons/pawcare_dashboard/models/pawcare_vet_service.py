@@ -206,7 +206,7 @@ class PawcareVetService(models.AbstractModel):
             return {'ok': True}
         if action_type == 'start':
             if not self._can_edit_clinical():
-                raise UserError(_('Only authorized Veterinarians can start a clinical consultation.'))
+                raise AccessError(_('Only authorized Veterinarians can start a clinical consultation.'))
             Cons = self.env['pawcare.consultation']
             cons = Cons.search([('appointment_id', '=', appt.id)], limit=1)
             if not cons:

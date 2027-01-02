@@ -3,6 +3,7 @@
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { Component, useState, onWillStart } from "@odoo/owl";
+import { filterNavForUser } from "./pawcare_rbac";
 
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
@@ -51,9 +52,12 @@ export class PawcareStaff extends Component {
         this.state = useState({
             loading: true,
             saving: false,
+            accessDenied: false,
             errorMessage: "",
             mobileMenuOpen: false,
+            activeTab: "staff",
             canManage: false,
+            isAdmin: false,
             search: "",
             roleFilter: "all",
             statusFilter: "active",
@@ -63,12 +67,17 @@ export class PawcareStaff extends Component {
             kpis: { total_staff: 0, vets: 0, groomers: 0, available_now: 0 },
             rows: [],
             users: [],
+            roleOptions: [],
+            roleDrafts: {},
+            auditLogs: [],
+            auditLoading: false,
             showModal: false,
             form: EMPTY_FORM(),
             formError: "",
         });
 
         onWillStart(async () => {
+            this.navItems = await filterNavForUser(this.orm, NAV_ITEMS);
             await this.loadList();
         });
     }
@@ -81,7 +90,7 @@ export class PawcareStaff extends Component {
     roleBadgeCls(role) {
         if (role === "vet") return "pp-pill-green";
         if (role === "groomer") return "pvet-pill-soft-orange";
-        if (role === "manager") return "pvet-pill-solid-orange";
+        if (role === "manager" || role === "admin") return "pvet-pill-solid-orange";
         return "pp-pill-amber";
     }
 
@@ -102,18 +111,23 @@ export class PawcareStaff extends Component {
             this.action.doAction({ type: "ir.actions.client", tag: item.clientAction, name: item.label });
             return;
         }
-        this.action.doAction({
-            type: "ir.actions.act_window",
-            name: item.label,
-            res_model: item.model,
-            views: item.viewModes || [[false, "list"], [false, "form"]],
-            context: item.ctx || {},
-        });
+    }
+
+    goDashboard() {
+        this.action.doAction({ type: "ir.actions.client", tag: "pawcare_dashboard.main_dashboard", name: "Dashboard" });
+    }
+
+    async switchTab(tab) {
+        this.state.activeTab = tab;
+        if (tab === "audit") {
+            await this.loadAuditLogs();
+        }
     }
 
     async loadList() {
         this.state.loading = true;
         this.state.errorMessage = "";
+        this.state.accessDenied = false;
         try {
             const res = await this.orm.call("pawcare.admin.service", "get_staff_list", [
                 this.state.search,
@@ -121,16 +135,38 @@ export class PawcareStaff extends Component {
                 this.state.statusFilter,
             ]);
             this.state.canManage = res.can_manage;
+            this.state.isAdmin = res.is_admin;
             this.state.kpis = res.kpis;
             this.state.rows = res.rows;
             this.state.users = res.users || [];
+            this.state.roleOptions = res.role_options || [];
+            const drafts = {};
+            for (const u of this.state.users) {
+                drafts[u.id] = u.role_key;
+            }
+            this.state.roleDrafts = drafts;
             this.state.todayLabel = res.today_label || "";
             this.state.unreadAlerts = res.unread_alerts || 0;
             if (res.user) this.state.user = res.user;
         } catch (err) {
-            this.state.errorMessage = err?.data?.message || err?.message || "Could not load staff directory.";
+            const msg = err?.data?.message || err?.message || "Could not load staff directory.";
+            if (msg.toLowerCase().includes("access denied") || msg.toLowerCase().includes("only administrators")) {
+                this.state.accessDenied = true;
+            }
+            this.state.errorMessage = msg;
         } finally {
             this.state.loading = false;
+        }
+    }
+
+    async loadAuditLogs() {
+        this.state.auditLoading = true;
+        try {
+            this.state.auditLogs = await this.orm.call("pawcare.admin.service", "get_audit_logs", [80, "all"]);
+        } catch (err) {
+            this.notification.add(err?.data?.message || err?.message || "Could not load audit logs.", { type: "danger" });
+        } finally {
+            this.state.auditLoading = false;
         }
     }
 
@@ -210,6 +246,42 @@ export class PawcareStaff extends Component {
             const res = await this.orm.call("pawcare.admin.service", "archive_or_restore_staff", [row.id]);
             this.notification.add(
                 res.active ? `${row.name} restored.` : `${row.name} archived.`,
+                { type: res.active ? "success" : "warning" }
+            );
+            await this.loadList();
+        } catch (err) {
+            this.notification.add(err?.data?.message || err?.message || "Action denied.", { type: "danger" });
+        }
+    }
+
+    onRoleDraftChange(userId, ev) {
+        this.state.roleDrafts[userId] = ev.target.value;
+    }
+
+    async applyUserRole(u) {
+        const newRole = this.state.roleDrafts[u.id];
+        if (!newRole || newRole === u.role_key) return;
+        try {
+            await this.orm.call("pawcare.admin.service", "update_user_role", [
+                u.id,
+                newRole,
+                "Changed by " + this.state.user.full_name,
+            ]);
+            this.notification.add(`Role updated for ${u.login}. Previous sessions invalidated.`, { type: "success" });
+            await this.loadList();
+        } catch (err) {
+            this.notification.add(err?.data?.message || err?.message || "Role update denied.", { type: "danger" });
+        }
+    }
+
+    async toggleUserActive(u) {
+        try {
+            const res = await this.orm.call("pawcare.admin.service", "toggle_user_active", [
+                u.id,
+                "Toggled by " + this.state.user.full_name,
+            ]);
+            this.notification.add(
+                res.active ? `${u.login} activated.` : `${u.login} deactivated & sessions revoked.`,
                 { type: res.active ? "success" : "warning" }
             );
             await this.loadList();

@@ -35,6 +35,7 @@
             'pawcare_dashboard/static/src/scss/pawcare_billing.scss',
             'pawcare_dashboard/static/src/scss/pawcare_reports.scss',
             'pawcare_dashboard/static/src/scss/pawcare_docs.scss',
+            'pawcare_dashboard/static/src/components/pawcare_rbac.js',
             'pawcare_dashboard/static/src/components/pawcare_dashboard.js',
             'pawcare_dashboard/static/src/components/pawcare_dashboard.xml',
             'pawcare_dashboard/static/src/components/pawcare_parents.js',

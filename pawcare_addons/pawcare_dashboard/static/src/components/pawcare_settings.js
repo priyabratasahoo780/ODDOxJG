@@ -3,6 +3,7 @@
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { Component, useState, onWillStart } from "@odoo/owl";
+import { filterNavForUser } from "./pawcare_rbac";
 
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
@@ -37,6 +38,7 @@ export class PawcareSettings extends Component {
         this.state = useState({
             loading: true,
             saving: false,
+            accessDenied: false,
             errorMessage: "",
             mobileMenuOpen: false,
             canManage: false,
@@ -60,6 +62,7 @@ export class PawcareSettings extends Component {
         });
 
         onWillStart(async () => {
+            this.navItems = await filterNavForUser(this.orm, NAV_ITEMS);
             await this.loadSettings();
         });
     }
@@ -85,6 +88,7 @@ export class PawcareSettings extends Component {
     async loadSettings() {
         this.state.loading = true;
         this.state.errorMessage = "";
+        this.state.accessDenied = false;
         try {
             const res = await this.orm.call("pawcare.admin.service", "get_settings", []);
             this.state.canManage = res.can_manage;
@@ -96,7 +100,11 @@ export class PawcareSettings extends Component {
             this.state.unreadAlerts = res.unread_alerts || 0;
             if (res.user) this.state.user = res.user;
         } catch (err) {
-            this.state.errorMessage = err?.data?.message || err?.message || "Could not load clinic settings.";
+            const msg = err?.data?.message || err?.message || "Could not load clinic settings.";
+            if (msg.toLowerCase().includes("access denied") || msg.toLowerCase().includes("only administrators")) {
+                this.state.accessDenied = true;
+            }
+            this.state.errorMessage = msg;
         } finally {
             this.state.loading = false;
         }

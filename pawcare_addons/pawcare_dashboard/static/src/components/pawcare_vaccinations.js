@@ -3,6 +3,7 @@
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { Component, useState, onWillStart } from "@odoo/owl";
+import { filterNavForUser } from "./pawcare_rbac";
 
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
@@ -120,6 +121,7 @@ export class PawcareVaccinations extends Component {
         });
 
         onWillStart(async () => {
+            this.navItems = await filterNavForUser(this.orm, NAV_ITEMS);
             await this.loadCurrent();
         });
     }

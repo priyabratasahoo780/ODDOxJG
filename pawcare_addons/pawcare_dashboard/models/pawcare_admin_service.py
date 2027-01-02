@@ -6,10 +6,33 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 _ALLOWED_ROLES = ('vet', 'groomer', 'caretaker', 'front_desk', 'pharmacy', 'manager')
 
+_USER_ROLE_GROUPS = {
+    'admin': 'pawcare_core.group_pawcare_admin',
+    'manager': 'pawcare_core.group_pawcare_manager',
+    'front_desk': 'pawcare_core.group_pawcare_front_desk',
+    'vet': 'pawcare_core.group_pawcare_vet',
+    'groomer': 'pawcare_core.group_pawcare_groomer',
+    'caretaker': 'pawcare_core.group_pawcare_caretaker',
+    'pharmacy': 'pawcare_core.group_pawcare_pharmacy',
+}
+
+_ROLE_LABELS = {
+    'admin': 'System Administrator',
+    'manager': 'Clinic Manager',
+    'front_desk': 'Front Desk Staff',
+    'vet': 'Veterinarian',
+    'groomer': 'Groomer',
+    'caretaker': 'Boarding Caretaker',
+    'pharmacy': 'Pharmacy Staff',
+}
+
 
 class PawcareAdminService(models.AbstractModel):
     _name = 'pawcare.admin.service'
-    _description = 'PawCare Staff Management & Settings ORM Service'
+    _description = 'PawCare Staff Management, RBAC & Clinic Settings ORM Service'
+
+    def _is_admin(self):
+        return self.env.su or self.env.user.has_group('pawcare_core.group_pawcare_admin')
 
     def _is_manager(self):
         u = self.env.user
@@ -19,44 +42,40 @@ class PawcareAdminService(models.AbstractModel):
             or u.has_group('pawcare_core.group_pawcare_manager')
         )
 
-    def _check_internal(self):
+    def _check_manager(self):
         u = self.env.user
         if u._is_public() or (u.has_group('base.group_portal') and not u.has_group('base.group_user')):
             raise AccessError(_('Portal or public users cannot access PawCare Staff Management or Settings.'))
-        if not u.has_group('base.group_user') and not self.env.su:
-            raise AccessError(_('Authorized internal PawCare staff access required.'))
-
-    def _check_manager(self):
-        self._check_internal()
         if not self._is_manager():
-            raise AccessError(_('Only Clinic Managers or Administrators can modify staff or clinic settings.'))
+            raise AccessError(_('Access denied. Only Administrators or Clinic Managers can access Staff Management or Settings.'))
+
+    def _detect_role_key(self, user):
+        for key in ('admin', 'manager', 'vet', 'groomer', 'caretaker', 'pharmacy', 'front_desk'):
+            if user.has_group(_USER_ROLE_GROUPS[key]):
+                return key
+        return 'front_desk'
 
     def _get_role_label(self, user):
-        if user.has_group('pawcare_core.group_pawcare_admin'):
-            return 'System Administrator'
-        if user.has_group('pawcare_core.group_pawcare_manager'):
-            return 'Clinic Manager'
-        if user.has_group('pawcare_core.group_pawcare_vet'):
-            return 'Veterinarian'
-        if user.has_group('pawcare_core.group_pawcare_groomer'):
-            return 'Groomer'
-        if user.has_group('pawcare_core.group_pawcare_caretaker'):
-            return 'Boarding Caretaker'
-        if user.has_group('pawcare_core.group_pawcare_pharmacy'):
-            return 'Pharmacy Staff'
-        return 'Front Desk Staff'
+        return _ROLE_LABELS.get(self._detect_role_key(user), 'Front Desk Staff')
+
+    def _audit(self, event_type, summary, target_model='', target_res_id=0, target_name='', old_value='', new_value='', reason=''):
+        if 'pawcare.audit.log' in self.env:
+            self.env['pawcare.audit.log'].log_event(
+                event_type,
+                summary=summary,
+                target_model=target_model,
+                target_res_id=target_res_id,
+                target_name=target_name,
+                old_value=old_value,
+                new_value=new_value,
+                reason=reason,
+            )
 
     def _topbar_meta(self):
         u = self.env.user
         tz = pytz.timezone(u.tz or 'Asia/Kolkata')
         today = datetime.now(tz).date()
-        can_vac = (
-            u.has_group('pawcare_core.group_pawcare_admin')
-            or u.has_group('pawcare_core.group_pawcare_manager')
-            or u.has_group('pawcare_core.group_pawcare_front_desk')
-            or u.has_group('pawcare_core.group_pawcare_vet')
-        )
-        alerts = self.env['pawcare.vaccination'].sudo().search_count([('state', 'in', ('overdue', 'due_today'))]) if can_vac else 0
+        alerts = self.env['pawcare.vaccination'].sudo().search_count([('state', 'in', ('overdue', 'due_today'))])
         return {
             'today_label': today.strftime('%a, %b %d, %Y'),
             'unread_alerts': alerts,
@@ -67,7 +86,7 @@ class PawcareAdminService(models.AbstractModel):
             },
         }
 
-    # ==================== STAFF MANAGEMENT ====================
+    # ==================== STAFF MANAGEMENT (ADMIN / MANAGER ONLY) ====================
     def _serialize_staff(self, s):
         role_map = dict(s._fields['role'].selection)
         return {
@@ -89,7 +108,7 @@ class PawcareAdminService(models.AbstractModel):
 
     @api.model
     def get_staff_list(self, search='', role_filter='all', status_filter='active'):
-        self._check_internal()
+        self._check_manager()
         Staff = self.env['pawcare.staff'].sudo().with_context(active_test=False)
         all_staff = Staff.search([])
         active_staff = all_staff.filtered(lambda s: s.active)
@@ -122,15 +141,30 @@ class PawcareAdminService(models.AbstractModel):
             ))
 
         internal_users = []
-        if self._is_manager():
-            for u in self.env['res.users'].sudo().search([('share', '=', False), ('active', '=', True)], order='name'):
-                internal_users.append({'id': u.id, 'name': f'{u.name} ({u.login})'})
+        for u in self.env['res.users'].sudo().with_context(active_test=False).search([('share', '=', False)], order='name'):
+            rk = self._detect_role_key(u)
+            internal_users.append({
+                'id': u.id,
+                'name': f'{u.name} ({u.login})',
+                'full_name': u.name,
+                'login': u.login,
+                'role_key': rk,
+                'role_label': _ROLE_LABELS.get(rk, rk),
+                'active': bool(u.active),
+                'is_self': u.id == self.env.user.id,
+            })
 
         res = {
-            'can_manage': self._is_manager(),
+            'can_manage': True,
+            'is_admin': self._is_admin(),
             'kpis': kpis,
             'rows': [self._serialize_staff(s) for s in recs],
             'users': internal_users,
+            'role_options': [
+                {'key': k, 'label': _ROLE_LABELS[k]}
+                for k in ('front_desk', 'vet', 'groomer', 'caretaker', 'pharmacy', 'manager', 'admin')
+                if k != 'admin' or self._is_admin()
+            ],
         }
         res.update(self._topbar_meta())
         return res
@@ -166,9 +200,27 @@ class PawcareAdminService(models.AbstractModel):
             rec = Staff.browse(int(staff_id)).exists()
             if not rec:
                 raise UserError(_('Staff record not found.'))
+            old_role = rec.role
             rec.write(clean)
+            self._audit(
+                'staff_updated',
+                summary=f'Updated staff profile {rec.name}',
+                target_model='pawcare.staff',
+                target_res_id=rec.id,
+                target_name=rec.name,
+                old_value=old_role or '',
+                new_value=role,
+            )
         else:
             rec = Staff.create(clean)
+            self._audit(
+                'staff_created',
+                summary=f'Created staff profile {rec.name} ({role})',
+                target_model='pawcare.staff',
+                target_res_id=rec.id,
+                target_name=rec.name,
+                new_value=role,
+            )
         return {'ok': True, 'staff': self._serialize_staff(rec)}
 
     @api.model
@@ -177,7 +229,17 @@ class PawcareAdminService(models.AbstractModel):
         rec = self.env['pawcare.staff'].sudo().with_context(active_test=False).browse(int(staff_id)).exists()
         if not rec:
             raise UserError(_('Staff record not found.'))
+        old_val = str(rec.is_available)
         rec.write({'is_available': not rec.is_available})
+        self._audit(
+            'staff_updated',
+            summary=f'Toggled availability for {rec.name}',
+            target_model='pawcare.staff',
+            target_res_id=rec.id,
+            target_name=rec.name,
+            old_value=old_val,
+            new_value=str(rec.is_available),
+        )
         return {'ok': True, 'is_available': rec.is_available}
 
     @api.model
@@ -187,17 +249,109 @@ class PawcareAdminService(models.AbstractModel):
         if not rec:
             raise UserError(_('Staff record not found.'))
         rec.write({'active': not rec.active})
+        self._audit(
+            'staff_restored' if rec.active else 'staff_archived',
+            summary=f'{"Restored" if rec.active else "Archived"} staff member {rec.name}',
+            target_model='pawcare.staff',
+            target_res_id=rec.id,
+            target_name=rec.name,
+            old_value=str(not rec.active),
+            new_value=str(rec.active),
+        )
         return {'ok': True, 'active': rec.active}
 
-    # ==================== CLINIC SETTINGS ====================
+    # ==================== SECURE ROLE ASSIGNMENT & SESSION INVALIDATION ====================
+    @api.model
+    def update_user_role(self, user_id, new_role, reason=''):
+        self._check_manager()
+        if new_role not in _USER_ROLE_GROUPS:
+            raise ValidationError(_('Invalid PawCare role specified.'))
+        target = self.env['res.users'].sudo().with_context(active_test=False).browse(int(user_id)).exists()
+        if not target or target.share:
+            raise UserError(_('Internal staff user not found.'))
+        if target.id == self.env.user.id:
+            raise AccessError(_('You cannot change your own role or grant yourself higher privileges.'))
+        if not self._is_admin() and (new_role == 'admin' or target.has_group('pawcare_core.group_pawcare_admin')):
+            raise AccessError(_('Only a System Administrator can grant, revoke, or modify Administrator accounts.'))
+
+        old_role = self._detect_role_key(target)
+        role_group_ids = [self.env.ref(xid).id for xid in _USER_ROLE_GROUPS.values()]
+        target_gid = self.env.ref(_USER_ROLE_GROUPS[new_role]).id
+        cmds = [(3, gid) for gid in role_group_ids if gid != target_gid] + [(4, target_gid)]
+        target.write({'group_ids': cmds})
+        target.pawcare_invalidate_sessions()
+
+        self._audit(
+            'role_changed',
+            summary=f'Role changed for {target.login}: {_ROLE_LABELS.get(old_role, old_role)} -> {_ROLE_LABELS[new_role]}',
+            target_model='res.users',
+            target_res_id=target.id,
+            target_name=target.login,
+            old_value=old_role,
+            new_value=new_role,
+            reason=reason or 'Updated via Staff Management',
+        )
+        return {'ok': True, 'old_role': old_role, 'new_role': new_role}
+
+    @api.model
+    def toggle_user_active(self, user_id, reason=''):
+        self._check_manager()
+        target = self.env['res.users'].sudo().with_context(active_test=False).browse(int(user_id)).exists()
+        if not target or target.share:
+            raise UserError(_('Internal staff user not found.'))
+        if target.id == self.env.user.id:
+            raise AccessError(_('You cannot deactivate your own account.'))
+        if not self._is_admin() and target.has_group('pawcare_core.group_pawcare_admin'):
+            raise AccessError(_('Only a System Administrator can deactivate an Administrator account.'))
+
+        new_active = not target.active
+        target.write({'active': new_active})
+        target.pawcare_invalidate_sessions()
+        self._audit(
+            'user_activated' if new_active else 'user_deactivated',
+            summary=f'{"Activated" if new_active else "Deactivated"} login account {target.login}',
+            target_model='res.users',
+            target_res_id=target.id,
+            target_name=target.login,
+            old_value=str(not new_active),
+            new_value=str(new_active),
+            reason=reason or 'Updated via Staff Management',
+        )
+        return {'ok': True, 'active': new_active}
+
+    @api.model
+    def get_audit_logs(self, limit=80, event_filter='all'):
+        self._check_manager()
+        domain = []
+        if event_filter and event_filter != 'all':
+            domain.append(('event_type', '=', event_filter))
+        logs = self.env['pawcare.audit.log'].sudo().search(domain, limit=min(int(limit or 80), 250))
+        sel = dict(self.env['pawcare.audit.log']._fields['event_type'].selection)
+        return [
+            {
+                'id': l.id,
+                'event_type': l.event_type,
+                'event_label': sel.get(l.event_type, l.event_type),
+                'actor': l.actor_id.name if l.actor_id else 'System',
+                'target_name': l.target_name or '',
+                'summary': l.summary or '',
+                'old_value': l.old_value or '',
+                'new_value': l.new_value or '',
+                'reason': l.reason or '',
+                'created_at': fields.Datetime.to_string(l.create_date) if l.create_date else '',
+            }
+            for l in logs
+        ]
+
+    # ==================== CLINIC SETTINGS (ADMIN / MANAGER ONLY) ====================
     @api.model
     def get_settings(self):
-        self._check_internal()
+        self._check_manager()
         ICP = self.env['ir.config_parameter'].sudo()
         company = self.env.company.sudo()
         res = {
-            'can_manage': self._is_manager(),
-            'is_admin': self.env.user.has_group('pawcare_core.group_pawcare_admin') or self.env.su,
+            'can_manage': True,
+            'is_admin': self._is_admin(),
             'clinic': {
                 'name': company.name or 'PashuMitra Pet Care',
                 'phone': company.phone or '',
@@ -255,6 +409,7 @@ class PawcareAdminService(models.AbstractModel):
         cname = (clinic_vals.get('name') or '').strip()
         if not cname:
             raise ValidationError(_('Clinic name is required.'))
+        old_name = company.name or ''
         company.write({
             'name': cname,
             'phone': (clinic_vals.get('phone') or '').strip() or False,
@@ -274,4 +429,13 @@ class PawcareAdminService(models.AbstractModel):
         ICP.set_param('pawcare.expiry_alert_days', str(exp_days))
         ICP.set_param('pawcare.portal_cancel_cutoff_hours', str(cutoff))
         ICP.set_param('pawcare.clinic_working_hours', (param_vals.get('clinic_working_hours') or '').strip())
+        self._audit(
+            'settings_updated',
+            summary=f'Updated clinic settings ({cname})',
+            target_model='res.company',
+            target_res_id=company.id,
+            target_name=cname,
+            old_value=old_name,
+            new_value=f'{open_hr}-{close_hr}h, ₹{rate}/night, cutoff {cutoff}h',
+        )
         return {'ok': True}

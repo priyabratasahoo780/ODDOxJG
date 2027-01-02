@@ -36,7 +36,18 @@ class PawcarePrescription(models.Model):
         for vals in vals_list:
             if vals.get('name', 'New') == 'New':
                 vals['name'] = seq.next_by_code('pawcare.prescription') or 'New'
-        return super().create(vals_list)
+        recs = super().create(vals_list)
+        if 'pawcare.audit.log' in self.env:
+            for r in recs:
+                self.env['pawcare.audit.log'].log_event(
+                    'prescription_created',
+                    summary=f'Prescription {r.name} created for {r.pet_id.name or "pet"}',
+                    target_model='pawcare.prescription',
+                    target_res_id=r.id,
+                    target_name=r.name,
+                    new_value=r.state,
+                )
+        return recs
 
     def write(self, vals):
         user = self.env.user
@@ -49,10 +60,30 @@ class PawcarePrescription(models.Model):
             user.has_group('pawcare_core.group_pawcare_pharmacy')
             and set(vals.keys()) <= {'state'}
             and vals.get('state') == 'dispensed'
+            and all(r.state == 'active' for r in self)
         )
         if not (is_clinical or is_pharmacy_dispense_only):
-            raise UserError(_('Only authorized Veterinarians or Clinic Managers can modify prescriptions.'))
-        return super().write(vals)
+            raise UserError(_('Only authorized Veterinarians or Clinic Managers can modify prescriptions (Pharmacy may only dispense active prescriptions).'))
+        old_states = {r.id: r.state for r in self}
+        res = super().write(vals)
+        if 'pawcare.audit.log' in self.env:
+            for r in self:
+                ev = 'prescription_dispensed' if vals.get('state') == 'dispensed' and old_states.get(r.id) != 'dispensed' else 'prescription_updated'
+                self.env['pawcare.audit.log'].log_event(
+                    ev,
+                    summary=f'Prescription {r.name} updated ({", ".join(sorted(vals.keys()))})',
+                    target_model='pawcare.prescription',
+                    target_res_id=r.id,
+                    target_name=r.name,
+                    old_value=old_states.get(r.id, ''),
+                    new_value=r.state,
+                )
+        return res
+
+    def unlink(self):
+        if not self.env.su and any(r.state in ('active', 'dispensed') for r in self):
+            raise UserError(_('Finalized or dispensed prescriptions cannot be permanently deleted. Cancel them through the authorized clinical workflow instead.'))
+        return super().unlink()
 
 
 class PawcarePrescriptionLine(models.Model):

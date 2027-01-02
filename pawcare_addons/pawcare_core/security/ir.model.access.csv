@@ -17,3 +17,5 @@ access_pawcare_staff_leave_internal,pawcare.staff.leave internal,model_pawcare_s
 access_pawcare_staff_leave_manager,pawcare.staff.leave manager,model_pawcare_staff_leave,group_pawcare_manager,1,1,1,1
 access_pawcare_enquiry_front_desk,pawcare.enquiry front desk,model_pawcare_enquiry,group_pawcare_front_desk,1,1,1,0
 access_pawcare_enquiry_manager,pawcare.enquiry manager,model_pawcare_enquiry,group_pawcare_manager,1,1,1,1
+access_pawcare_audit_log_manager,pawcare.audit.log manager read,model_pawcare_audit_log,group_pawcare_manager,1,0,0,0
+access_pawcare_audit_log_admin,pawcare.audit.log admin read,model_pawcare_audit_log,group_pawcare_admin,1,0,0,0

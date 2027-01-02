@@ -14,6 +14,16 @@ class PawcareAppointmentsService(models.AbstractModel):
         user = self.env.user
         if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')) or (not user.has_group('base.group_user') and not self.env.su):
             raise AccessError(_('Only authorized internal PawCare staff can access appointments.'))
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+            or user.has_group('pawcare_core.group_pawcare_groomer')
+            or user.has_group('pawcare_core.group_pawcare_caretaker')
+        ):
+            raise AccessError(_('Your role does not have access to Appointment Management.'))
 
     def _check_write_access(self):
         self._check_internal_access()

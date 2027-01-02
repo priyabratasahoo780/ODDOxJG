@@ -3,6 +3,7 @@
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { Component, useState, onWillStart } from "@odoo/owl";
+import { filterNavForUser } from "./pawcare_rbac";
 
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
@@ -103,6 +104,7 @@ export class PawcareAppointments extends Component {
         });
 
         onWillStart(async () => {
+            this.navItems = await filterNavForUser(this.orm, NAV_ITEMS);
             if (initPage === "booking" && initApptId) {
                 await this.openBookingDetail(initApptId);
             } else if (initPage === "list") {

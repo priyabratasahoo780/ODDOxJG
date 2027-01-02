@@ -44,10 +44,6 @@
                     </div>
                     <div class="pp-top-right">
                         <div class="pp-top-date"><i class="fa fa-calendar-o"/><span><t t-esc="state.todayLabel || 'Today'"/></span></div>
-                        <button type="button" class="pp-top-bell" title="Alerts" t-on-click="() => this.onNavClick({ id: 'vaccinations', clientAction: 'pawcare_dashboard.vaccinations', label: 'Vaccinations' })">
-                            <i class="fa fa-bell-o"/>
-                            <span t-if="state.unreadAlerts" class="pp-bell-dot"><t t-esc="state.unreadAlerts"/></span>
-                        </button>
                         <div class="pp-top-divider"/>
                         <div class="pp-top-user">
                             <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
@@ -59,201 +55,311 @@
                     </div>
                 </header>
 
-                <div t-if="state.errorMessage" class="alert alert-danger rounded-3 mb-3">
-                    <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/>
+                <!-- Access Denied Screen -->
+                <div t-if="state.accessDenied" class="pp-table-card p-5 text-center my-4">
+                    <div style="width:64px;height:64px;border-radius:18px;background:#FFE0BF;color:#E96A12;display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:14px;">
+                        <i class="fa fa-lock"/>
+                    </div>
+                    <h3 class="fw-bold mb-2" style="color:#24212B;">Access Denied</h3>
+                    <p class="text-muted mb-3"><t t-esc="state.errorMessage || 'Only Administrators or Clinic Managers can access Staff Management.'"/></p>
+                    <button type="button" class="pp-btn-primary" t-on-click="goDashboard">Back to Dashboard</button>
                 </div>
 
-                <div class="pp-breadcrumb">
-                    <button type="button" class="pp-bc-link" t-on-click="() => this.onNavClick({ id: 'dashboard', clientAction: 'pawcare_dashboard.main_dashboard', label: 'Dashboard' })">Dashboard</button>
-                    <span class="mx-1 text-muted">/</span>
-                    <span class="fw-semibold" style="color:#24212B;">Staff Management</span>
-                </div>
+                <t t-else="">
+                    <div t-if="state.errorMessage" class="alert alert-danger rounded-3 mb-3">
+                        <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/>
+                    </div>
 
-                <div class="pp-header align-items-center">
-                    <div>
-                        <h2 class="pp-title-ref">Staff Management</h2>
-                        <p class="pp-subtitle">Manage veterinarians, groomers, caretakers, shift schedules &amp; live availability.</p>
+                    <div class="pp-breadcrumb">
+                        <button type="button" class="pp-bc-link" t-on-click="goDashboard">Dashboard</button>
+                        <span class="mx-1 text-muted">/</span>
+                        <span class="fw-semibold" style="color:#24212B;">Staff Management</span>
                     </div>
-                    <button t-if="state.canManage" class="pp-btn-primary" t-on-click="openAddModal">
-                        <i class="fa fa-plus me-1"/> Add Staff Member
-                    </button>
-                </div>
 
-                <!-- 4 KPI Cards -->
-                <div class="pp-kpi-grid-4">
-                    <div class="pp-kpi-card" t-on-click="() => { this.state.roleFilter = 'all'; this.state.statusFilter = 'active'; this.loadList(); }">
-                        <div class="pp-kpi-icon"><i class="fa fa-users"/></div>
-                        <div><div class="pp-kpi-lbl">Total Staff</div><div class="pp-kpi-val"><t t-esc="state.kpis.total_staff"/></div></div>
-                    </div>
-                    <div class="pp-kpi-card" t-on-click="() => { this.state.roleFilter = 'vet'; this.state.statusFilter = 'active'; this.loadList(); }">
-                        <div class="pp-kpi-icon"><i class="fa fa-stethoscope"/></div>
-                        <div><div class="pp-kpi-lbl">Veterinarians</div><div class="pp-kpi-val"><t t-esc="state.kpis.vets"/></div></div>
-                    </div>
-                    <div class="pp-kpi-card" t-on-click="() => { this.state.roleFilter = 'groomer'; this.state.statusFilter = 'active'; this.loadList(); }">
-                        <div class="pp-kpi-icon"><i class="fa fa-scissors"/></div>
-                        <div><div class="pp-kpi-lbl">Groomers</div><div class="pp-kpi-val"><t t-esc="state.kpis.groomers"/></div></div>
-                    </div>
-                    <div class="pp-kpi-card" t-on-click="() => { this.state.roleFilter = 'all'; this.state.statusFilter = 'available'; this.loadList(); }">
-                        <div class="pp-kpi-icon"><i class="fa fa-check-circle-o"/></div>
-                        <div><div class="pp-kpi-lbl">Available Now</div><div class="pp-kpi-val"><t t-esc="state.kpis.available_now"/></div></div>
-                    </div>
-                </div>
-
-                <!-- Filter Bar -->
-                <div class="pp-filter-bar">
-                    <div class="pp-filter-search">
-                        <i class="fa fa-search"/>
-                        <input type="text" placeholder="Search by name, specialization, phone or email..." t-att-value="state.search" t-on-input="(ev) => this.onFilterChange('search', ev)"/>
-                    </div>
-                    <select class="pp-filter-select" t-att-value="state.roleFilter" t-on-change="(ev) => this.onFilterChange('roleFilter', ev)">
-                        <option value="all">Role: All Roles</option>
-                        <option value="vet">Veterinarian</option>
-                        <option value="groomer">Groomer</option>
-                        <option value="caretaker">Boarding Caretaker</option>
-                        <option value="front_desk">Front Desk</option>
-                        <option value="pharmacy">Pharmacy Staff</option>
-                        <option value="manager">Clinic Manager</option>
-                    </select>
-                    <select class="pp-filter-select" t-att-value="state.statusFilter" t-on-change="(ev) => this.onFilterChange('statusFilter', ev)">
-                        <option value="active">Status: Active</option>
-                        <option value="available">Status: Available Now</option>
-                        <option value="archived">Status: Archived</option>
-                        <option value="all">Status: All</option>
-                    </select>
-                    <button type="button" class="pp-btn-ghost ms-auto" t-on-click="clearFilters">Clear Filters</button>
-                </div>
-
-                <!-- Staff Directory Table -->
-                <div class="pp-table-card">
-                    <div t-if="state.loading" class="text-center py-5">
-                        <div class="spinner-border" style="color:#FF861B;" role="status"/>
-                    </div>
-                    <div t-else="" class="table-responsive">
-                        <table class="pp-table-ref">
-                            <thead>
-                                <tr>
-                                    <th>Staff Member</th>
-                                    <th>Role</th>
-                                    <th>Specialization</th>
-                                    <th>Contact</th>
-                                    <th>Shift Hours</th>
-                                    <th>Availability</th>
-                                    <th class="text-end" t-if="state.canManage">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr t-if="!state.rows.length">
-                                    <td colspan="7" class="text-center text-muted py-5">No staff members match the selected filters.</td>
-                                </tr>
-                                <tr t-foreach="state.rows" t-as="row" t-key="row.id">
-                                    <td>
-                                        <div class="pp-name-cell">
-                                            <div class="pp-avatar-ref"><span><t t-esc="initials(row.name)"/></span></div>
-                                            <div>
-                                                <div class="fw-bold" style="color:#24212B;"><t t-esc="row.name"/></div>
-                                                <div style="font-size:11px;color:#77716B;" t-if="row.is_senior"><i class="fa fa-star me-1" style="color:#FF861B;"/>Senior Specialist</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td><span t-att-class="roleBadgeCls(row.role)"><t t-esc="row.role_label"/></span></td>
-                                    <td><t t-esc="row.specialization || '—'"/></td>
-                                    <td>
-                                        <div class="fw-semibold" style="color:#24212B;"><t t-esc="row.phone || '—'"/></div>
-                                        <div style="font-size:11.5px;color:#77716B;"><t t-esc="row.email || '—'"/></div>
-                                    </td>
-                                    <td><t t-esc="fmtHour(row.work_start_hour)"/> – <t t-esc="fmtHour(row.work_end_hour)"/></td>
-                                    <td>
-                                        <button t-if="state.canManage &amp;&amp; row.active" type="button" class="border-0 bg-transparent p-0" t-on-click="() => this.toggleAvailable(row)">
-                                            <span t-if="row.is_available" class="pp-status-active">Available</span>
-                                            <span t-else="" class="pp-status-inactive">Unavailable</span>
-                                        </button>
-                                        <t t-else="">
-                                            <span t-if="!row.active" class="pp-pill-muted">Archived</span>
-                                            <span t-elif="row.is_available" class="pp-status-active">Available</span>
-                                            <span t-else="" class="pp-status-inactive">Unavailable</span>
-                                        </t>
-                                    </td>
-                                    <td class="text-end" t-if="state.canManage">
-                                        <div class="pp-actions-ref">
-                                            <button type="button" class="pp-act-btn" title="Edit Staff" t-on-click="() => this.openEditModal(row)"><i class="fa fa-pencil"/></button>
-                                            <button type="button" t-attf-class="pp-act-btn #{row.active ? 'text-danger' : 'text-success'}"
-                                                    t-att-title="row.active ? 'Archive Staff' : 'Restore Staff'"
-                                                    t-on-click="() => this.toggleArchive(row)">
-                                                <i t-attf-class="fa #{row.active ? 'fa-archive' : 'fa-undo'}"/>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Add / Edit Staff Modal -->
-                <div class="pp-modal-backdrop" t-if="state.showModal">
-                    <div class="pp-modal" style="max-width:560px;width:95%;">
-                        <h5 class="fw-bold mb-3"><t t-esc="state.form.id ? 'Edit Staff Member' : 'Add New Staff Member'"/></h5>
-                        <div t-if="state.formError" class="alert alert-danger py-2 small rounded-3"><t t-esc="state.formError"/></div>
-                        <div class="row g-3">
-                            <div class="col-md-7">
-                                <label class="pp-label">Full Name <span class="pp-req">*</span></label>
-                                <input type="text" class="pp-input" placeholder="e.g. Dr. Rohan Mehta" t-model="state.form.name"/>
-                            </div>
-                            <div class="col-md-5">
-                                <label class="pp-label">Clinic Role <span class="pp-req">*</span></label>
-                                <select class="pp-input" t-model="state.form.role">
-                                    <option value="vet">Veterinarian</option>
-                                    <option value="groomer">Groomer</option>
-                                    <option value="caretaker">Boarding Caretaker</option>
-                                    <option value="front_desk">Front Desk</option>
-                                    <option value="pharmacy">Pharmacy Staff</option>
-                                    <option value="manager">Clinic Manager</option>
-                                </select>
-                            </div>
-                            <div class="col-md-12">
-                                <label class="pp-label">Specialization / License No.</label>
-                                <input type="text" class="pp-input" placeholder="e.g. General Medicine &amp; Surgery" t-model="state.form.specialization"/>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="pp-label">Phone</label>
-                                <input type="tel" class="pp-input" placeholder="+91 98765 11001" t-model="state.form.phone"/>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="pp-label">Email</label>
-                                <input type="email" class="pp-input" placeholder="staff@pawcare.example" t-model="state.form.email"/>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="pp-label">Shift Start (24h)</label>
-                                <input type="number" min="0" max="23" step="0.5" class="pp-input" t-model="state.form.work_start_hour"/>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="pp-label">Shift End (24h)</label>
-                                <input type="number" min="1" max="24" step="0.5" class="pp-input" t-model="state.form.work_end_hour"/>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="pp-label">Linked Login User</label>
-                                <select class="pp-input" t-model="state.form.user_id">
-                                    <option value="">None</option>
-                                    <option t-foreach="state.users" t-as="u" t-key="u.id" t-att-value="'' + u.id"><t t-esc="u.name"/></option>
-                                </select>
-                            </div>
-                            <div class="col-12 d-flex gap-4">
-                                <label class="d-flex align-items-center gap-2 small fw-semibold mb-0">
-                                    <input type="checkbox" t-model="state.form.is_senior"/> Senior Specialist
-                                </label>
-                                <label class="d-flex align-items-center gap-2 small fw-semibold mb-0">
-                                    <input type="checkbox" t-model="state.form.is_available"/> Currently Available
-                                </label>
-                            </div>
+                    <div class="pp-header align-items-center">
+                        <div>
+                            <h2 class="pp-title-ref">Staff Management &amp; Access Control</h2>
+                            <p class="pp-subtitle">Manage staff profiles, role assignments, account status &amp; security audit logs.</p>
                         </div>
-                        <div class="d-flex justify-content-end gap-2 mt-4">
-                            <button type="button" class="pp-btn-ghost" t-on-click="() => state.showModal = false">Cancel</button>
-                            <button type="button" class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="saveStaff">
-                                <i class="fa fa-check me-1"/> <t t-esc="state.form.id ? 'Update Staff' : 'Save Staff'"/>
-                            </button>
+                        <button t-if="state.canManage &amp;&amp; state.activeTab === 'staff'" class="pp-btn-primary" t-on-click="openAddModal">
+                            <i class="fa fa-plus me-1"/> Add Staff Member
+                        </button>
+                    </div>
+
+                    <!-- 4 KPI Cards -->
+                    <div class="pp-kpi-grid-4">
+                        <div class="pp-kpi-card" t-on-click="() => { this.state.activeTab = 'staff'; this.state.roleFilter = 'all'; this.state.statusFilter = 'active'; this.loadList(); }">
+                            <div class="pp-kpi-icon"><i class="fa fa-users"/></div>
+                            <div><div class="pp-kpi-lbl">Total Staff</div><div class="pp-kpi-val"><t t-esc="state.kpis.total_staff"/></div></div>
+                        </div>
+                        <div class="pp-kpi-card" t-on-click="() => { this.state.activeTab = 'staff'; this.state.roleFilter = 'vet'; this.state.statusFilter = 'active'; this.loadList(); }">
+                            <div class="pp-kpi-icon"><i class="fa fa-stethoscope"/></div>
+                            <div><div class="pp-kpi-lbl">Veterinarians</div><div class="pp-kpi-val"><t t-esc="state.kpis.vets"/></div></div>
+                        </div>
+                        <div class="pp-kpi-card" t-on-click="() => { this.state.activeTab = 'staff'; this.state.roleFilter = 'groomer'; this.state.statusFilter = 'active'; this.loadList(); }">
+                            <div class="pp-kpi-icon"><i class="fa fa-scissors"/></div>
+                            <div><div class="pp-kpi-lbl">Groomers</div><div class="pp-kpi-val"><t t-esc="state.kpis.groomers"/></div></div>
+                        </div>
+                        <div class="pp-kpi-card" t-on-click="() => this.switchTab('roles')">
+                            <div class="pp-kpi-icon"><i class="fa fa-shield"/></div>
+                            <div><div class="pp-kpi-lbl">Login Accounts</div><div class="pp-kpi-val"><t t-esc="state.users.length"/></div></div>
                         </div>
                     </div>
-                </div>
+
+                    <!-- Tabs -->
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" t-attf-class="#{state.activeTab === 'staff' ? 'pp-btn-primary' : 'pp-btn-ghost'}" t-on-click="() => this.switchTab('staff')">
+                            <i class="fa fa-id-badge me-1"/> Staff Profiles
+                        </button>
+                        <button type="button" t-attf-class="#{state.activeTab === 'roles' ? 'pp-btn-primary' : 'pp-btn-ghost'}" t-on-click="() => this.switchTab('roles')">
+                            <i class="fa fa-shield me-1"/> User Roles &amp; Access
+                        </button>
+                        <button type="button" t-attf-class="#{state.activeTab === 'audit' ? 'pp-btn-primary' : 'pp-btn-ghost'}" t-on-click="() => this.switchTab('audit')">
+                            <i class="fa fa-history me-1"/> Audit Logs
+                        </button>
+                    </div>
+
+                    <!-- TAB 1: Staff Profiles -->
+                    <t t-if="state.activeTab === 'staff'">
+                        <div class="pp-filter-bar">
+                            <div class="pp-filter-search">
+                                <i class="fa fa-search"/>
+                                <input type="text" placeholder="Search by name, specialization, phone or email..." t-att-value="state.search" t-on-input="(ev) => this.onFilterChange('search', ev)"/>
+                            </div>
+                            <select class="pp-filter-select" t-att-value="state.roleFilter" t-on-change="(ev) => this.onFilterChange('roleFilter', ev)">
+                                <option value="all">Role: All Roles</option>
+                                <option value="vet">Veterinarian</option>
+                                <option value="groomer">Groomer</option>
+                                <option value="caretaker">Boarding Caretaker</option>
+                                <option value="front_desk">Front Desk</option>
+                                <option value="pharmacy">Pharmacy Staff</option>
+                                <option value="manager">Clinic Manager</option>
+                            </select>
+                            <select class="pp-filter-select" t-att-value="state.statusFilter" t-on-change="(ev) => this.onFilterChange('statusFilter', ev)">
+                                <option value="active">Status: Active</option>
+                                <option value="available">Status: Available Now</option>
+                                <option value="archived">Status: Archived</option>
+                                <option value="all">Status: All</option>
+                            </select>
+                            <button type="button" class="pp-btn-ghost ms-auto" t-on-click="clearFilters">Clear Filters</button>
+                        </div>
+
+                        <div class="pp-table-card">
+                            <div t-if="state.loading" class="text-center py-5">
+                                <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                            </div>
+                            <div t-else="" class="table-responsive">
+                                <table class="pp-table-ref">
+                                    <thead>
+                                        <tr>
+                                            <th>Staff Member</th>
+                                            <th>Role</th>
+                                            <th>Specialization</th>
+                                            <th>Contact</th>
+                                            <th>Shift Hours</th>
+                                            <th>Availability</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-if="!state.rows.length">
+                                            <td colspan="7" class="text-center text-muted py-5">No staff members match the selected filters.</td>
+                                        </tr>
+                                        <tr t-foreach="state.rows" t-as="row" t-key="row.id">
+                                            <td>
+                                                <div class="pp-name-cell">
+                                                    <div class="pp-avatar-ref"><span><t t-esc="initials(row.name)"/></span></div>
+                                                    <div>
+                                                        <div class="fw-bold" style="color:#24212B;"><t t-esc="row.name"/></div>
+                                                        <div style="font-size:11px;color:#77716B;" t-if="row.is_senior"><i class="fa fa-star me-1" style="color:#FF861B;"/>Senior Specialist</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td><span t-att-class="roleBadgeCls(row.role)"><t t-esc="row.role_label"/></span></td>
+                                            <td><t t-esc="row.specialization || '—'"/></td>
+                                            <td>
+                                                <div class="fw-semibold" style="color:#24212B;"><t t-esc="row.phone || '—'"/></div>
+                                                <div style="font-size:11.5px;color:#77716B;"><t t-esc="row.email || '—'"/></div>
+                                            </td>
+                                            <td><t t-esc="fmtHour(row.work_start_hour)"/> – <t t-esc="fmtHour(row.work_end_hour)"/></td>
+                                            <td>
+                                                <button t-if="row.active" type="button" class="border-0 bg-transparent p-0" t-on-click="() => this.toggleAvailable(row)">
+                                                    <span t-if="row.is_available" class="pp-status-active">Available</span>
+                                                    <span t-else="" class="pp-status-inactive">Unavailable</span>
+                                                </button>
+                                                <span t-else="" class="pp-pill-muted">Archived</span>
+                                            </td>
+                                            <td class="text-end">
+                                                <div class="pp-actions-ref">
+                                                    <button type="button" class="pp-act-btn" title="Edit Staff" t-on-click="() => this.openEditModal(row)"><i class="fa fa-pencil"/></button>
+                                                    <button type="button" t-attf-class="pp-act-btn #{row.active ? 'text-danger' : 'text-success'}"
+                                                            t-att-title="row.active ? 'Archive Staff' : 'Restore Staff'"
+                                                            t-on-click="() => this.toggleArchive(row)">
+                                                        <i t-attf-class="fa #{row.active ? 'fa-archive' : 'fa-undo'}"/>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- TAB 2: User Roles & Access -->
+                    <t t-if="state.activeTab === 'roles'">
+                        <div class="pp-table-card">
+                            <div class="table-responsive">
+                                <table class="pp-table-ref">
+                                    <thead>
+                                        <tr>
+                                            <th>User</th>
+                                            <th>Login</th>
+                                            <th>Current Role</th>
+                                            <th>Assign Role</th>
+                                            <th>Account Status</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="state.users" t-as="u" t-key="u.id">
+                                            <td><span class="fw-bold" style="color:#24212B;"><t t-esc="u.full_name"/></span><span t-if="u.is_self" class="ms-2 badge" style="background:#FFE0BF;color:#E96A12;">You</span></td>
+                                            <td><t t-esc="u.login"/></td>
+                                            <td><span t-att-class="roleBadgeCls(u.role_key)"><t t-esc="u.role_label"/></span></td>
+                                            <td>
+                                                <select t-if="!u.is_self &amp;&amp; (state.isAdmin || u.role_key !== 'admin')"
+                                                        class="pp-filter-select"
+                                                        t-att-value="state.roleDrafts[u.id] || u.role_key"
+                                                        t-on-change="(ev) => this.onRoleDraftChange(u.id, ev)">
+                                                    <option t-foreach="state.roleOptions" t-as="ro" t-key="ro.key" t-att-value="ro.key"><t t-esc="ro.label"/></option>
+                                                </select>
+                                                <span t-else="" class="small text-muted">Protected</span>
+                                            </td>
+                                            <td>
+                                                <span t-if="u.active" class="pp-status-active">Active</span>
+                                                <span t-else="" class="pp-status-inactive">Deactivated</span>
+                                            </td>
+                                            <td class="text-end">
+                                                <div t-if="!u.is_self &amp;&amp; (state.isAdmin || u.role_key !== 'admin')" class="d-inline-flex gap-2">
+                                                    <button type="button" class="pp-btn-ghost py-1 px-2" t-on-click="() => this.applyUserRole(u)">Update Role</button>
+                                                    <button type="button" t-attf-class="pp-btn-ghost py-1 px-2 #{u.active ? 'text-danger' : 'text-success'}" t-on-click="() => this.toggleUserActive(u)">
+                                                        <t t-esc="u.active ? 'Deactivate' : 'Activate'"/>
+                                                    </button>
+                                                </div>
+                                                <span t-else="" class="small text-muted">—</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- TAB 3: Immutable Audit Logs -->
+                    <t t-if="state.activeTab === 'audit'">
+                        <div class="pp-table-card">
+                            <div t-if="state.auditLoading" class="text-center py-5">
+                                <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                            </div>
+                            <div t-else="" class="table-responsive">
+                                <table class="pp-table-ref">
+                                    <thead>
+                                        <tr>
+                                            <th>Timestamp</th>
+                                            <th>Event</th>
+                                            <th>Actor</th>
+                                            <th>Target</th>
+                                            <th>Summary</th>
+                                            <th>Change</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-if="!state.auditLogs.length">
+                                            <td colspan="6" class="text-center text-muted py-5">No audit events recorded yet.</td>
+                                        </tr>
+                                        <tr t-foreach="state.auditLogs" t-as="log" t-key="log.id">
+                                            <td class="small text-muted"><t t-esc="log.created_at"/></td>
+                                            <td><span class="pvet-pill-soft-orange"><t t-esc="log.event_label"/></span></td>
+                                            <td class="fw-semibold"><t t-esc="log.actor"/></td>
+                                            <td><t t-esc="log.target_name || '—'"/></td>
+                                            <td class="small"><t t-esc="log.summary"/></td>
+                                            <td class="small text-muted">
+                                                <t t-if="log.old_value || log.new_value"><t t-esc="log.old_value || '—'"/> → <t t-esc="log.new_value || '—'"/></t>
+                                                <t t-else="">—</t>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- Add / Edit Staff Modal -->
+                    <div class="pp-modal-backdrop" t-if="state.showModal">
+                        <div class="pp-modal" style="max-width:560px;width:95%;">
+                            <h5 class="fw-bold mb-3"><t t-esc="state.form.id ? 'Edit Staff Member' : 'Add New Staff Member'"/></h5>
+                            <div t-if="state.formError" class="alert alert-danger py-2 small rounded-3"><t t-esc="state.formError"/></div>
+                            <div class="row g-3">
+                                <div class="col-md-7">
+                                    <label class="pp-label">Full Name <span class="pp-req">*</span></label>
+                                    <input type="text" class="pp-input" placeholder="e.g. Dr. Rohan Mehta" t-model="state.form.name"/>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="pp-label">Clinic Role <span class="pp-req">*</span></label>
+                                    <select class="pp-input" t-model="state.form.role">
+                                        <option value="vet">Veterinarian</option>
+                                        <option value="groomer">Groomer</option>
+                                        <option value="caretaker">Boarding Caretaker</option>
+                                        <option value="front_desk">Front Desk</option>
+                                        <option value="pharmacy">Pharmacy Staff</option>
+                                        <option value="manager">Clinic Manager</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="pp-label">Specialization / License No.</label>
+                                    <input type="text" class="pp-input" placeholder="e.g. General Medicine &amp; Surgery" t-model="state.form.specialization"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="pp-label">Phone</label>
+                                    <input type="tel" class="pp-input" placeholder="+91 98765 11001" t-model="state.form.phone"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="pp-label">Email</label>
+                                    <input type="email" class="pp-input" placeholder="staff@pawcare.example" t-model="state.form.email"/>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="pp-label">Shift Start (24h)</label>
+                                    <input type="number" min="0" max="23" step="0.5" class="pp-input" t-model="state.form.work_start_hour"/>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="pp-label">Shift End (24h)</label>
+                                    <input type="number" min="1" max="24" step="0.5" class="pp-input" t-model="state.form.work_end_hour"/>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="pp-label">Linked Login User</label>
+                                    <select class="pp-input" t-model="state.form.user_id">
+                                        <option value="">None</option>
+                                        <option t-foreach="state.users" t-as="u" t-key="u.id" t-att-value="'' + u.id"><t t-esc="u.name"/></option>
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex gap-4">
+                                    <label class="d-flex align-items-center gap-2 small fw-semibold mb-0">
+                                        <input type="checkbox" t-model="state.form.is_senior"/> Senior Specialist
+                                    </label>
+                                    <label class="d-flex align-items-center gap-2 small fw-semibold mb-0">
+                                        <input type="checkbox" t-model="state.form.is_available"/> Currently Available
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end gap-2 mt-4">
+                                <button type="button" class="pp-btn-ghost" t-on-click="() => state.showModal = false">Cancel</button>
+                                <button type="button" class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="saveStaff">
+                                    <i class="fa fa-check me-1"/> <t t-esc="state.form.id ? 'Update Staff' : 'Save Staff'"/>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </t>
             </main>
         </div>
     </t>

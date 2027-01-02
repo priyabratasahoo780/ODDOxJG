@@ -440,7 +440,13 @@ class PawcareParentsService(models.AbstractModel):
 
     @api.model
     def delete_parent(self, parent_id):
-        self._check_write_access()
+        user = self.env.user
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+        ):
+            raise AccessError(_('Only Clinic Managers or Administrators can archive or delete pet parents.'))
         partner = self.env['res.partner'].with_context(active_test=False).browse(int(parent_id)).exists()
         if not partner or not partner.is_pet_parent:
             raise UserError(_('Pet parent record not found.'))
@@ -458,7 +464,13 @@ class PawcareParentsService(models.AbstractModel):
 
     @api.model
     def restore_parent(self, parent_id):
-        self._check_write_access()
+        user = self.env.user
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+        ):
+            raise AccessError(_('Only Clinic Managers or Administrators can restore pet parents.'))
         partner = self.env['res.partner'].with_context(active_test=False).browse(int(parent_id)).exists()
         if not partner or not partner.is_pet_parent:
             raise UserError(_('Pet parent record not found.'))

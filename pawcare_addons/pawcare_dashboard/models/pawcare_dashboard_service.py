@@ -45,6 +45,64 @@ class PawcareDashboardService(models.AbstractModel):
         days = int(hrs // 24)
         return f'{days} day{"s" if days != 1 else ""} ago'
 
+    def _get_role_key(self, user):
+        if user.has_group('pawcare_core.group_pawcare_admin'):
+            return 'admin'
+        if user.has_group('pawcare_core.group_pawcare_manager'):
+            return 'manager'
+        if user.has_group('pawcare_core.group_pawcare_vet'):
+            return 'vet'
+        if user.has_group('pawcare_core.group_pawcare_groomer'):
+            return 'groomer'
+        if user.has_group('pawcare_core.group_pawcare_caretaker'):
+            return 'caretaker'
+        if user.has_group('pawcare_core.group_pawcare_pharmacy'):
+            return 'pharmacy'
+        return 'front_desk'
+
+    def _allowed_nav_for_user(self, user):
+        rk = self._get_role_key(user)
+        if rk in ('admin', 'manager'):
+            return [
+                'dashboard', 'parents', 'pets', 'appointments', 'consultations',
+                'vaccinations', 'grooming', 'boarding', 'pharmacy', 'memberships',
+                'billing', 'enquiries', 'reports', 'staff', 'settings', 'docs',
+            ]
+        role_nav = {
+            'front_desk': [
+                'dashboard', 'parents', 'pets', 'appointments', 'consultations',
+                'vaccinations', 'grooming', 'boarding', 'memberships', 'billing',
+                'enquiries', 'reports',
+            ],
+            'vet': [
+                'dashboard', 'parents', 'pets', 'appointments', 'consultations',
+                'vaccinations', 'grooming', 'boarding', 'pharmacy', 'reports',
+            ],
+            'groomer': [
+                'dashboard', 'parents', 'pets', 'appointments', 'grooming', 'reports',
+            ],
+            'caretaker': [
+                'dashboard', 'parents', 'pets', 'appointments', 'boarding', 'reports',
+            ],
+            'pharmacy': [
+                'dashboard', 'parents', 'pets', 'pharmacy', 'memberships', 'reports',
+            ],
+        }
+        return role_nav.get(rk, ['dashboard'])
+
+    @api.model
+    def get_nav_permissions(self):
+        self._check_internal_access()
+        user = self.env.user
+        rk = self._get_role_key(user)
+        return {
+            'role_key': rk,
+            'role_label': self._get_role_label(user),
+            'is_admin': rk == 'admin',
+            'is_manager': rk in ('admin', 'manager'),
+            'allowed_nav': self._allowed_nav_for_user(user),
+        }
+
     def _get_role_label(self, user):
         if user.has_group('pawcare_core.group_pawcare_admin'):
             return 'System Administrator'
@@ -404,6 +462,8 @@ class PawcareDashboardService(models.AbstractModel):
             'greeting': greeting,
             'today_label': now_local.strftime('%a, %b %d, %Y'),
             'can_view_financial': can_view_fin,
+            'role_key': self._get_role_key(user),
+            'allowed_nav': self._allowed_nav_for_user(user),
             'user': {
                 'first_name': (user.name or 'Admin').split(' ')[0],
                 'full_name': user.name or 'Admin',
@@ -413,13 +473,13 @@ class PawcareDashboardService(models.AbstractModel):
             'kpis': {
                 'total_pets': total_pets,
                 'pets_trend_pct': int(pets_trend_pct),
-                'todays_appointments': todays_appts_count,
-                'appts_trend_pct': int(appts_trend_pct),
-                'todays_revenue': todays_revenue,
-                'revenue_trend_pct': int(revenue_trend_pct),
-                'boarding_occupancy_pct': int(occupancy_pct),
-                'new_enquiries': new_enquiries,
-                'enquiries_trend_pct': int(enquiries_trend_pct),
+                'todays_appointments': todays_appts_count if can_appts else 0,
+                'appts_trend_pct': int(appts_trend_pct) if can_appts else 0,
+                'todays_revenue': todays_revenue if can_view_fin else 0,
+                'revenue_trend_pct': int(revenue_trend_pct) if can_view_fin else 0,
+                'boarding_occupancy_pct': int(occupancy_pct) if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
+                'new_enquiries': new_enquiries if can_enq else 0,
+                'enquiries_trend_pct': int(enquiries_trend_pct) if can_enq else 0,
             },
             'revenue_overview': {
                 'period': period,
@@ -430,12 +490,12 @@ class PawcareDashboardService(models.AbstractModel):
             },
             'todays_appointments': todays_appointments,
             'kennel_overview': {
-                'total': total_kennels,
-                'occupied': occupied_kennels,
-                'available': available_kennels,
-                'occupancy_pct': int(occupancy_pct),
-                'dog_total': dog_kennels,
-                'cat_total': cat_kennels,
+                'total': total_kennels if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
+                'occupied': occupied_kennels if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
+                'available': available_kennels if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
+                'occupancy_pct': int(occupancy_pct) if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
+                'dog_total': dog_kennels if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
+                'cat_total': cat_kennels if (can_view_fin or user.has_group('pawcare_core.group_pawcare_caretaker') or user.has_group('pawcare_core.group_pawcare_front_desk')) else 0,
             },
             'service_performance': service_performance,
             'recent_activities': activities[:4],

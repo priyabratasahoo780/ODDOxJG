@@ -119,10 +119,28 @@ class PawcareConsultation(models.Model):
             for rec in self:
                 if rec.state == 'done' and not self.env.user.has_group('pawcare_core.group_pawcare_manager') and not self.env.su:
                     raise UserError(_('Finalized consultation %s is locked. Contact a Clinic Manager for audited amendments.', rec.name))
+        old_diag = {rec.id: (rec.diagnosis or '') for rec in self} if 'diagnosis' in vals else {}
         res = super().write(vals)
+        if 'diagnosis' in vals and 'pawcare.audit.log' in self.env:
+            for rec in self:
+                if old_diag.get(rec.id, '') != (rec.diagnosis or ''):
+                    self.env['pawcare.audit.log'].log_event(
+                        'diagnosis_updated',
+                        summary=f'Diagnosis updated on consultation {rec.name}',
+                        target_model='pawcare.consultation',
+                        target_res_id=rec.id,
+                        target_name=rec.name,
+                        old_value=(old_diag.get(rec.id) or '')[:120],
+                        new_value=(rec.diagnosis or '')[:120],
+                    )
         if 'weight' in vals:
             self._sync_pet_weight()
         return res
+
+    def unlink(self):
+        if not self.env.su and any(rec.state == 'done' for rec in self):
+            raise UserError(_('Completed medical consultations cannot be permanently deleted.'))
+        return super().unlink()
 
     def _sync_pet_weight(self):
         for rec in self:
