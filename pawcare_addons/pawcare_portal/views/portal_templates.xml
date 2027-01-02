@@ -66,7 +66,7 @@
                         <a href="/my/pawcare/billing" t-attf-class="#{'active' if page_name == 'pawcare_billing' else ''}">
                             <i class="fa fa-credit-card"/><span>Billing &amp; Payments</span>
                         </a>
-                        <a href="/my/pawcare#clinic-contact">
+                        <a href="/my/pawcare/contact" t-attf-class="#{'active' if page_name == 'pawcare_contact' else ''}">
                             <i class="fa fa-phone"/><span>Contact Clinic</span>
                         </a>
                     </nav>
@@ -101,7 +101,7 @@
                         <a href="/my/pawcare/pets" class="pcp-btn-outline"><i class="fa fa-paw"/> View My Pets</a>
                         <a href="/my/pawcare/vaccinations" class="pcp-btn-outline"><i class="fa fa-medkit"/> View Vaccinations</a>
                         <a href="/my/invoices" class="pcp-btn-outline"><i class="fa fa-file-text-o"/> View Invoices</a>
-                        <a href="#clinic-contact" class="pcp-btn-outline"><i class="fa fa-phone"/> Contact Clinic</a>
+                        <a href="/my/pawcare/contact" class="pcp-btn-outline"><i class="fa fa-phone"/> Contact Clinic</a>
                     </div>
                 </div>
                 <img src="/pawcare_dashboard/static/src/img/hero_pets_banner.jpg" alt="PawCare Pets" class="pcp-hero-img d-none d-md-block" onerror="this.style.display='none';"/>
@@ -1690,6 +1690,152 @@
                     <strong>Vet Instructions:</strong> <t t-esc="rx.notes"/>
                 </div>
             </div>
+        </t>
+    </template>
+
+    <!-- ==================== CONTACT CLINIC & SUPPORT ENQUIRIES ==================== -->
+    <template id="portal_contact_clinic" name="Contact Clinic">
+        <t t-call="pawcare_portal.pawcare_portal_shell">
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-0">Contact Clinic</h2>
+                    <p class="small mb-0" style="color:#77716B;">Reach our veterinary team for help, queries, emergencies, or follow-up requests</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a t-attf-href="tel:#{phone_digits}" class="pcp-btn-outline" t-if="phone_digits">
+                        <i class="fa fa-phone"/> Call Clinic
+                    </a>
+                    <a href="/my/pawcare/appointments" class="pcp-btn-primary">
+                        <i class="fa fa-calendar-plus-o"/> Book Appointment
+                    </a>
+                </div>
+            </div>
+
+            <div t-if="error" class="alert alert-danger rounded-3"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
+
+            <div class="row g-4 mb-4">
+                <!-- Left: Send Message Form -->
+                <div class="col-lg-7">
+                    <div class="pcp-card h-100">
+                        <h5 class="fw-bold mb-1"><i class="fa fa-envelope-o me-2" style="color:#E96A12;"/>Send a Message to Clinic</h5>
+                        <p class="small mb-3" style="color:#77716B;">Your message goes directly to our clinic front desk CRM so our team can respond promptly.</p>
+                        <form action="/my/pawcare/contact/submit" method="post" class="row g-3">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="col-md-6">
+                                <label class="small fw-bold" for="pcpCntService">Topic / Service *</label>
+                                <select id="pcpCntService" name="interested_service" class="pcp-input" required="required">
+                                    <option value="consultation">Veterinary Consultation</option>
+                                    <option value="vaccination">Vaccination</option>
+                                    <option value="grooming">Full Grooming Session</option>
+                                    <option value="boarding">Pet Boarding</option>
+                                    <option value="puppy_pack">Puppy Starter Pack</option>
+                                    <option value="wellness">Annual Wellness Plan</option>
+                                    <option value="pharmacy">Pharmacy / Food</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small fw-bold" for="pcpCntPet">Related Pet (Optional)</label>
+                                <select id="pcpCntPet" name="pet_id" class="pcp-input">
+                                    <option value="">General Query / No specific pet</option>
+                                    <option t-foreach="pets" t-as="p" t-att-value="p.id"><t t-esc="p.name"/></option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small fw-bold" for="pcpCntPhone">Contact Phone</label>
+                                <input id="pcpCntPhone" type="tel" name="phone" class="pcp-input" t-att-value="partner.phone or ''" placeholder="+91 98765 43210"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small fw-bold" for="pcpCntEmail">Email Address</label>
+                                <input id="pcpCntEmail" type="email" name="email" class="pcp-input" t-att-value="partner.email or request.env.user.email or ''" placeholder="you@example.com"/>
+                            </div>
+                            <div class="col-12">
+                                <label class="small fw-bold" for="pcpCntMsg">Message *</label>
+                                <textarea id="pcpCntMsg" name="message" rows="4" class="pcp-input" required="required" placeholder="Describe your question, pet symptoms, callback preference, or booking help..."/>
+                            </div>
+                            <div class="col-12 d-flex justify-content-end">
+                                <button type="submit" class="pcp-btn-primary px-4">
+                                    <i class="fa fa-paper-plane me-1"/> Send Message
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Right: Clinic Details Card -->
+                <div class="col-lg-5">
+                    <div class="pcp-card h-100 d-flex flex-column gap-3">
+                        <h5 class="fw-bold mb-0"><i class="fa fa-hospital-o me-2" style="color:#E96A12;"/><t t-esc="clinic['name']"/></h5>
+
+                        <div class="p-3 rounded-3" style="background:#FFF8F0;border:1px solid #F5DCC5;">
+                            <div class="small fw-bold" style="color:#77716B;">PHONE</div>
+                            <a t-attf-href="tel:#{phone_digits}" class="fw-bold text-decoration-none" style="color:#24212B;font-size:15px;"><t t-esc="clinic['phone']"/></a>
+                        </div>
+
+                        <div class="p-3 rounded-3" style="background:#FFF8F0;border:1px solid #F5DCC5;">
+                            <div class="small fw-bold" style="color:#77716B;">EMAIL</div>
+                            <a t-attf-href="mailto:#{clinic['email']}" class="fw-bold text-decoration-none text-break" style="color:#24212B;font-size:14.5px;"><t t-esc="clinic['email']"/></a>
+                        </div>
+
+                        <div class="p-3 rounded-3" style="background:#FFF8F0;border:1px solid #F5DCC5;">
+                            <div class="small fw-bold" style="color:#77716B;">ADDRESS</div>
+                            <div class="fw-semibold small mt-1" style="color:#24212B;"><t t-esc="clinic['address']"/></div>
+                        </div>
+
+                        <div class="p-3 rounded-3" style="background:#FFF8F0;border:1px solid #F5DCC5;">
+                            <div class="small fw-bold" style="color:#77716B;">WORKING HOURS</div>
+                            <div class="fw-semibold small mt-1" style="color:#24212B;"><t t-esc="clinic['hours']"/></div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-auto">
+                            <a t-if="phone_digits" t-attf-href="https://wa.me/#{phone_digits}" target="_blank" rel="noopener" class="pcp-btn-outline flex-grow-1 justify-content-center">
+                                <i class="fa fa-whatsapp" style="color:#16A34A;"/> WhatsApp
+                            </a>
+                            <a t-attf-href="mailto:#{clinic['email']}" class="pcp-btn-outline flex-grow-1 justify-content-center">
+                                <i class="fa fa-envelope-o"/> Email Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submitted Enquiries History -->
+            <section class="pcp-card">
+                <h5 class="fw-bold mb-3"><i class="fa fa-comments-o me-2" style="color:#E96A12;"/>My Recent Messages &amp; Enquiries (<t t-esc="len(enquiries)"/>)</h5>
+                <div t-if="not enquiries" class="text-center py-4 small" style="color:#77716B;">
+                    <img src="/pawcare_dashboard/static/src/img/sidebar_pets_doodle.png" alt="No messages yet" style="width:96px;height:auto;margin-bottom:8px;" class="d-block mx-auto"/>
+                    No enquiries sent yet. Use the form above anytime you need help from our team!
+                </div>
+                <div t-else="" class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr style="color:#77716B;font-size:12.5px;">
+                                <th>Ref</th>
+                                <th>Date</th>
+                                <th>Topic</th>
+                                <th>Pet</th>
+                                <th>Message</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="enquiries" t-as="eq">
+                                <td><strong><t t-esc="eq.name"/></strong></td>
+                                <td class="text-nowrap"><t t-esc="eq.create_date.strftime('%d %b %Y') if eq.create_date else '—'"/></td>
+                                <td><t t-esc="service_labels.get(eq.interested_service, eq.interested_service)"/></td>
+                                <td><t t-esc="eq.pet_id.name if eq.pet_id else (eq.pet_name or '—')"/></td>
+                                <td class="small" style="max-width:340px;"><t t-esc="(eq.notes or '')[:140]"/></td>
+                                <td>
+                                    <span t-if="eq.state == 'converted'" class="pcp-badge verified">Resolved</span>
+                                    <span t-elif="eq.state == 'lost'" class="pcp-badge" style="background:#F1ECE6;color:#6B625C;">Closed</span>
+                                    <span t-else="" class="pcp-badge pending"><t t-esc="(eq.state or 'new').title()"/></span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </t>
     </template>
 </odoo>

@@ -926,3 +926,74 @@ class PawcarePortal(CustomerPortal):
             'clinic': self._get_clinic_info(),
             'page_name': 'pawcare_prescriptions',
         })
+
+    # ============================================================
+    # CONTACT CLINIC & SUPPORT ENQUIRIES
+    # ============================================================
+    @http.route(['/my/pawcare/contact'], type='http', auth='user', website=True)
+    def portal_contact_clinic(self, **kw):
+        import re as _re
+        partner = self._get_partner()
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+        enquiries = request.env['pawcare.enquiry'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+        ], order='create_date desc, id desc', limit=20)
+        clinic = self._get_clinic_info()
+        phone_digits = _re.sub(r'\D', '', clinic.get('phone') or '')
+        service_labels = dict(request.env['pawcare.enquiry']._fields['interested_service'].selection)
+
+        return request.render('pawcare_portal.portal_contact_clinic', {
+            'partner': partner,
+            'pets': pets,
+            'enquiries': enquiries,
+            'clinic': clinic,
+            'phone_digits': phone_digits,
+            'service_labels': service_labels,
+            'error': kw.get('error'),
+            'success': kw.get('success'),
+            'page_name': 'pawcare_contact',
+        })
+
+    @http.route(['/my/pawcare/contact/submit'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_contact_submit(self, **post):
+        partner = self._get_partner()
+        allowed_services = {'consultation', 'vaccination', 'grooming', 'boarding', 'puppy_pack', 'wellness', 'pharmacy'}
+        service = (post.get('interested_service') or 'consultation').strip()
+        if service not in allowed_services:
+            service = 'consultation'
+        message = (post.get('message') or '').strip()
+        if not message:
+            return request.redirect('/my/pawcare/contact?error=' + quote_plus('Please write a message before submitting.'))
+
+        phone = (post.get('phone') or partner.phone or '').strip()
+        email = (post.get('email') or partner.email or request.env.user.email or '').strip()
+        pet_id = self._safe_int(post.get('pet_id'), 0)
+        pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists() if pet_id else False
+        if pet and pet.partner_id.commercial_partner_id.id != partner.id:
+            pet = False
+
+        vals = {
+            'contact_name': partner.name or request.env.user.name,
+            'partner_id': partner.id,
+            'phone': phone or False,
+            'email': email or False,
+            'source': 'website',
+            'interested_service': service,
+            'notes': message,
+            'state': 'new',
+        }
+        if pet:
+            vals.update({
+                'pet_id': pet.id,
+                'pet_name': pet.name,
+                'pet_species': pet.species or False,
+                'pet_breed': pet.breed or False,
+            })
+        try:
+            enq = request.env['pawcare.enquiry'].sudo().create(vals)
+            return request.redirect('/my/pawcare/contact?success=' + quote_plus(f'Thank you! Your message ({enq.name}) has been sent to our clinic team. We will get back to you shortly.'))
+        except (ValidationError, UserError, ValueError) as exc:
+            return request.redirect('/my/pawcare/contact?error=' + quote_plus(str(exc)))
