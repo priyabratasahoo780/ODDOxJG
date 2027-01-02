@@ -47,6 +47,9 @@ export class PawcareDashboard extends Component {
             searchQuery: "",
             searchResults: [],
             showSearch: false,
+            showAlerts: false,
+            showProfileMenu: false,
+            mobileMenuOpen: false,
             data: null,
         });
 
@@ -201,7 +204,27 @@ export class PawcareDashboard extends Component {
         });
     }
 
+    toggleAlerts() {
+        this.state.showAlerts = !this.state.showAlerts;
+        this.state.showProfileMenu = false;
+    }
+
+    toggleProfileMenu() {
+        this.state.showProfileMenu = !this.state.showProfileMenu;
+        this.state.showAlerts = false;
+    }
+
+    toggleMobileMenu() {
+        this.state.mobileMenuOpen = !this.state.mobileMenuOpen;
+    }
+
+    closePopovers() {
+        this.state.showAlerts = false;
+        this.state.showProfileMenu = false;
+    }
+
     onNavClick(item) {
+        this.state.mobileMenuOpen = false;
         if (item.id === "dashboard") {
             this.loadData();
             return;

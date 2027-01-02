@@ -89,12 +89,16 @@ class PawcareDashboardService(models.AbstractModel):
             greeting = 'Good Evening'
 
         Pet = self.env['pawcare.pet']
-        Appt = self.env['pawcare.appointment']
-        Kennel = self.env['pawcare.kennel']
-        Enquiry = self.env['pawcare.enquiry']
-        Vac = self.env['pawcare.vaccination']
-        Product = self.env['product.template']
-        Lot = self.env['stock.lot']
+        Appt = self.env['pawcare.appointment'].sudo()
+        can_appts = can_view_fin or user.has_group('pawcare_core.group_pawcare_front_desk') or user.has_group('pawcare_core.group_pawcare_vet') or user.has_group('pawcare_core.group_pawcare_groomer')
+        can_enq = can_view_fin or user.has_group('pawcare_core.group_pawcare_front_desk')
+        can_vac = can_view_fin or user.has_group('pawcare_core.group_pawcare_front_desk') or user.has_group('pawcare_core.group_pawcare_vet')
+        can_pharm = can_view_fin or user.has_group('pawcare_core.group_pawcare_pharmacy')
+        Kennel = self.env['pawcare.kennel'].sudo()
+        Enquiry = self.env['pawcare.enquiry'].sudo()
+        Vac = self.env['pawcare.vaccination'].sudo()
+        Product = self.env['product.template'].sudo()
+        Lot = self.env['stock.lot'].sudo()
         Invoice = self.env['account.move']
         MoveLine = self.env['account.move.line']
 
@@ -150,10 +154,14 @@ class PawcareDashboardService(models.AbstractModel):
         available_kennels = max(usable_kennels - occupied_kennels, 0)
         occupancy_pct = round((occupied_kennels / usable_kennels) * 100.0) if usable_kennels else 0
 
-        # New Enquiries
-        new_enquiries = Enquiry.search_count([('state', '=', 'new')])
-        all_enquiries = Enquiry.search_count([])
-        enquiries_trend_pct = round((new_enquiries / max(all_enquiries, 1)) * 100.0, 0) if all_enquiries else 0
+        # New Enquiries (role-guarded)
+        if can_enq:
+            new_enquiries = Enquiry.search_count([('state', '=', 'new')])
+            all_enquiries = Enquiry.search_count([])
+            enquiries_trend_pct = round((new_enquiries / max(all_enquiries, 1)) * 100.0, 0) if all_enquiries else 0
+        else:
+            new_enquiries = 0
+            enquiries_trend_pct = 0
 
         # --- Revenue Overview Chart (period toggle: this_month / last_month / this_year) ---
         if period == 'last_month':
@@ -221,19 +229,22 @@ class PawcareDashboardService(models.AbstractModel):
                 series.append({'label': f"{cursor.strftime('%b')} {cursor.day}", 'amount': round(amt, 2)})
                 cursor = b_end + timedelta(days=1)
 
-        # --- Today's Appointments (4 cards, fallback to upcoming confirmed if none today) ---
-        appt_recs = Appt.search([
-            ('start_datetime', '>=', today_start),
-            ('start_datetime', '<=', today_end),
-            ('state', 'not in', ('cancelled', 'no_show')),
-        ], order='start_datetime asc', limit=4)
-        if len(appt_recs) < 4:
-            extra = Appt.search([
-                ('id', 'not in', appt_recs.ids),
-                ('start_datetime', '>', today_end),
+        # --- Today's Appointments (4 cards, role-guarded) ---
+        if can_appts:
+            appt_recs = Appt.search([
+                ('start_datetime', '>=', today_start),
+                ('start_datetime', '<=', today_end),
                 ('state', 'not in', ('cancelled', 'no_show')),
-            ], order='start_datetime asc', limit=4 - len(appt_recs))
-            appt_recs = appt_recs | extra
+            ], order='start_datetime asc', limit=4)
+            if len(appt_recs) < 4:
+                extra = Appt.search([
+                    ('id', 'not in', appt_recs.ids),
+                    ('start_datetime', '>', today_end),
+                    ('state', 'not in', ('cancelled', 'no_show')),
+                ], order='start_datetime asc', limit=4 - len(appt_recs))
+                appt_recs = appt_recs | extra
+        else:
+            appt_recs = Appt.browse([])
 
         service_label_map = dict(Appt._fields['service_type'].selection)
         todays_appointments = []
@@ -253,11 +264,11 @@ class PawcareDashboardService(models.AbstractModel):
                 'avatar_slot': idx % 4,
             })
 
-        # --- Service Performance Donut (from invoice lines in period, fallback to appointment mix) ---
+        # --- Service Performance Donut (financial when authorized, operational counts otherwise) ---
         inv_lines = MoveLine.search([
             ('move_id', 'in', period_invoices.ids),
             ('display_type', '=', 'product'),
-        ])
+        ]) if (can_view_fin and period_invoices) else MoveLine.browse([])
         rev_buckets = {
             'Consultations': 0.0,
             'Grooming': 0.0,
@@ -278,10 +289,10 @@ class PawcareDashboardService(models.AbstractModel):
 
         total_bucket = sum(rev_buckets.values())
         if total_bucket == 0:
-            # Operational mix fallback from live records (still 100% real DB data!)
-            rev_buckets['Consultations'] = float(self.env['pawcare.consultation'].search_count([]) or 0)
-            rev_buckets['Grooming'] = float(self.env['pawcare.grooming'].search_count([]) or 0)
-            rev_buckets['Boarding'] = float(self.env['pawcare.boarding.booking'].search_count([]) or 0)
+            # Operational mix fallback from live integer counts (no sensitive records exposed)
+            rev_buckets['Consultations'] = float(self.env['pawcare.consultation'].sudo().search_count([]) or 0)
+            rev_buckets['Grooming'] = float(self.env['pawcare.grooming'].sudo().search_count([]) or 0)
+            rev_buckets['Boarding'] = float(self.env['pawcare.boarding.booking'].sudo().search_count([]) or 0)
             rev_buckets['Pharmacy'] = float(Product.search_count([('is_pharmacy_product', '=', True)]) or 0)
             total_bucket = sum(rev_buckets.values()) or 1.0
 
@@ -314,7 +325,7 @@ class PawcareDashboardService(models.AbstractModel):
                 'model': 'pawcare.pet',
                 'res_id': recent_pet.id,
             })
-        recent_done_appt = Appt.search([('state', '=', 'completed')], order='write_date desc', limit=1)
+        recent_done_appt = Appt.search([('state', '=', 'completed')], order='write_date desc', limit=1) if can_appts else Appt.browse([])
         if recent_done_appt:
             activities.append({
                 'sort_dt': recent_done_appt.write_date,
@@ -337,7 +348,7 @@ class PawcareDashboardService(models.AbstractModel):
                     'model': 'account.move',
                     'res_id': recent_inv.id,
                 })
-        recent_vac = Vac.search([], order='write_date desc', limit=1)
+        recent_vac = Vac.search([], order='write_date desc', limit=1) if can_vac else Vac.browse([])
         if recent_vac:
             activities.append({
                 'sort_dt': recent_vac.write_date,
@@ -352,9 +363,9 @@ class PawcareDashboardService(models.AbstractModel):
         for act in activities:
             act.pop('sort_dt', None)
 
-        # --- Important Alerts (live DB queries) ---
+        # --- Important Alerts (live DB queries, role-filtered) ---
         alerts = []
-        due_vacs = Vac.search_count([('state', 'in', ('overdue', 'due_today'))])
+        due_vacs = Vac.search_count([('state', 'in', ('overdue', 'due_today'))]) if can_vac else 0
         if due_vacs:
             alerts.append({
                 'severity': 'danger',
@@ -363,7 +374,7 @@ class PawcareDashboardService(models.AbstractModel):
                 'model': 'pawcare.vaccination',
                 'domain': [['state', 'in', ['overdue', 'due_today']]],
             })
-        pharm_products = Product.search([('is_pharmacy_product', '=', True), ('is_storable', '=', True)])
+        pharm_products = Product.search([('is_pharmacy_product', '=', True), ('is_storable', '=', True)]) if can_pharm else Product.browse([])
         low_products = pharm_products.filtered(lambda p: p.qty_available <= p.low_stock_threshold)
         if low_products:
             alerts.append({
@@ -379,7 +390,7 @@ class PawcareDashboardService(models.AbstractModel):
             ('product_id.is_pharmacy_product', '=', True),
             ('expiration_date', '!=', False),
             ('expiration_date', '<=', exp_cutoff),
-        ], limit=5)
+        ], limit=5) if can_pharm else Lot.browse([])
         if exp_lots:
             alerts.append({
                 'severity': 'warning',
