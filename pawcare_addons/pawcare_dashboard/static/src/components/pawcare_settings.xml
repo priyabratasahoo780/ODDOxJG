@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="pawcare_dashboard.PawcareSettings">
+        <div class="o_pc_shell">
+            <div t-if="state.mobileMenuOpen" class="pc-mobile-backdrop" t-on-click="() => this.state.mobileMenuOpen = false"/>
+            <aside t-attf-class="o_pc_sidebar pp-sidebar-ref #{state.mobileMenuOpen ? 'open' : ''}">
+                <div class="pc-brand">
+                    <img class="pc-brand-logo-img" t-attf-src="#{imgBase}/pawcare_logo_mark.jpg" alt="PawCare"/>
+                    <div>
+                        <div class="pc-brand-name">PawCare</div>
+                        <div class="pc-brand-sub">Complete Pet Care</div>
+                    </div>
+                </div>
+                <nav class="pc-nav">
+                    <t t-foreach="navItems" t-as="item" t-key="item.id">
+                        <button t-attf-class="pc-nav-item #{item.active ? 'active' : ''}"
+                                t-on-click="() => this.onNavClick(item)">
+                            <i t-attf-class="fa #{item.icon}"/>
+                            <span class="flex-grow-1"><t t-esc="item.label"/></span>
+                            <span t-if="item.active" class="pp-active-badge">ACTIVE</span>
+                        </button>
+                    </t>
+                </nav>
+                <div class="pp-sidebar-user">
+                    <div class="pp-sidebar-avatar">
+                        <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
+                    </div>
+                    <a href="/pawcare/logout" class="pp-sidebar-logout" title="Sign Out" aria-label="Sign Out">
+                        <i class="fa fa-sign-out"/>
+                    </a>
+                </div>
+            </aside>
+
+            <main class="o_pc_main pp-main-ref">
+                <header class="pp-topbar">
+                    <div class="d-flex align-items-center gap-2 flex-grow-1">
+                        <button type="button" class="pc-hamburger-btn" aria-label="Menu" t-on-click="() => this.state.mobileMenuOpen = !this.state.mobileMenuOpen">
+                            <i class="fa fa-bars"/>
+                        </button>
+                        <div class="pp-nav-search">
+                            <i class="fa fa-search"/>
+                            <input type="text" placeholder="PawCare Clinic Configuration" disabled="disabled"/>
+                        </div>
+                    </div>
+                    <div class="pp-top-right">
+                        <div class="pp-top-date"><i class="fa fa-calendar-o"/><span><t t-esc="state.todayLabel || 'Today'"/></span></div>
+                        <button type="button" class="pp-top-bell" title="Alerts" t-on-click="() => this.onNavClick({ id: 'vaccinations', clientAction: 'pawcare_dashboard.vaccinations', label: 'Vaccinations' })">
+                            <i class="fa fa-bell-o"/>
+                            <span t-if="state.unreadAlerts" class="pp-bell-dot"><t t-esc="state.unreadAlerts"/></span>
+                        </button>
+                        <div class="pp-top-divider"/>
+                        <div class="pp-top-user">
+                            <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
+                            <div>
+                                <div class="fw-bold" style="font-size:12.5px;color:#24212B;line-height:1.15;"><t t-esc="state.user.full_name"/></div>
+                                <div style="font-size:11px;color:#77716B;"><t t-esc="state.user.role_label"/></div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div t-if="state.errorMessage" class="alert alert-danger rounded-3 mb-3">
+                    <i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/>
+                </div>
+
+                <div class="pp-breadcrumb">
+                    <button type="button" class="pp-bc-link" t-on-click="() => this.onNavClick({ id: 'dashboard', clientAction: 'pawcare_dashboard.main_dashboard', label: 'Dashboard' })">Dashboard</button>
+                    <span class="mx-1 text-muted">/</span>
+                    <span class="fw-semibold" style="color:#24212B;">Settings</span>
+                </div>
+
+                <div class="pp-header align-items-center">
+                    <div>
+                        <h2 class="pp-title-ref">Clinic Settings</h2>
+                        <p class="pp-subtitle">Configure clinic profile, operating hours, appointment durations, boarding rates &amp; alert thresholds.</p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button t-if="state.isAdmin" type="button" class="pp-btn-ghost" t-on-click="openOdooSettings">
+                            <i class="fa fa-cogs me-1"/> Advanced Odoo Settings
+                        </button>
+                        <button t-if="state.canManage" type="button" class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="saveSettings">
+                            <i class="fa fa-check me-1"/> <t t-esc="state.saving ? 'Saving...' : 'Save Settings'"/>
+                        </button>
+                    </div>
+                </div>
+
+                <div t-if="state.loading" class="text-center py-5">
+                    <div class="spinner-border" style="color:#FF861B;" role="status"/>
+                </div>
+
+                <t t-else="">
+                    <!-- Live Clinic Infrastructure KPI Strip -->
+                    <div class="pp-kpi-grid-4">
+                        <div class="pp-kpi-card"><div class="pp-kpi-icon"><i class="fa fa-hospital-o"/></div><div><div class="pp-kpi-lbl">Active Rooms &amp; Bays</div><div class="pp-kpi-val"><t t-esc="state.summary.rooms"/></div></div></div>
+                        <div class="pp-kpi-card"><div class="pp-kpi-icon"><i class="fa fa-home"/></div><div><div class="pp-kpi-lbl">Active Kennels</div><div class="pp-kpi-val"><t t-esc="state.summary.kennels"/></div></div></div>
+                        <div class="pp-kpi-card" t-on-click="() => this.onNavClick({ id: 'staff', clientAction: 'pawcare_dashboard.staff', label: 'Staff Management' })"><div class="pp-kpi-icon"><i class="fa fa-users"/></div><div><div class="pp-kpi-lbl">Active Staff</div><div class="pp-kpi-val"><t t-esc="state.summary.staff"/></div></div></div>
+                        <div class="pp-kpi-card"><div class="pp-kpi-icon"><i class="fa fa-user-circle-o"/></div><div><div class="pp-kpi-lbl">Internal Logins</div><div class="pp-kpi-val"><t t-esc="state.summary.users"/></div></div></div>
+                    </div>
+
+                    <div class="pp-form-grid">
+                        <!-- Left Column: Clinic Profile + Working Hours -->
+                        <div class="pp-form-col">
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Clinic Profile &amp; Contact</h3>
+                                <div class="pp-field-grid">
+                                    <div style="grid-column:span 2;">
+                                        <label class="pp-label">Clinic Name <span class="pp-req">*</span></label>
+                                        <input type="text" class="pp-input" t-model="state.clinic.name" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Phone Number</label>
+                                        <input type="tel" class="pp-input" placeholder="+91 79 4000 0000" t-model="state.clinic.phone" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Email Address</label>
+                                        <input type="email" class="pp-input" placeholder="care@pawcare.example" t-model="state.clinic.email" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div style="grid-column:span 2;">
+                                        <label class="pp-label">Street Address</label>
+                                        <input type="text" class="pp-input" placeholder="14 Satellite Road" t-model="state.clinic.street" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">City</label>
+                                        <input type="text" class="pp-input" placeholder="Ahmedabad" t-model="state.clinic.city" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">PIN Code</label>
+                                        <input type="text" class="pp-input" placeholder="380015" t-model="state.clinic.zip" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Operating Hours &amp; Slot Durations</h3>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Opening Hour (24h)</label>
+                                        <input type="number" min="0" max="23" step="0.5" class="pp-input" t-model="state.params.open_hour" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Closing Hour (24h)</label>
+                                        <input type="number" min="1" max="24" step="0.5" class="pp-input" t-model="state.params.close_hour" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Consultation Duration (min)</label>
+                                        <input type="number" min="5" max="180" class="pp-input" t-model="state.params.consultation_duration" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Grooming Duration (min)</label>
+                                        <input type="number" min="10" max="240" class="pp-input" t-model="state.params.grooming_duration" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div style="grid-column:span 2;">
+                                        <label class="pp-label">Public Working Hours (Shown in Customer Portal)</label>
+                                        <input type="text" class="pp-input" t-model="state.params.clinic_working_hours" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- Right Column: Boarding, Portal Policies & Alerts -->
+                        <div class="pp-form-col">
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Boarding &amp; Pricing Policies</h3>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Nightly Rate (₹ INR)</label>
+                                        <input type="number" min="0" step="50" class="pp-input" t-model="state.params.boarding_nightly_rate" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Advance Payment (%)</label>
+                                        <input type="number" min="0" max="100" class="pp-input" t-model="state.params.boarding_advance_pct" t-att-disabled="!state.canManage"/>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Portal Policies &amp; Alerts</h3>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Portal Change Cutoff (hours)</label>
+                                        <input type="number" min="0" max="72" class="pp-input" t-model="state.params.portal_cancel_cutoff_hours" t-att-disabled="!state.canManage"/>
+                                        <div class="small text-muted mt-1">Minimum notice required for customer cancel/reschedule requests.</div>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Medicine Expiry Alert (days)</label>
+                                        <input type="number" min="1" max="365" class="pp-input" t-model="state.params.expiry_alert_days" t-att-disabled="!state.canManage"/>
+                                        <div class="small text-muted mt-1">Days before expiry to flag batches on Pharmacy dashboard.</div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <div t-if="!state.canManage" class="pvet-alert-banner">
+                                <i class="fa fa-lock" style="color:#E96A12;"/>
+                                <span class="small fw-semibold">Read-only mode. Only Clinic Managers or Administrators can edit clinic settings.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pp-form-footer" t-if="state.canManage">
+                        <button type="button" class="pp-btn-ghost" t-on-click="loadSettings">Reset Changes</button>
+                        <button type="button" class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="saveSettings">
+                            <i class="fa fa-check me-1"/> <t t-esc="state.saving ? 'Saving...' : 'Save Settings'"/>
+                        </button>
+                    </div>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>
