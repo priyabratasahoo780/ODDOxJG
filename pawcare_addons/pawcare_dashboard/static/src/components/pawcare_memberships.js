@@ -24,6 +24,13 @@ const NAV_ITEMS = [
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
+function localDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
 const EMPTY_PKG = () => ({
     id: null,
     name: "",
@@ -89,17 +96,17 @@ export class PawcareMembershipsUI extends Component {
             pkgForm: EMPTY_PKG(),
 
             showAssignModal: false,
-            assignForm: { partner_id: "", pet_id: "", package_id: "", start_date: new Date().toISOString().slice(0, 10), total_price: "", activate_now: true, create_invoice: true },
+            assignForm: { partner_id: "", pet_id: "", package_id: "", start_date: localDateStr(), total_price: "", activate_now: true, create_invoice: true },
 
             showRedeemModal: false,
-            redeemForm: { membership_id: null, membership_ref: "", service_type: "consultation", pet_id: "", staff_name: "", service_date: new Date().toISOString().slice(0, 10), notes: "", override: false, override_reason: "" },
+            redeemForm: { membership_id: null, membership_ref: "", service_type: "consultation", pet_id: "", staff_name: "", service_date: localDateStr(), notes: "", override: false, override_reason: "" },
 
             showReasonModal: false,
             reasonMode: "cancel", // "cancel" | "pause" | "renew"
             reasonMemId: null,
             reasonMemRef: "",
             reasonText: "",
-            renewStartDate: new Date().toISOString().slice(0, 10),
+            renewStartDate: localDateStr(),
         });
 
         onWillStart(async () => {
@@ -163,7 +170,7 @@ export class PawcareMembershipsUI extends Component {
                 this.state.catFilter, this.state.statusFilter, this.state.dateFrom, this.state.dateTo,
             ]);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load packages dashboard.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load packages dashboard.";
         } finally {
             this.state.loading = false;
         }
@@ -171,6 +178,14 @@ export class PawcareMembershipsUI extends Component {
 
     async onDashFilter(key, ev) {
         this.state[key] = ev.target.value;
+        await this.loadDashboard();
+    }
+
+    async resetDashFilters() {
+        this.state.catFilter = "all";
+        this.state.statusFilter = "all";
+        this.state.dateFrom = "";
+        this.state.dateTo = "";
         await this.loadDashboard();
     }
 
@@ -200,7 +215,7 @@ export class PawcareMembershipsUI extends Component {
             if (res.selected_package) this.state.selectedPkgId = res.selected_package.id;
             if (res.selected_membership) this.state.selectedMemId = res.selected_membership.id;
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load package details.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load package details.";
         } finally {
             this.state.loading = false;
         }
@@ -274,6 +289,11 @@ export class PawcareMembershipsUI extends Component {
     }
 
     async submitPackage() {
+        if (this.state.saving) return;
+        if (!String(this.state.pkgForm.name || "").trim()) {
+            this.notification.add("Package name is required.", { type: "warning" });
+            return;
+        }
         this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.membership.service.api", "save_package", [
@@ -289,13 +309,15 @@ export class PawcareMembershipsUI extends Component {
                 await this.loadDashboard();
             }
         } catch (err) {
-            this.notification.add(err.message || "Could not save package.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not save package.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
     async togglePackageActive(pkgId) {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             await this.orm.call("pawcare.membership.service.api", "toggle_package_active", [pkgId]);
             this.state.lookups = null;
@@ -303,18 +325,25 @@ export class PawcareMembershipsUI extends Component {
             if (this.state.page === "details") await this.loadWorkspace();
             else await this.loadDashboard();
         } catch (err) {
-            this.notification.add(err.message || "Permission denied.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Permission denied.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     // ---------- Assign Membership Modal ----------
     async openAssignModal(pkg = null) {
-        await this.ensureLookups();
+        try {
+            await this.ensureLookups();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Permission denied.", { type: "danger" });
+            return;
+        }
         this.state.assignForm = {
             partner_id: "",
             pet_id: "",
             package_id: pkg ? String(pkg.id) : (this.state.selectedPkgId ? String(this.state.selectedPkgId) : ""),
-            start_date: new Date().toISOString().slice(0, 10),
+            start_date: this.state.dash?.today || this.state.ws?.today || localDateStr(),
             total_price: pkg ? pkg.price : "",
             activate_now: true,
             create_invoice: true,
@@ -330,6 +359,7 @@ export class PawcareMembershipsUI extends Component {
     }
 
     async submitAssign() {
+        if (this.state.saving) return;
         this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.membership.service.api", "assign_membership", [this.state.assignForm]);
@@ -344,7 +374,7 @@ export class PawcareMembershipsUI extends Component {
                 await this.loadDashboard();
             }
         } catch (err) {
-            this.notification.add(err.message || "Could not assign membership.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not assign membership.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
@@ -358,7 +388,7 @@ export class PawcareMembershipsUI extends Component {
             service_type: "consultation",
             pet_id: mem.pet_id ? String(mem.pet_id) : "",
             staff_name: "",
-            service_date: new Date().toISOString().slice(0, 10),
+            service_date: this.state.ws?.today || localDateStr(),
             notes: "",
             override: false,
             override_reason: "",
@@ -367,6 +397,7 @@ export class PawcareMembershipsUI extends Component {
     }
 
     async submitRedeem() {
+        if (this.state.saving) return;
         this.state.saving = true;
         try {
             await this.orm.call("pawcare.membership.service.api", "redeem_benefit", [
@@ -383,7 +414,7 @@ export class PawcareMembershipsUI extends Component {
             this.notification.add("Service credit redeemed.", { type: "success" });
             await this.loadWorkspace();
         } catch (err) {
-            this.notification.add(err.message || "Redemption blocked.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Redemption blocked.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
@@ -395,11 +426,16 @@ export class PawcareMembershipsUI extends Component {
         this.state.reasonMemId = mem.id;
         this.state.reasonMemRef = mem.name;
         this.state.reasonText = "";
-        this.state.renewStartDate = new Date().toISOString().slice(0, 10);
+        this.state.renewStartDate = this.state.ws?.today || this.state.dash?.today || localDateStr();
         this.state.showReasonModal = true;
     }
 
     async submitReasonAction() {
+        if (this.state.saving) return;
+        if (this.state.reasonMode === "cancel" && !String(this.state.reasonText || "").trim()) {
+            this.notification.add("Please provide a cancellation reason.", { type: "warning" });
+            return;
+        }
         this.state.saving = true;
         try {
             if (this.state.reasonMode === "pause") {
@@ -417,28 +453,36 @@ export class PawcareMembershipsUI extends Component {
             if (this.state.page === "details") await this.loadWorkspace();
             else await this.loadDashboard();
         } catch (err) {
-            this.notification.add(err.message || "Action failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Action failed.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
     async resumeMembership(memId) {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             await this.orm.call("pawcare.membership.service.api", "resume_membership", [memId]);
             this.notification.add("Membership resumed.", { type: "success" });
             await this.loadWorkspace();
         } catch (err) {
-            this.notification.add(err.message || "Could not resume.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not resume.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     async openInvoice(memId) {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             const act = await this.orm.call("pawcare.membership.service.api", "create_or_open_invoice", [memId]);
             this.action.doAction(act);
         } catch (err) {
-            this.notification.add(err.message || "Invoice action failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Invoice action failed.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 }

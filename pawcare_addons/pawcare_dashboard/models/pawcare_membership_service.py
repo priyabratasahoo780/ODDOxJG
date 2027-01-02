@@ -1,22 +1,85 @@
 # -*- coding: utf-8 -*-
-from datetime import date, timedelta
+import re
+from datetime import date, datetime, timedelta
+import pytz
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+_ALLOWED_CATEGORIES = {'veterinary', 'vaccination', 'grooming', 'wellness', 'combined'}
+_ALLOWED_BILLING_TYPES = {'fixed', 'recurring'}
+_ALLOWED_STATES = {'draft', 'active', 'paused', 'expired', 'cancelled', 'renewal_due', 'all'}
 
 
 class PawcareMembershipServiceApi(models.AbstractModel):
     _name = 'pawcare.membership.service.api'
     _description = 'PawCare Packages & Memberships 2-Page ORM Service'
 
+    def _local_today(self):
+        tz_name = self.env.user.tz or self.env.context.get('tz') or 'Asia/Kolkata'
+        try:
+            tz = pytz.timezone(tz_name)
+        except Exception:
+            tz = pytz.timezone('Asia/Kolkata')
+        return datetime.now(tz).date()
+
     def _is_manager(self):
-        return self.env.user.has_group('pawcare_core.group_pawcare_manager') or self.env.su
+        user = self.env.user
+        return (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+        )
 
     def _can_operate(self):
         return (
-            self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
-            or self.env.user.has_group('pawcare_core.group_pawcare_manager')
-            or self.env.su
+            self._is_manager()
+            or self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
         )
+
+    def _can_read(self):
+        return (
+            self._can_operate()
+            or self.env.user.has_group('pawcare_core.group_pawcare_pharmacy')
+        )
+
+    def _check_read_access(self):
+        if not self._can_read():
+            raise AccessError(_('You are not authorized to access Packages & Memberships.'))
+
+    def _check_operate_access(self):
+        if not self._can_operate():
+            raise AccessError(_('Only Front Desk or Clinic Managers can perform membership operations.'))
+
+    def _check_manager_access(self):
+        if not self._is_manager():
+            raise AccessError(_('Only Clinic Managers or Admins can create or modify packages.'))
+
+    def _safe_int(self, val, label='value'):
+        if val in (None, False, '', 'all'):
+            return 0
+        try:
+            return int(val)
+        except (ValueError, TypeError):
+            raise ValidationError(_('Invalid numeric %(label)s.', label=label))
+
+    def _safe_float(self, val, label='amount'):
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            raise ValidationError(_('Invalid numeric %(label)s.', label=label))
+
+    def _safe_date(self, val, label='date'):
+        if not val:
+            return False
+        if isinstance(val, date):
+            return val
+        try:
+            d = fields.Date.from_string(str(val).strip())
+        except Exception:
+            raise ValidationError(_('Invalid %(label)s format. Expected YYYY-MM-DD.', label=label))
+        if not d:
+            raise ValidationError(_('Invalid %(label)s format. Expected YYYY-MM-DD.', label=label))
+        return d
 
     def _serialize_package(self, pkg, active_counts=None, sold_counts=None):
         cat_map = dict(pkg._fields['category'].selection)
@@ -35,7 +98,8 @@ class PawcareMembershipServiceApi(models.AbstractModel):
         if pkg.included_boarding_nights > 0:
             parts.append(f'{pkg.included_boarding_nights} Boarding Nights')
         if pkg.pharmacy_discount_pct > 0:
-            parts.append(f'{int(pkg.pharmacy_discount_pct) if pkg.pharmacy_discount_pct.is_integer() else pkg.pharmacy_discount_pct}% Rx Disc.')
+            disc_txt = int(pkg.pharmacy_discount_pct) if pkg.pharmacy_discount_pct.is_integer() else pkg.pharmacy_discount_pct
+            parts.append(f'{disc_txt}% Rx Disc.')
         return {
             'id': pkg.id,
             'name': pkg.name,
@@ -100,7 +164,7 @@ class PawcareMembershipServiceApi(models.AbstractModel):
             'renewal_count': m.renewal_count or 0,
             'pause_reason': m.pause_reason or '',
             'cancel_reason': m.cancel_reason or '',
-            'allow_pause': bool(m.package_id.allow_pause),
+            'allow_pause': bool(m._eff_term('allow_pause')),
             'state': m.state,
             'state_label': st_map.get(m.state, m.state),
         }
@@ -125,24 +189,34 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def get_dashboard_data(self, category='all', status='all', date_from='', date_to=''):
+        self._check_read_access()
         Package = self.env['pawcare.service.package'].with_context(active_test=False)
         Membership = self.env['pawcare.membership']
 
         pkg_domain = []
         if category and category != 'all':
+            if category not in _ALLOWED_CATEGORIES:
+                raise ValidationError(_('Invalid category filter.'))
             pkg_domain.append(('category', '=', category))
         all_pkgs = Package.search(pkg_domain)
         active_pkgs = all_pkgs.filtered(lambda p: p.active)
+
+        if status and status not in _ALLOWED_STATES:
+            raise ValidationError(_('Invalid status filter.'))
 
         mem_domain = []
         if category and category != 'all':
             mem_domain.append(('package_id.category', '=', category))
         if status and status not in ('all', 'renewal_due'):
             mem_domain.append(('state', '=', status))
-        if date_from:
-            mem_domain.append(('purchase_date', '>=', date_from))
-        if date_to:
-            mem_domain.append(('purchase_date', '<=', date_to))
+        dt_from = self._safe_date(date_from, 'start date')
+        dt_to = self._safe_date(date_to, 'end date')
+        if dt_from and dt_to and dt_to < dt_from:
+            raise ValidationError(_('End date cannot be earlier than start date.'))
+        if dt_from:
+            mem_domain.append(('purchase_date', '>=', dt_from))
+        if dt_to:
+            mem_domain.append(('purchase_date', '<=', dt_to))
 
         memberships = Membership.search(mem_domain)
         if status == 'renewal_due':
@@ -153,41 +227,44 @@ class PawcareMembershipServiceApi(models.AbstractModel):
         sold_counts = {}
         for m in all_mems:
             pid = m.package_id.id
-            if m.state != 'cancelled':
+            if m.state in ('active', 'paused', 'expired'):
                 sold_counts[pid] = sold_counts.get(pid, 0) + 1
             if m.state == 'active':
                 active_counts[pid] = active_counts.get(pid, 0) + 1
 
-        today = date.today()
-        reminder_days = int(self.env['ir.config_parameter'].sudo().get_param('pawcare.membership_reminder_days', 30))
+        today = self._local_today()
+        raw_days = self.env['ir.config_parameter'].sudo().get_param('pawcare.membership_reminder_days', 30)
+        try:
+            reminder_days = max(int(raw_days), 0)
+        except (ValueError, TypeError):
+            reminder_days = 30
         cutoff = today + timedelta(days=reminder_days)
 
-        non_cancelled = memberships.filtered(lambda m: m.state != 'cancelled')
+        # Exclude cancelled and unpaid draft memberships from sold/revenue KPIs
+        confirmed_mems = memberships.filtered(lambda m: m.state in ('active', 'paused', 'expired'))
         active_mems = memberships.filtered(lambda m: m.state == 'active')
         expiring_mems = active_mems.filtered(lambda m: m.expiry_date and today <= m.expiry_date <= cutoff)
-        renewals_count = len(memberships.filtered(lambda m: bool(m.renewed_from_id)))
-        total_revenue = sum((m.total_price or m.package_id.price or 0.0) for m in non_cancelled)
+        renewals_count = len(memberships.filtered(lambda m: bool(m.renewed_from_id) and m.state != 'cancelled'))
+        total_revenue = sum((m.total_price or 0.0) for m in confirmed_mems) if self._can_operate() else 0.0
 
-        # Package performance chart
         perf_buckets = {}
-        for m in non_cancelled:
+        for m in confirmed_mems:
             key = m.package_id.name
             if key not in perf_buckets:
                 perf_buckets[key] = {'label': key, 'count': 0, 'revenue': 0.0}
             perf_buckets[key]['count'] += 1
-            perf_buckets[key]['revenue'] += (m.total_price or m.package_id.price or 0.0)
+            perf_buckets[key]['revenue'] += (m.total_price or 0.0)
         max_rev = max((v['revenue'] for v in perf_buckets.values()), default=1.0) or 1.0
         package_chart = [
             {
                 'label': v['label'],
                 'count': v['count'],
-                'revenue': round(v['revenue'], 2),
+                'revenue': round(v['revenue'], 2) if self._can_operate() else 0.0,
                 'pct': round((v['revenue'] / max_rev) * 100),
             }
             for v in sorted(perf_buckets.values(), key=lambda x: x['revenue'], reverse=True)
         ]
 
-        # Status distribution
         st_labels = dict(Membership._fields['state'].selection)
         st_buckets = {}
         for m in memberships:
@@ -198,14 +275,12 @@ class PawcareMembershipServiceApi(models.AbstractModel):
             for k, v in st_buckets.items()
         ]
 
-        # Recent membership activity from mail.message
         recent_msgs = self.env['mail.message'].search([
             ('model', '=', 'pawcare.membership'),
             ('message_type', 'in', ('comment', 'notification')),
             ('body', '!=', False),
         ], order='date desc', limit=8)
         activity_rows = []
-        import re
         for msg in recent_msgs:
             clean_body = re.sub(r'<[^>]+>', '', msg.body or '').strip()
             if not clean_body:
@@ -219,12 +294,13 @@ class PawcareMembershipServiceApi(models.AbstractModel):
             })
 
         return {
+            'today': str(today),
             'is_manager': self._is_manager(),
             'can_operate': self._can_operate(),
             'kpis': {
                 'total_packages': len(active_pkgs),
                 'active_memberships': len(active_mems),
-                'packages_sold': len(non_cancelled),
+                'packages_sold': len(confirmed_mems),
                 'expiring_soon': len(expiring_mems),
                 'total_revenue': round(total_revenue, 2),
                 'renewals': renewals_count,
@@ -239,6 +315,7 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def get_package_workspace(self, package_id=False, search='', status='all', sort_by='purchase_date', sort_dir='desc', page=1, page_size=10, membership_id=False):
+        self._check_read_access()
         Package = self.env['pawcare.service.package'].with_context(active_test=False)
         Membership = self.env['pawcare.membership']
 
@@ -248,16 +325,19 @@ class PawcareMembershipServiceApi(models.AbstractModel):
         sold_counts = {}
         for m in all_mems:
             pid = m.package_id.id
-            if m.state != 'cancelled':
+            if m.state in ('active', 'paused', 'expired'):
                 sold_counts[pid] = sold_counts.get(pid, 0) + 1
             if m.state == 'active':
                 active_counts[pid] = active_counts.get(pid, 0) + 1
 
-        selected_pkg = Package.browse(int(package_id)).exists() if package_id else (all_pkgs[:1] if all_pkgs else False)
+        pkg_id = self._safe_int(package_id, 'package ID')
+        selected_pkg = Package.browse(pkg_id).exists() if pkg_id else (all_pkgs[:1] if all_pkgs else False)
         mem_domain = []
         if selected_pkg:
             mem_domain.append(('package_id', '=', selected_pkg.id))
         if status and status not in ('all', 'renewal_due'):
+            if status not in _ALLOWED_STATES:
+                raise ValidationError(_('Invalid status filter.'))
             mem_domain.append(('state', '=', status))
         q = (search or '').strip()
         if q:
@@ -279,16 +359,16 @@ class PawcareMembershipServiceApi(models.AbstractModel):
         rows.sort(key=sort_map.get(sort_by, sort_map['purchase_date']), reverse=(sort_dir == 'desc'))
 
         total = len(rows)
-        page = max(int(page or 1), 1)
-        page_size = max(int(page_size or 10), 1)
-        total_pages = max((total + page_size - 1) // page_size, 1)
-        page = min(page, total_pages)
-        start = (page - 1) * page_size
+        page_num = max(self._safe_int(page, 'page') or 1, 1)
+        size_num = min(max(self._safe_int(page_size, 'page size') or 10, 1), 100)
+        total_pages = max((total + size_num - 1) // size_num, 1)
+        page_num = min(page_num, total_pages)
+        start = (page_num - 1) * size_num
 
-        # Selected membership detail (redemption + activity history)
         sel_mem = False
-        if membership_id:
-            sel_mem = Membership.browse(int(membership_id)).exists()
+        mid = self._safe_int(membership_id, 'membership ID')
+        if mid:
+            sel_mem = Membership.browse(mid).exists()
         elif mems:
             sel_mem = mems[0]
 
@@ -296,7 +376,6 @@ class PawcareMembershipServiceApi(models.AbstractModel):
         activity = []
         if sel_mem:
             redemptions = [self._serialize_redemption(r) for r in sel_mem.redemption_ids]
-            import re
             msgs = self.env['mail.message'].search([
                 ('model', '=', 'pawcare.membership'),
                 ('res_id', '=', sel_mem.id),
@@ -313,12 +392,13 @@ class PawcareMembershipServiceApi(models.AbstractModel):
                     })
 
         return {
+            'today': str(self._local_today()),
             'is_manager': self._is_manager(),
             'can_operate': self._can_operate(),
             'packages': [self._serialize_package(p, active_counts, sold_counts) for p in all_pkgs],
             'selected_package': self._serialize_package(selected_pkg, active_counts, sold_counts) if selected_pkg else None,
-            'rows': rows[start:start + page_size],
-            'pagination': {'page': page, 'page_size': page_size, 'total_records': total, 'total_pages': total_pages},
+            'rows': rows[start:start + size_num],
+            'pagination': {'page': page_num, 'page_size': size_num, 'total_records': total, 'total_pages': total_pages},
             'selected_membership': self._serialize_membership(sel_mem) if sel_mem else None,
             'redemptions': redemptions,
             'activity': activity,
@@ -326,6 +406,7 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def get_form_lookups(self):
+        self._check_operate_access()
         parents = self.env['res.partner'].search([('is_pet_parent', '=', True)], order='name', limit=200)
         pets = self.env['pawcare.pet'].search([('active', '=', True)], order='name', limit=300)
         pkgs = self.env['pawcare.service.package'].search([('active', '=', True)], order='price asc')
@@ -339,39 +420,52 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def save_package(self, vals, pkg_id=False):
-        if not self._is_manager():
-            raise UserError(_('Only Clinic Managers can create or modify packages.'))
+        self._check_manager_access()
+        if not isinstance(vals, dict):
+            raise ValidationError(_('Invalid package payload.'))
         name = (vals.get('name') or '').strip()
         if not name:
             raise ValidationError(_('Package name is required.'))
+        category = vals.get('category') or 'combined'
+        if category not in _ALLOWED_CATEGORIES:
+            raise ValidationError(_('Invalid package category.'))
+        billing_type = vals.get('billing_type') or 'fixed'
+        if billing_type not in _ALLOWED_BILLING_TYPES:
+            raise ValidationError(_('Invalid package billing type.'))
+
+        price = self._safe_float(vals.get('price') or 0.0, 'price')
+        duration_days = self._safe_int(vals.get('duration_days') or 365, 'validity days')
+        if price < 0 or duration_days <= 0:
+            raise ValidationError(_('Price cannot be negative and validity must be greater than 0 days.'))
+
         Package = self.env['pawcare.service.package'].with_context(active_test=False)
         clean = {
             'name': name,
-            'category': vals.get('category') or 'combined',
-            'billing_type': vals.get('billing_type') or 'fixed',
-            'price': float(vals.get('price') or 0.0),
-            'duration_days': int(vals.get('duration_days') or 365),
-            'included_consultations': int(vals.get('included_consultations') or 0),
-            'included_vaccinations': int(vals.get('included_vaccinations') or 0),
-            'included_deworming': int(vals.get('included_deworming') or 0),
-            'included_grooming': int(vals.get('included_grooming') or 0),
-            'included_boarding_nights': int(vals.get('included_boarding_nights') or 0),
-            'pharmacy_discount_pct': float(vals.get('pharmacy_discount_pct') or 0.0),
+            'category': category,
+            'billing_type': billing_type,
+            'price': price,
+            'duration_days': duration_days,
+            'included_consultations': self._safe_int(vals.get('included_consultations') or 0, 'consultations'),
+            'included_vaccinations': self._safe_int(vals.get('included_vaccinations') or 0, 'vaccinations'),
+            'included_deworming': self._safe_int(vals.get('included_deworming') or 0, 'deworming'),
+            'included_grooming': self._safe_int(vals.get('included_grooming') or 0, 'grooming'),
+            'included_boarding_nights': self._safe_int(vals.get('included_boarding_nights') or 0, 'boarding nights'),
+            'pharmacy_discount_pct': self._safe_float(vals.get('pharmacy_discount_pct') or 0.0, 'pharmacy discount'),
             'allow_duplicate_active': bool(vals.get('allow_duplicate_active', False)),
             'allow_pause': bool(vals.get('allow_pause', True)),
-            'max_pause_days': int(vals.get('max_pause_days') or 30),
+            'max_pause_days': self._safe_int(vals.get('max_pause_days') or 30, 'max pause days'),
             'usage_limits_note': (vals.get('usage_limits_note') or '').strip() or False,
             'terms_conditions': (vals.get('terms_conditions') or '').strip() or False,
             'description': (vals.get('description') or '').strip() or False,
             'active': bool(vals.get('active', True)),
         }
         if pkg_id:
-            pkg = Package.browse(int(pkg_id)).exists()
+            pid = self._safe_int(pkg_id, 'package ID')
+            pkg = Package.browse(pid).exists()
             if not pkg:
                 raise UserError(_('Package not found.'))
             pkg.write(clean)
         else:
-            # Link or create native service product for Odoo Sales/Accounting
             prod = self.env['product.product'].create({
                 'name': name,
                 'type': 'service',
@@ -385,9 +479,9 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def toggle_package_active(self, pkg_id):
-        if not self._is_manager():
-            raise UserError(_('Only Clinic Managers can activate or deactivate packages.'))
-        pkg = self.env['pawcare.service.package'].with_context(active_test=False).browse(int(pkg_id)).exists()
+        self._check_manager_access()
+        pid = self._safe_int(pkg_id, 'package ID')
+        pkg = self.env['pawcare.service.package'].with_context(active_test=False).browse(pid).exists()
         if not pkg:
             raise UserError(_('Package not found.'))
         pkg.write({'active': not pkg.active})
@@ -395,23 +489,42 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def assign_membership(self, vals):
-        if not self._can_operate():
-            raise UserError(_('Only Front Desk or Clinic Managers can assign memberships.'))
-        partner_id = int(vals.get('partner_id') or 0)
-        package_id = int(vals.get('package_id') or 0)
+        self._check_operate_access()
+        if not isinstance(vals, dict):
+            raise ValidationError(_('Invalid membership payload.'))
+        partner_id = self._safe_int(vals.get('partner_id'), 'pet parent ID')
+        package_id = self._safe_int(vals.get('package_id'), 'package ID')
+        pet_id = self._safe_int(vals.get('pet_id'), 'pet ID') or False
         if not partner_id or not package_id:
             raise ValidationError(_('Pet Parent and Package are required.'))
+        partner = self.env['res.partner'].browse(partner_id).exists()
+        if not partner or not partner.is_pet_parent:
+            raise ValidationError(_('Selected customer is not a valid Pet Parent.'))
         pkg = self.env['pawcare.service.package'].browse(package_id).exists()
-        if not pkg:
-            raise UserError(_('Selected package does not exist.'))
-        start = vals.get('start_date') or fields.Date.context_today(self)
+        if not pkg or not pkg.active:
+            raise UserError(_('Selected package does not exist or is inactive.'))
+        if pet_id:
+            pet = self.env['pawcare.pet'].browse(pet_id).exists()
+            if not pet:
+                raise ValidationError(_('Selected pet not found.'))
+            if pet.partner_id != partner:
+                raise ValidationError(_('Selected pet does not belong to this Pet Parent.'))
+
+        start = self._safe_date(vals.get('start_date'), 'start date') or self._local_today()
+        if vals.get('total_price') not in (None, False, '') and self._is_manager():
+            total_price = self._safe_float(vals.get('total_price'), 'total price')
+            if total_price < 0:
+                raise ValidationError(_('Total price cannot be negative.'))
+        else:
+            total_price = pkg.price
+
         mem = self.env['pawcare.membership'].create({
-            'partner_id': partner_id,
-            'pet_id': int(vals['pet_id']) if vals.get('pet_id') else False,
+            'partner_id': partner.id,
+            'pet_id': pet_id,
             'package_id': pkg.id,
-            'purchase_date': fields.Date.context_today(self),
+            'purchase_date': self._local_today(),
             'start_date': start,
-            'total_price': float(vals.get('total_price') or pkg.price),
+            'total_price': total_price,
             'state': 'active' if vals.get('activate_now', True) else 'draft',
         })
         invoice_action = False
@@ -421,37 +534,39 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def redeem_benefit(self, membership_id, service_type, pet_id=False, staff_name='', notes='', override=False, override_reason='', service_date=''):
-        if not self._can_operate():
-            raise UserError(_('Only authorized staff can redeem membership credits.'))
-        mem = self.env['pawcare.membership'].browse(int(membership_id)).exists()
+        self._check_operate_access()
+        mid = self._safe_int(membership_id, 'membership ID')
+        mem = self.env['pawcare.membership'].browse(mid).exists()
         if not mem:
             raise UserError(_('Membership not found.'))
+        sdate = self._safe_date(service_date, 'service date') if service_date else None
         red = mem.action_redeem_service(
             service_type=service_type,
-            pet_id=pet_id,
+            pet_id=self._safe_int(pet_id, 'pet ID') or False,
             staff_name=staff_name,
             notes=notes,
             override=bool(override),
             override_reason=override_reason,
-            service_date=service_date or None,
+            service_date=sdate,
         )
         return {'ok': True, 'redemption_id': red.id}
 
     @api.model
     def renew_membership(self, membership_id, start_date=''):
-        if not self._can_operate():
-            raise UserError(_('Only authorized staff can renew memberships.'))
-        mem = self.env['pawcare.membership'].browse(int(membership_id)).exists()
+        self._check_operate_access()
+        mid = self._safe_int(membership_id, 'membership ID')
+        mem = self.env['pawcare.membership'].browse(mid).exists()
         if not mem:
             raise UserError(_('Membership not found.'))
-        new_mem = mem.action_renew(start_date=start_date or None)
+        sdate = self._safe_date(start_date, 'renewal start date') if start_date else None
+        new_mem = mem.action_renew(start_date=sdate)
         return {'ok': True, 'new_membership_id': new_mem.id, 'new_ref': new_mem.name}
 
     @api.model
     def pause_membership(self, membership_id, reason=''):
-        if not self._can_operate():
-            raise UserError(_('Only authorized staff can pause memberships.'))
-        mem = self.env['pawcare.membership'].browse(int(membership_id)).exists()
+        self._check_operate_access()
+        mid = self._safe_int(membership_id, 'membership ID')
+        mem = self.env['pawcare.membership'].browse(mid).exists()
         if not mem:
             raise UserError(_('Membership not found.'))
         mem.action_pause(reason=reason)
@@ -459,9 +574,9 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def resume_membership(self, membership_id):
-        if not self._can_operate():
-            raise UserError(_('Only authorized staff can resume memberships.'))
-        mem = self.env['pawcare.membership'].browse(int(membership_id)).exists()
+        self._check_operate_access()
+        mid = self._safe_int(membership_id, 'membership ID')
+        mem = self.env['pawcare.membership'].browse(mid).exists()
         if not mem:
             raise UserError(_('Membership not found.'))
         mem.action_resume()
@@ -469,11 +584,11 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def cancel_membership(self, membership_id, reason=''):
-        if not self._can_operate():
-            raise UserError(_('Only authorized staff can cancel memberships.'))
+        self._check_operate_access()
         if not (reason or '').strip():
             raise ValidationError(_('Please provide a cancellation reason.'))
-        mem = self.env['pawcare.membership'].browse(int(membership_id)).exists()
+        mid = self._safe_int(membership_id, 'membership ID')
+        mem = self.env['pawcare.membership'].browse(mid).exists()
         if not mem:
             raise UserError(_('Membership not found.'))
         mem.action_cancel(reason=reason)
@@ -481,7 +596,9 @@ class PawcareMembershipServiceApi(models.AbstractModel):
 
     @api.model
     def create_or_open_invoice(self, membership_id):
-        mem = self.env['pawcare.membership'].browse(int(membership_id)).exists()
+        self._check_operate_access()
+        mid = self._safe_int(membership_id, 'membership ID')
+        mem = self.env['pawcare.membership'].browse(mid).exists()
         if not mem:
             raise UserError(_('Membership not found.'))
         return mem.action_create_invoice()

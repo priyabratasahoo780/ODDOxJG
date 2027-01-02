@@ -27,8 +27,8 @@
                         <button t-attf-class="#{state.page === 'details' ? 'active' : ''}" t-on-click="() => this.openWorkspace()">Package Details &amp; Memberships</button>
                     </div>
                     <div class="d-flex gap-2">
-                        <button class="pf-btn-outline sm" t-on-click="() => this.openAssignModal()"><i class="fa fa-user-plus me-1"/> Assign Membership</button>
-                        <button class="pf-btn-primary sm" t-on-click="openCreatePackage"><i class="fa fa-plus me-1"/> Create Package</button>
+                        <button t-if="(state.dash &amp;&amp; state.dash.can_operate) || (state.ws &amp;&amp; state.ws.can_operate)" class="pf-btn-outline sm" t-on-click="() => this.openAssignModal()"><i class="fa fa-user-plus me-1"/> Assign Membership</button>
+                        <button t-if="(state.dash &amp;&amp; state.dash.is_manager) || (state.ws &amp;&amp; state.ws.is_manager)" class="pf-btn-primary sm" t-on-click="openCreatePackage"><i class="fa fa-plus me-1"/> Create Package</button>
                     </div>
                 </header>
 
@@ -67,6 +67,7 @@
                             </select>
                             <input type="date" class="pf-select" title="From Date" t-att-value="state.dateFrom" t-on-change="(ev) => this.onDashFilter('dateFrom', ev)"/>
                             <input type="date" class="pf-select" title="To Date" t-att-value="state.dateTo" t-on-change="(ev) => this.onDashFilter('dateTo', ev)"/>
+                            <button class="pf-link-reset" t-on-click="resetDashFilters">Reset</button>
                         </div>
                     </div>
 
@@ -77,7 +78,7 @@
                             <div class="pf-kpi-card" t-on-click="() => { state.wsStatusFilter = 'active'; this.openWorkspace(); }"><div class="pf-kpi-icon"><i class="fa fa-id-card-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.active_memberships"/></div><div class="pf-kpi-lbl">Active Memberships</div></div></div>
                             <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-shopping-cart"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.packages_sold"/></div><div class="pf-kpi-lbl">Packages Sold</div></div></div>
                             <div class="pf-kpi-card" t-on-click="() => { state.wsStatusFilter = 'renewal_due'; this.openWorkspace(); }"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.expiring_soon"/></div><div class="pf-kpi-lbl">Expiring Soon</div></div></div>
-                            <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.total_revenue)"/></div><div class="pf-kpi-lbl">Package Revenue</div></div></div>
+                            <div class="pf-kpi-card" t-if="state.dash.can_operate"><div class="pf-kpi-icon"><i class="fa fa-inr"/></div><div><div class="pf-kpi-val"><t t-esc="formatINR(state.dash.kpis.total_revenue)"/></div><div class="pf-kpi-lbl">Package Revenue</div></div></div>
                             <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-refresh"/></div><div><div class="pf-kpi-val"><t t-esc="state.dash.kpis.renewals"/></div><div class="pf-kpi-lbl">Renewals</div></div></div>
                         </section>
 
@@ -141,7 +142,7 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center small pt-2 border-top" style="border-color:#F5DCC5 !important;">
                                         <span><strong><t t-esc="pkg.active_customers"/></strong> active customers</span>
-                                        <button class="pf-btn-outline sm" t-on-click.stop="() => this.openAssignModal(pkg)">Assign</button>
+                                        <button t-if="state.dash.can_operate" class="pf-btn-outline sm" t-on-click.stop="() => this.openAssignModal(pkg)">Assign</button>
                                     </div>
                                 </div>
                             </div>
@@ -220,7 +221,7 @@
                                 <div class="d-flex gap-2 flex-wrap">
                                     <button class="pf-btn-outline sm" t-if="state.ws.is_manager" t-on-click="() => this.openEditPackage(state.ws.selected_package)"><i class="fa fa-pencil me-1"/> Edit Package</button>
                                     <button class="pf-btn-outline sm" t-if="state.ws.is_manager" t-on-click="() => this.togglePackageActive(state.ws.selected_package.id)"><t t-esc="state.ws.selected_package.active ? 'Deactivate' : 'Activate'"/></button>
-                                    <button class="pf-btn-primary sm" t-on-click="() => this.openAssignModal(state.ws.selected_package)"><i class="fa fa-user-plus me-1"/> Assign to Pet Parent</button>
+                                    <button class="pf-btn-primary sm" t-if="state.ws.can_operate" t-on-click="() => this.openAssignModal(state.ws.selected_package)"><i class="fa fa-user-plus me-1"/> Assign to Pet Parent</button>
                                 </div>
                             </div>
                         </section>
@@ -271,7 +272,7 @@
                                             <td><span class="pf-soft-pill"><t t-esc="m.credits_label"/></span></td>
                                             <td><span t-attf-class="pf-badge #{statusCls(m.state)}"><t t-esc="m.state_label"/></span></td>
                                             <td class="text-end" t-on-click.stop="() => {}">
-                                                <div class="pf-actions">
+                                                <div class="pf-actions" t-if="state.ws.can_operate">
                                                     <button class="pf-act-btn" title="Redeem Service Credit" t-if="m.state === 'active'" t-on-click="() => this.openRedeemModal(m)"><i class="fa fa-check-circle"/></button>
                                                     <button class="pf-act-btn" title="Invoice / Payment" t-if="m.state !== 'cancelled'" t-on-click="() => this.openInvoice(m.id)"><i class="fa fa-file-text-o"/></button>
                                                     <button class="pf-act-btn" title="Renew" t-if="m.state === 'active' or m.state === 'expired'" t-on-click="() => this.openReasonModal('renew', m)"><i class="fa fa-refresh"/></button>
@@ -299,7 +300,7 @@
                                 <div class="pf-card h-100">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <h5 class="pf-section-title mb-0">Service Redemption History — <t t-esc="state.ws.selected_membership.name"/></h5>
-                                        <button class="pf-btn-primary sm" t-if="state.ws.selected_membership.state === 'active'" t-on-click="() => this.openRedeemModal(state.ws.selected_membership)">Redeem Credit</button>
+                                        <button class="pf-btn-primary sm" t-if="state.ws.can_operate &amp;&amp; state.ws.selected_membership.state === 'active'" t-on-click="() => this.openRedeemModal(state.ws.selected_membership)">Redeem Credit</button>
                                     </div>
                                     <table class="pf-table">
                                         <thead><tr><th>Date</th><th>Service</th><th>Pet</th><th>Staff</th><th>Balance After</th><th>Notes</th></tr></thead>
@@ -371,7 +372,7 @@
                         <div class="mb-2"><label class="pf-label">Package *</label><select class="pf-input" t-att-value="state.assignForm.package_id" t-on-change="onAssignPkgChange"><option value="">Select package...</option><option t-foreach="state.lookups.packages" t-as="pk" t-key="pk.id" t-att-value="String(pk.id)"><t t-esc="pk.name"/> (<t t-esc="formatINR(pk.price)"/>)</option></select></div>
                         <div class="row g-2 mb-2">
                             <div class="col-6"><label class="pf-label">Start Date</label><input type="date" class="pf-input" t-model="state.assignForm.start_date"/></div>
-                            <div class="col-6"><label class="pf-label">Total Price (INR)</label><input type="number" class="pf-input" t-model="state.assignForm.total_price"/></div>
+                            <div class="col-6"><label class="pf-label">Total Price (INR)</label><input type="number" class="pf-input" t-att-readonly="!((state.dash &amp;&amp; state.dash.is_manager) || (state.ws &amp;&amp; state.ws.is_manager))" t-model="state.assignForm.total_price"/></div>
                         </div>
                         <div class="d-flex gap-3 mb-3">
                             <label class="pf-check-wrap"><input type="checkbox" t-model="state.assignForm.activate_now"/><span>Activate Immediately</span></label>
@@ -394,7 +395,7 @@
                         </div>
                         <div class="mb-2"><label class="pf-label">Staff Member</label><input type="text" class="pf-input" placeholder="e.g. Dr. Mehta" t-model="state.redeemForm.staff_name"/></div>
                         <div class="mb-2"><label class="pf-label">Notes / Reference</label><input type="text" class="pf-input" placeholder="Completed appointment/service ref" t-model="state.redeemForm.notes"/></div>
-                        <div class="mb-2"><label class="pf-check-wrap"><input type="checkbox" t-model="state.redeemForm.override"/><span>Manager Override (if expired or 0 balance)</span></label></div>
+                        <div class="mb-2" t-if="state.ws &amp;&amp; state.ws.is_manager"><label class="pf-check-wrap"><input type="checkbox" t-model="state.redeemForm.override"/><span>Manager Override (if expired or 0 balance)</span></label></div>
                         <div class="mb-3" t-if="state.redeemForm.override"><label class="pf-label">Override Reason *</label><input type="text" class="pf-input" t-model="state.redeemForm.override_reason"/></div>
                         <div class="d-flex justify-content-end gap-2">
                             <button class="pf-btn-outline sm" t-on-click="() => state.showRedeemModal = false">Cancel</button>

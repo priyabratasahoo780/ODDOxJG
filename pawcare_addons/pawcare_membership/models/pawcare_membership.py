@@ -1,7 +1,22 @@
 # -*- coding: utf-8 -*-
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+import pytz
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+# Deterministic multi-worker safe advisory lock namespaces
+_LOCK_MEM_REDEEM = 0x504D5244  # 'PMRD'
+_LOCK_MEM_RENEW = 0x504D524E   # 'PMRN'
+_LOCK_MEM_INV = 0x504D494E     # 'PMIN'
+
+
+def _local_today_for_env(env):
+    tz_name = env.user.tz or env.context.get('tz') or 'Asia/Kolkata'
+    try:
+        tz = pytz.timezone(tz_name)
+    except Exception:
+        tz = pytz.timezone('Asia/Kolkata')
+    return datetime.now(tz).date()
 
 
 class PawcareServicePackage(models.Model):
@@ -52,7 +67,11 @@ class PawcareServicePackage(models.Model):
     description = fields.Text(string='Included Benefits', tracking=True)
     active = fields.Boolean(default=True, tracking=True)
 
-    @api.constrains('price', 'duration_days', 'pharmacy_discount_pct')
+    @api.constrains(
+        'price', 'duration_days', 'pharmacy_discount_pct', 'max_pause_days',
+        'included_consultations', 'included_vaccinations', 'included_deworming',
+        'included_grooming', 'included_boarding_nights',
+    )
     def _check_positive_rules(self):
         for rec in self:
             if rec.price < 0:
@@ -61,6 +80,18 @@ class PawcareServicePackage(models.Model):
                 raise ValidationError(_('Package validity duration must be greater than zero days.'))
             if rec.pharmacy_discount_pct < 0 or rec.pharmacy_discount_pct > 100:
                 raise ValidationError(_('Pharmacy discount percentage must be between 0 and 100.'))
+            if (rec.max_pause_days or 0) < 0:
+                raise ValidationError(_('Max pause days cannot be negative.'))
+            if rec.included_consultations < -1:
+                raise ValidationError(_('Included consultations must be 0 or greater (or -1 for unlimited).'))
+            for fname, label in (
+                ('included_vaccinations', 'vaccinations'),
+                ('included_deworming', 'deworming'),
+                ('included_grooming', 'grooming'),
+                ('included_boarding_nights', 'boarding nights'),
+            ):
+                if (getattr(rec, fname) or 0) < 0:
+                    raise ValidationError(_('Included %s cannot be negative.', label))
 
 
 class PawcareMembershipRedemption(models.Model):
@@ -107,12 +138,24 @@ class PawcareMembership(models.Model):
     start_date = fields.Date(string='Start Date', default=fields.Date.context_today, required=True, tracking=True)
     expiry_date = fields.Date(string='Expiry Date', compute='_compute_expiry_date', store=True, tracking=True)
     total_price = fields.Float(string='Total Price (INR)', tracking=True)
+
+    # Historical package term snapshots — edits to package do NOT silently alter sold memberships
+    terms_locked = fields.Boolean(string='Terms Snapshotted', default=False, readonly=True, copy=False)
+    snapshot_duration_days = fields.Integer(string='Snapshotted Validity (Days)', readonly=True, copy=False)
+    snapshot_included_consultations = fields.Integer(string='Snapshotted Consultations', readonly=True, copy=False)
+    snapshot_included_vaccinations = fields.Integer(string='Snapshotted Vaccinations', readonly=True, copy=False)
+    snapshot_included_deworming = fields.Integer(string='Snapshotted Deworming', readonly=True, copy=False)
+    snapshot_included_grooming = fields.Integer(string='Snapshotted Grooming', readonly=True, copy=False)
+    snapshot_included_boarding_nights = fields.Integer(string='Snapshotted Boarding Nights', readonly=True, copy=False)
+    snapshot_pharmacy_discount_pct = fields.Float(string='Snapshotted Rx Discount (%)', readonly=True, copy=False)
+    snapshot_allow_pause = fields.Boolean(string='Snapshotted Allow Pause', default=True, readonly=True, copy=False)
+
     consultations_used = fields.Integer(string='Consultations Used', default=0)
     vaccinations_used = fields.Integer(string='Vaccinations Used', default=0)
     deworming_used = fields.Integer(string='Deworming Used', default=0)
     grooming_used = fields.Integer(string='Baths / Grooming Used', default=0)
     boarding_used = fields.Integer(string='Boarding Nights Used', default=0)
-    pharmacy_discount_pct = fields.Float(related='package_id.pharmacy_discount_pct', string='Pharmacy Discount (%)', readonly=True)
+    pharmacy_discount_pct = fields.Float(string='Pharmacy Discount (%)', compute='_compute_effective_discount', store=False)
     invoice_id = fields.Many2one('account.move', string='Invoice', readonly=True, copy=False)
     payment_status = fields.Selection(
         [
@@ -152,11 +195,38 @@ class PawcareMembership(models.Model):
     renewal_reminder_sent = fields.Boolean(default=False)
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
 
-    @api.depends('start_date', 'package_id.duration_days')
+    def _is_manager_user(self):
+        user = self.env.user
+        return (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+        )
+
+    def _can_operate_user(self):
+        return (
+            self._is_manager_user()
+            or self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
+        )
+
+    def _eff_term(self, field_name):
+        """Read snapshotted historical entitlement if locked, otherwise fallback to package_id."""
+        self.ensure_one()
+        snap_name = f'snapshot_{field_name}'
+        if self.terms_locked:
+            return getattr(self, snap_name)
+        return getattr(self.package_id, field_name) if self.package_id else 0
+
+    def _compute_effective_discount(self):
+        for rec in self:
+            rec.pharmacy_discount_pct = float(rec._eff_term('pharmacy_discount_pct') or 0.0)
+
+    @api.depends('start_date', 'package_id.duration_days', 'terms_locked', 'snapshot_duration_days')
     def _compute_expiry_date(self):
         for rec in self:
-            if rec.start_date and rec.package_id:
-                rec.expiry_date = rec.start_date + timedelta(days=rec.package_id.duration_days or 365)
+            if rec.start_date and (rec.terms_locked or rec.package_id):
+                days = rec._eff_term('duration_days') or 365
+                rec.expiry_date = rec.start_date + timedelta(days=days)
             else:
                 rec.expiry_date = False
 
@@ -173,8 +243,12 @@ class PawcareMembership(models.Model):
                 rec.payment_status = 'unpaid'
 
     def _compute_is_renewal_due(self):
-        days = int(self.env['ir.config_parameter'].sudo().get_param('pawcare.membership_reminder_days', 30))
-        today = date.today()
+        raw_days = self.env['ir.config_parameter'].sudo().get_param('pawcare.membership_reminder_days', 30)
+        try:
+            days = max(int(raw_days), 0)
+        except (ValueError, TypeError):
+            days = 30
+        today = _local_today_for_env(self.env)
         cutoff = today + timedelta(days=days)
         for rec in self:
             rec.is_renewal_due = bool(
@@ -183,26 +257,42 @@ class PawcareMembership(models.Model):
 
     def _compute_credits_summary(self):
         for rec in self:
-            pkg = rec.package_id
-            if not pkg:
+            if not rec.package_id and not rec.terms_locked:
                 rec.total_credits = 0
                 rec.remaining_credits = 0
                 rec.has_unlimited_consults = False
                 continue
-            unlim = pkg.included_consultations == -1
+            inc_c = rec._eff_term('included_consultations') or 0
+            inc_v = rec._eff_term('included_vaccinations') or 0
+            inc_d = rec._eff_term('included_deworming') or 0
+            inc_g = rec._eff_term('included_grooming') or 0
+            inc_b = rec._eff_term('included_boarding_nights') or 0
+
+            unlim = inc_c == -1
             rec.has_unlimited_consults = unlim
-            tot_c = 0 if unlim else max(pkg.included_consultations, 0)
+            tot_c = 0 if unlim else max(inc_c, 0)
             rem_c = 0 if unlim else max(tot_c - rec.consultations_used, 0)
-            tot = tot_c + max(pkg.included_vaccinations, 0) + max(pkg.included_deworming, 0) + max(pkg.included_grooming, 0) + max(pkg.included_boarding_nights, 0)
+            tot = tot_c + max(inc_v, 0) + max(inc_d, 0) + max(inc_g, 0) + max(inc_b, 0)
             rem = (
                 rem_c
-                + max(pkg.included_vaccinations - rec.vaccinations_used, 0)
-                + max(pkg.included_deworming - rec.deworming_used, 0)
-                + max(pkg.included_grooming - rec.grooming_used, 0)
-                + max(pkg.included_boarding_nights - rec.boarding_used, 0)
+                + max(inc_v - rec.vaccinations_used, 0)
+                + max(inc_d - rec.deworming_used, 0)
+                + max(inc_g - rec.grooming_used, 0)
+                + max(inc_b - rec.boarding_used, 0)
             )
             rec.total_credits = tot
             rec.remaining_credits = rem
+
+    @api.constrains('partner_id', 'pet_id')
+    def _check_pet_parent_match(self):
+        for rec in self:
+            if rec.pet_id and rec.pet_id.partner_id != rec.partner_id:
+                raise ValidationError(_(
+                    'Selected pet %(pet)s belongs to %(owner)s, not %(parent)s.',
+                    pet=rec.pet_id.name,
+                    owner=rec.pet_id.partner_id.name,
+                    parent=rec.partner_id.name,
+                ))
 
     @api.constrains('partner_id', 'pet_id', 'package_id', 'state')
     def _check_duplicate_active(self):
@@ -230,11 +320,25 @@ class PawcareMembership(models.Model):
         seq = self.env['ir.sequence']
         Package = self.env['pawcare.service.package']
         for vals in vals_list:
+            if not self.env.su and not self._can_operate_user():
+                raise AccessError(_('Only Front Desk or Clinic Managers can create memberships.'))
             if vals.get('name', 'New') == 'New':
                 vals['name'] = seq.next_by_code('pawcare.membership') or 'New'
-            if 'total_price' not in vals and vals.get('package_id'):
-                pkg = Package.browse(vals['package_id'])
-                vals['total_price'] = pkg.price or 0.0
+            if vals.get('package_id'):
+                pkg = Package.browse(vals['package_id']).exists()
+                if pkg:
+                    if 'total_price' not in vals or (not self._is_manager_user() and vals.get('total_price') != pkg.price):
+                        vals['total_price'] = pkg.price or 0.0
+                    # Snapshot historical package terms on sale
+                    vals.setdefault('terms_locked', True)
+                    vals.setdefault('snapshot_duration_days', pkg.duration_days or 365)
+                    vals.setdefault('snapshot_included_consultations', pkg.included_consultations)
+                    vals.setdefault('snapshot_included_vaccinations', pkg.included_vaccinations)
+                    vals.setdefault('snapshot_included_deworming', pkg.included_deworming)
+                    vals.setdefault('snapshot_included_grooming', pkg.included_grooming)
+                    vals.setdefault('snapshot_included_boarding_nights', pkg.included_boarding_nights)
+                    vals.setdefault('snapshot_pharmacy_discount_pct', pkg.pharmacy_discount_pct)
+                    vals.setdefault('snapshot_allow_pause', bool(pkg.allow_pause))
         records = super().create(vals_list)
         for rec in records:
             rec.message_post(body=_(
@@ -243,30 +347,50 @@ class PawcareMembership(models.Model):
             ))
         return records
 
+    def unlink(self):
+        if not (self.env.su or self.env.user.has_group('pawcare_core.group_pawcare_admin')):
+            for rec in self:
+                if rec.state in ('active', 'paused', 'expired') or rec.invoice_id:
+                    raise UserError(_('Active, expired, or invoiced membership %s cannot be deleted.', rec.name))
+        return super().unlink()
+
     def action_activate(self):
-        self.write({'state': 'active', 'pause_date': False})
+        if not self._can_operate_user():
+            raise AccessError(_('Only Front Desk or Clinic Managers can activate memberships.'))
+        for rec in self:
+            if rec.state != 'draft':
+                raise UserError(_('Only pending (draft) memberships can be activated (current: %s).', rec.state))
+            rec.write({'state': 'active', 'pause_date': False})
+            rec.message_post(body=_('Membership activated by %s.', self.env.user.name))
 
     def action_pause(self, reason=''):
+        if not self._can_operate_user():
+            raise AccessError(_('Only Front Desk or Clinic Managers can pause memberships.'))
         for rec in self:
             if rec.state != 'active':
                 raise UserError(_('Only active memberships can be paused.'))
-            if not rec.package_id.allow_pause:
+            allow_pause = rec._eff_term('allow_pause')
+            if not allow_pause:
                 raise UserError(_('Package "%s" does not allow pausing under its policy.', rec.package_id.name))
             rec.write({
                 'state': 'paused',
-                'pause_date': fields.Date.context_today(rec),
+                'pause_date': _local_today_for_env(self.env),
                 'pause_reason': (reason or '').strip() or 'Paused by staff',
             })
-            rec.message_post(body=_('Membership paused. Reason: %s', rec.pause_reason))
+            rec.message_post(body=_('Membership paused by %(user)s. Reason: %(reason)s', user=self.env.user.name, reason=rec.pause_reason))
 
     def action_resume(self):
+        if not self._can_operate_user():
+            raise AccessError(_('Only Front Desk or Clinic Managers can resume memberships.'))
         for rec in self:
             if rec.state != 'paused':
                 raise UserError(_('Only paused memberships can be resumed.'))
             rec.write({'state': 'active', 'pause_date': False})
-            rec.message_post(body=_('Membership resumed.'))
+            rec.message_post(body=_('Membership resumed by %s.', self.env.user.name))
 
     def action_cancel(self, reason=''):
+        if not self._can_operate_user():
+            raise AccessError(_('Only Front Desk or Clinic Managers can cancel memberships.'))
         for rec in self:
             if rec.state in ('expired', 'cancelled'):
                 raise UserError(_('Cannot cancel a membership that is already %s.', rec.state))
@@ -275,11 +399,25 @@ class PawcareMembership(models.Model):
                 'state': 'cancelled',
                 'cancel_reason': clean_reason or 'Cancelled by staff',
             })
-            rec.message_post(body=_('Membership cancelled. Reason: %s', rec.cancel_reason))
+            rec.message_post(body=_('Membership cancelled by %(user)s. Reason: %(reason)s', user=self.env.user.name, reason=rec.cancel_reason))
 
     def action_renew(self, start_date=None):
         self.ensure_one()
-        today = fields.Date.context_today(self)
+        if not self._can_operate_user():
+            raise AccessError(_('Only Front Desk or Clinic Managers can renew memberships.'))
+        if self.state == 'cancelled':
+            raise UserError(_('Cancelled memberships cannot be renewed. Create a new assignment instead.'))
+
+        # Serialize concurrent renewal clicks
+        self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_MEM_RENEW, self.id))
+        existing_renewal = self.search([
+            ('renewed_from_id', '=', self.id),
+            ('state', '!=', 'cancelled'),
+        ], limit=1)
+        if existing_renewal:
+            raise UserError(_('Membership %(ref)s has already been renewed into %(new_ref)s.', ref=self.name, new_ref=existing_renewal.name))
+
+        today = _local_today_for_env(self.env)
         new_start = fields.Date.to_date(start_date) if start_date else max(
             today,
             (self.expiry_date + timedelta(days=1)) if self.expiry_date else today,
@@ -296,16 +434,15 @@ class PawcareMembership(models.Model):
             'state': 'draft' if (self.state == 'active' and self.expiry_date and new_start > today) else 'active',
         })
         self.message_post(body=_(
-            'Renewed into new membership %(new_ref)s starting %(date)s.',
-            new_ref=new_mem.name, date=new_start,
+            'Renewed into new membership %(new_ref)s starting %(date)s by %(user)s.',
+            new_ref=new_mem.name, date=new_start, user=self.env.user.name,
         ))
         return new_mem
 
-    def _is_manager_user(self):
-        return self.env.user.has_group('pawcare_core.group_pawcare_manager') or self.env.su
-
     def action_redeem_service(self, service_type, pet_id=False, staff_name='', notes='', reference='', override=False, override_reason='', service_date=None):
         self.ensure_one()
+        if not self._can_operate_user():
+            raise AccessError(_('Only authorized clinic staff can redeem membership credits.'))
         map_fields = {
             'consultation': ('included_consultations', 'consultations_used', 'consultations'),
             'vaccination': ('included_vaccinations', 'vaccinations_used', 'vaccinations'),
@@ -315,25 +452,41 @@ class PawcareMembership(models.Model):
         }
         if service_type not in map_fields:
             raise ValidationError(_('Unsupported service type: %s', service_type))
+
+        # Concurrency-safe credit redemption lock
+        self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_MEM_REDEEM, self.id))
+        self.invalidate_recordset(['consultations_used', 'vaccinations_used', 'deworming_used', 'grooming_used', 'boarding_used', 'state'])
+
+        clean_ref = (reference or '').strip()
+        if clean_ref:
+            dup_ref = self.env['pawcare.membership.redemption'].search([
+                ('membership_id', '=', self.id),
+                ('service_type', '=', service_type),
+                ('reference', '=', clean_ref),
+            ], limit=1)
+            if dup_ref:
+                raise ValidationError(_('Duplicate redemption blocked: reference "%s" was already redeemed.', clean_ref))
+
         inc_f, used_f, label = map_fields[service_type]
-        sdate = fields.Date.to_date(service_date) if service_date else fields.Date.context_today(self)
+        sdate = fields.Date.to_date(service_date) if service_date else _local_today_for_env(self.env)
 
         outside_validity = (
             self.state != 'active'
             or (self.start_date and sdate < self.start_date)
             or (self.expiry_date and sdate > self.expiry_date)
         )
-        limit = getattr(self.package_id, inc_f)
+        # Use snapshotted historical entitlement (never altered by later package edits)
+        limit = self._eff_term(inc_f) or 0
         used = getattr(self, used_f)
         over_balance = (limit != -1 and used >= limit)
 
-        if (outside_validity or over_balance):
+        if outside_validity or over_balance:
             if not override:
                 if outside_validity:
                     raise UserError(_('Membership %s is not active or service date is outside validity period.', self.name))
                 raise UserError(_('All included %(label)s in %(ref)s have already been used.', label=label, ref=self.name))
             if not self._is_manager_user():
-                raise UserError(_('Manager authorization is required to override membership validity or credit limits.'))
+                raise AccessError(_('Manager authorization is required to override membership validity or credit limits.'))
             if not (override_reason or '').strip():
                 raise ValidationError(_('Override reason is required for manager override.'))
 
@@ -349,7 +502,7 @@ class PawcareMembership(models.Model):
             'remaining_after': remaining_after,
             'is_override': bool(override and (outside_validity or over_balance)),
             'override_reason': (override_reason or '').strip() if override else False,
-            'reference': (reference or '').strip() or False,
+            'reference': clean_ref or False,
             'notes': (notes or '').strip() or False,
         })
         msg = _('Redeemed 1 %(label)s on %(date)s (remaining: %(rem)s).', label=label, date=sdate, rem='Unlimited' if remaining_after == -1 else remaining_after)
@@ -376,6 +529,14 @@ class PawcareMembership(models.Model):
 
     def action_create_invoice(self):
         self.ensure_one()
+        if not self._can_operate_user():
+            raise AccessError(_('Only Front Desk or Clinic Managers can generate membership invoices.'))
+        if self.state == 'cancelled':
+            raise UserError(_('Cannot generate an invoice for a cancelled membership.'))
+
+        # Prevent duplicate invoices under concurrent clicks
+        self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_MEM_INV, self.id))
+        self.invalidate_recordset(['invoice_id'])
         if self.invoice_id:
             return {
                 'type': 'ir.actions.act_window',
@@ -383,6 +544,7 @@ class PawcareMembership(models.Model):
                 'res_id': self.invoice_id.id,
                 'view_mode': 'form',
             }
+
         unit_price = self.total_price if self.total_price is not None and self.total_price > 0 else self.package_id.price
         invoice = self.env['account.move'].create({
             'move_type': 'out_invoice',
@@ -406,11 +568,15 @@ class PawcareMembership(models.Model):
 
     @api.model
     def _cron_check_membership_renewals(self):
-        today = date.today()
+        today = _local_today_for_env(self.env)
         expired = self.search([('state', '=', 'active'), ('expiry_date', '<', today)])
         expired.write({'state': 'expired'})
 
-        days = int(self.env['ir.config_parameter'].sudo().get_param('pawcare.membership_reminder_days', 30))
+        raw_days = self.env['ir.config_parameter'].sudo().get_param('pawcare.membership_reminder_days', 30)
+        try:
+            days = max(int(raw_days), 0)
+        except (ValueError, TypeError):
+            days = 30
         cutoff = today + timedelta(days=days)
         renewals = self.search([
             ('state', '=', 'active'),
