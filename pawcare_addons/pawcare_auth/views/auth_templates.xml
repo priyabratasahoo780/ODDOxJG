@@ -17,7 +17,7 @@
                             </div>
                         </div>
 
-                        <img src="/pawcare_dashboard/static/src/img/hero_pets_banner.jpg" alt="Happy Dog and Cat" class="pauth-hero-img" onerror="this.style.display='none';"/>
+                        <img src="/pawcare_auth/static/src/img/auth_ghibli_pets_care.jpg" alt="Caring Veterinarian with Happy Dog and Cat" class="pauth-hero-img" onerror="this.style.display='none';"/>
 
                         <div>
                             <h1 class="pauth-left-title">Welcome Back to PawCare</h1>
@@ -188,7 +188,7 @@
                             </div>
                         </div>
 
-                        <img src="/pawcare_dashboard/static/src/img/hero_pets_banner.jpg" alt="Join PawCare" class="pauth-hero-img" onerror="this.style.display='none';"/>
+                        <img src="/pawcare_auth/static/src/img/auth_ghibli_pets_care.jpg" alt="Join PawCare — Caring Veterinarian with Dog and Cat" class="pauth-hero-img" onerror="this.style.display='none';"/>
 
                         <div>
                             <h1 class="pauth-left-title">Join the PawCare Family!</h1>
