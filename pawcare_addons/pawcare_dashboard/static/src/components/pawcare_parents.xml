@@ -283,110 +283,312 @@
                     </div>
                 </t>
 
-                <!-- ==================== PAGE 2: ADD / EDIT PET PARENT ==================== -->
+                <!-- ==================== PAGE 2: ADD / EDIT PET PARENT (REFERENCE-MATCHED) ==================== -->
                 <t t-if="state.page === 'form'">
-                    <div class="pp-header">
+                    <div class="pp-breadcrumb">
+                        <button type="button" class="pp-bc-link" t-on-click="() => this.onNavClick({ id: 'dashboard', clientAction: 'pawcare_dashboard.main_dashboard', label: 'Dashboard' })">Dashboard</button>
+                        <span class="mx-1 text-muted">/</span>
+                        <button type="button" class="pp-bc-link" t-on-click="backToList">Pet Parents</button>
+                        <span class="mx-1 text-muted">/</span>
+                        <span class="fw-semibold" style="color:#24212B;"><t t-esc="state.form.id ? 'Edit Pet Parent' : 'Add Pet Parent'"/></span>
+                    </div>
+
+                    <div class="pp-header align-items-center">
                         <div>
-                            <button class="pp-back-link" t-on-click="cancelForm">← Back</button>
-                            <h2 class="pp-title"><t t-esc="state.form.id ? 'Edit Pet Parent' : 'Add New Pet Parent'"/></h2>
-                            <p class="pp-subtitle">Enter parent profile, address, emergency contact &amp; check for duplicates</p>
+                            <h2 class="pp-title-ref"><t t-esc="state.form.id ? 'Edit Pet Parent' : 'Add New Pet Parent'"/></h2>
+                            <p class="pp-subtitle"><t t-esc="state.form.id ? 'Update pet parent details and save your changes.' : 'Register a new pet parent and save their contact information.'"/></p>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <button type="button" class="pp-btn-ghost" t-on-click="cancelForm">Cancel</button>
+                            <button type="button" class="pp-btn-draft" t-att-disabled="state.saving" t-on-click="() => this.submitForm(false, true)">Save as Draft</button>
+                            <button type="button" class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="() => this.submitForm(false, false)">
+                                <i class="fa fa-check me-1"/>
+                                <t t-esc="state.form.id ? 'Update Pet Parent' : 'Save Pet Parent'"/>
+                            </button>
                         </div>
                     </div>
 
-                    <div class="pc-card pp-form-card">
-                        <!-- Duplicate Warning Banner -->
-                        <div class="alert alert-warning rounded-3 mb-3" t-if="state.duplicates.length">
+                    <!-- Duplicate Warning Banner -->
+                    <div class="alert alert-warning rounded-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2" t-if="state.duplicates.length">
+                        <div>
                             <div class="fw-bold mb-1"><i class="fa fa-exclamation-triangle me-1"/> Possible Duplicate Found</div>
-                            <ul class="mb-2 small">
+                            <ul class="mb-0 small ps-3">
                                 <li t-foreach="state.duplicates" t-as="d" t-key="d.field"><t t-esc="d.message"/></li>
                             </ul>
-                            <button class="btn btn-sm btn-warning fw-semibold" t-on-click="() => this.submitForm(true)">
-                                Save Anyway
-                            </button>
                         </div>
+                        <button type="button" class="btn btn-sm btn-warning fw-semibold" t-on-click="() => this.submitForm(true, false)">
+                            Save Anyway
+                        </button>
+                    </div>
 
-                        <div class="row g-4">
-                            <!-- Photo Upload -->
-                            <div class="col-md-3 text-center">
-                                <div class="pp-photo-drop">
-                                    <img t-if="state.form.preview_url" t-att-src="state.form.preview_url" alt="Profile Preview"/>
-                                    <div t-else="" class="pp-photo-placeholder">
-                                        <i class="fa fa-user-circle-o"/>
-                                        <span>Profile Photo</span>
+                    <!-- 2-Column Asymmetric Reference Layout -->
+                    <div class="pp-form-grid">
+                        <!-- LEFT COLUMN -->
+                        <div class="pp-form-col">
+                            <!-- Card 1: Personal Information -->
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Personal Information</h3>
+
+                                <div class="pp-photo-row">
+                                    <div class="pp-photo-circle">
+                                        <img t-if="state.form.preview_url" t-att-src="state.form.preview_url" alt="Profile Preview"/>
+                                        <i t-else="" class="fa fa-camera"/>
+                                    </div>
+                                    <div>
+                                        <div class="pp-photo-heading">Profile Photo Upload</div>
+                                        <div class="d-flex align-items-center gap-2 mt-1">
+                                            <label class="pp-upload-btn mb-0">
+                                                <i class="fa fa-camera me-1"/> Upload Photo
+                                                <input type="file" accept="image/jpeg,image/png,image/webp" hidden="hidden" t-on-change="onFileChange"/>
+                                            </label>
+                                            <button t-if="state.form.preview_url" type="button" class="pp-btn-ghost py-1 px-2 text-danger" t-on-click="clearPhoto">Remove</button>
+                                        </div>
+                                        <div class="pp-photo-hint">JPG, PNG up to 2MB</div>
+                                        <div class="text-danger small mt-1" t-if="state.formErrors.image"><t t-esc="state.formErrors.image"/></div>
                                     </div>
                                 </div>
-                                <div class="d-flex justify-content-center gap-2 mt-2">
-                                    <label class="pp-btn-ghost mb-0" style="cursor:pointer;">
-                                        <i class="fa fa-upload me-1"/> Upload
-                                        <input type="file" accept="image/*" hidden="hidden" t-on-change="onFileChange"/>
-                                    </label>
-                                    <button t-if="state.form.preview_url" class="pp-btn-ghost text-danger" t-on-click="clearPhoto">Remove</button>
-                                </div>
-                                <div class="text-danger small mt-1" t-if="state.formErrors.image"><t t-esc="state.formErrors.image"/></div>
-                            </div>
 
-                            <!-- Form Fields -->
-                            <div class="col-md-9">
-                                <div class="row g-3">
-                                    <div class="col-md-12">
-                                        <label class="pp-label">Full Name *</label>
-                                        <input type="text" class="pp-input" placeholder="e.g. Ananya Shah"
-                                               t-model="state.form.name"/>
-                                        <div class="text-danger small mt-1" t-if="state.formErrors.name"><t t-esc="state.formErrors.name"/></div>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Full Name <span class="pp-req">*</span></label>
+                                        <input type="text" t-attf-class="pp-input #{state.formErrors.name ? 'is-invalid' : ''}"
+                                               placeholder="Enter full name" t-model="state.form.name"/>
+                                        <div class="pp-err" t-if="state.formErrors.name"><t t-esc="state.formErrors.name"/></div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="pp-label">Phone Number</label>
-                                        <input type="tel" class="pp-input" placeholder="+91-98791-00001"
-                                               t-model="state.form.phone" t-on-blur="onCheckDuplicate"/>
-                                        <div class="text-danger small mt-1" t-if="state.formErrors.phone"><t t-esc="state.formErrors.phone"/></div>
+                                    <div>
+                                        <label class="pp-label">Gender</label>
+                                        <select class="pp-input" t-model="state.form.parent_gender">
+                                            <option value="">Select gender (Male / Female / Other)</option>
+                                            <option value="male">Male</option>
+                                            <option value="female">Female</option>
+                                            <option value="other">Other</option>
+                                        </select>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="pp-label">Email Address</label>
-                                        <input type="email" class="pp-input" placeholder="parent@example.in"
-                                               t-model="state.form.email" t-on-blur="onCheckDuplicate"/>
-                                        <div class="text-danger small mt-1" t-if="state.formErrors.email"><t t-esc="state.formErrors.email"/></div>
+                                    <div>
+                                        <label class="pp-label">Date of Birth</label>
+                                        <input type="date" class="pp-input" t-model="state.form.parent_dob"/>
                                     </div>
-                                    <div class="col-md-12">
-                                        <label class="pp-label">Street Address</label>
-                                        <input type="text" class="pp-input" placeholder="14 Satellite Road"
-                                               t-model="state.form.street"/>
+                                    <div>
+                                        <label class="pp-label">Email Address <span class="pp-req">*</span></label>
+                                        <input type="email" t-attf-class="pp-input #{state.formErrors.email ? 'is-invalid' : ''}"
+                                               placeholder="enter email address" t-model="state.form.email" t-on-blur="onCheckDuplicate"/>
+                                        <div class="pp-err" t-if="state.formErrors.email"><t t-esc="state.formErrors.email"/></div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="pp-label">City</label>
-                                        <input type="text" class="pp-input" placeholder="Ahmedabad"
-                                               t-model="state.form.city"/>
+                                    <div>
+                                        <label class="pp-label">Mobile Number <span class="pp-req">*</span></label>
+                                        <div t-attf-class="pp-prefix-group #{state.formErrors.phone ? 'is-invalid' : ''}">
+                                            <span class="pp-prefix">+91</span>
+                                            <input type="tel" placeholder="98765 43210" t-model="state.form.phone" t-on-blur="onCheckDuplicate"/>
+                                        </div>
+                                        <div class="pp-err" t-if="state.formErrors.phone"><t t-esc="state.formErrors.phone"/></div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="pp-label">PIN / Postal Code</label>
-                                        <input type="text" class="pp-input" placeholder="380015"
-                                               t-model="state.form.zip"/>
+                                    <div>
+                                        <label class="pp-label">Alternate Contact Number</label>
+                                        <div class="pp-prefix-group">
+                                            <span class="pp-prefix">+91</span>
+                                            <input type="tel" placeholder="Optional alternate number" t-model="state.form.parent_alt_phone"/>
+                                        </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="pp-label">Emergency Contact Name</label>
-                                        <input type="text" class="pp-input" placeholder="Spouse / Family member"
+                                </div>
+
+                                <div class="mt-3">
+                                    <label class="pp-label">Preferred Contact Method</label>
+                                    <div class="pp-method-pills">
+                                        <button type="button" t-attf-class="pp-method-btn #{state.form.preferred_contact_method === 'phone' ? 'active' : ''}"
+                                                t-on-click="() => this.setContactMethod('phone')">
+                                            <i class="fa fa-phone"/> Phone
+                                        </button>
+                                        <button type="button" t-attf-class="pp-method-btn #{state.form.preferred_contact_method === 'whatsapp' ? 'active' : ''}"
+                                                t-on-click="() => this.setContactMethod('whatsapp')">
+                                            <i class="fa fa-whatsapp" style="color:#16A34A;"/> WhatsApp
+                                        </button>
+                                        <button type="button" t-attf-class="pp-method-btn #{state.form.preferred_contact_method === 'email' ? 'active' : ''}"
+                                                t-on-click="() => this.setContactMethod('email')">
+                                            <i class="fa fa-envelope-o"/> Email
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Card 2: Emergency Contact -->
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Emergency Contact</h3>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Contact Person Name</label>
+                                        <input type="text" class="pp-input" placeholder="Enter emergency contact name"
                                                t-model="state.form.emergency_contact_name"/>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="pp-label">Emergency Contact Phone</label>
-                                        <input type="tel" class="pp-input" placeholder="+91-98791-10001"
-                                               t-model="state.form.emergency_contact_phone"/>
+                                    <div>
+                                        <label class="pp-label">Relationship</label>
+                                        <select class="pp-input" t-model="state.form.emergency_contact_relationship">
+                                            <option value="">Select relationship (Spouse, Friend, Family, etc.)</option>
+                                            <option value="spouse">Spouse</option>
+                                            <option value="parent">Parent</option>
+                                            <option value="sibling">Sibling</option>
+                                            <option value="friend">Friend</option>
+                                            <option value="family">Family Member</option>
+                                            <option value="neighbour">Neighbour</option>
+                                            <option value="other">Other</option>
+                                        </select>
                                     </div>
-                                    <div class="col-md-12">
-                                        <label class="pp-label">Notes &amp; Preferences</label>
-                                        <textarea class="pp-input" rows="3" placeholder="Preferred contact time, care notes..."
+                                    <div>
+                                        <label class="pp-label">Mobile Number</label>
+                                        <div class="pp-prefix-group">
+                                            <span class="pp-prefix">+91</span>
+                                            <input type="tel" placeholder="98765 00001" t-model="state.form.emergency_contact_phone"/>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Alternate Number</label>
+                                        <div class="pp-prefix-group">
+                                            <span class="pp-prefix">+91</span>
+                                            <input type="tel" placeholder="Optional alternate number" t-model="state.form.emergency_contact_alt_phone"/>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- RIGHT COLUMN -->
+                        <div class="pp-form-col">
+                            <!-- Card 3: Address Information -->
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Address Information</h3>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Address Line 1 <span class="pp-req">*</span></label>
+                                        <input type="text" t-attf-class="pp-input #{state.formErrors.street ? 'is-invalid' : ''}"
+                                               placeholder="Street address, house/apartment number" t-model="state.form.street"/>
+                                        <div class="pp-err" t-if="state.formErrors.street"><t t-esc="state.formErrors.street"/></div>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Address Line 2</label>
+                                        <input type="text" class="pp-input"
+                                               placeholder="Apartment, suite, unit, building (optional)" t-model="state.form.street2"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">City <span class="pp-req">*</span></label>
+                                        <input type="text" t-attf-class="pp-input #{state.formErrors.city ? 'is-invalid' : ''}"
+                                               placeholder="Select city (e.g. Ahmedabad)" t-model="state.form.city"/>
+                                        <div class="pp-err" t-if="state.formErrors.city"><t t-esc="state.formErrors.city"/></div>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">State <span class="pp-req">*</span></label>
+                                        <select t-attf-class="pp-input #{state.formErrors.state_id ? 'is-invalid' : ''}" t-model="state.form.state_id">
+                                            <option value="">Select state</option>
+                                            <t t-foreach="state.formOptions.states" t-as="st" t-key="st.id">
+                                                <option t-att-value="String(st.id)"><t t-esc="st.name"/></option>
+                                            </t>
+                                        </select>
+                                        <div class="pp-err" t-if="state.formErrors.state_id"><t t-esc="state.formErrors.state_id"/></div>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">PIN Code <span class="pp-req">*</span></label>
+                                        <input type="text" t-attf-class="pp-input #{state.formErrors.zip ? 'is-invalid' : ''}"
+                                               placeholder="380001" t-model="state.form.zip"/>
+                                        <div class="pp-err" t-if="state.formErrors.zip"><t t-esc="state.formErrors.zip"/></div>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Country</label>
+                                        <div class="pp-country-box">
+                                            <span class="me-2" aria-hidden="true">🇮🇳</span>
+                                            <span><t t-esc="state.formOptions.default_country_name || 'India'"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Card 4: Additional Information -->
+                            <section class="pp-section-card">
+                                <h3 class="pp-section-title">Additional Information</h3>
+                                <div class="pp-field-grid">
+                                    <div>
+                                        <label class="pp-label">Customer Source</label>
+                                        <select class="pp-input" t-model="state.form.customer_source">
+                                            <option value="">Select source (Walk-in, Referral, Website, WhatsApp, Social Media)</option>
+                                            <option value="walk_in">Walk-in</option>
+                                            <option value="referral">Referral</option>
+                                            <option value="website">Website</option>
+                                            <option value="whatsapp">WhatsApp</option>
+                                            <option value="social_media">Social Media</option>
+                                            <option value="phone">Phone Call</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Assigned Staff</label>
+                                        <select class="pp-input" t-model="state.form.assigned_staff_id">
+                                            <option value="">Select staff member</option>
+                                            <t t-foreach="state.formOptions.staff" t-as="sf" t-key="sf.id">
+                                                <option t-att-value="String(sf.id)"><t t-esc="sf.name"/> (<t t-esc="sf.role_label"/>)</option>
+                                            </t>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Notes / Special Instructions</label>
+                                        <textarea class="pp-input pp-textarea" rows="3"
+                                                  placeholder="Any specific notes about the parent or preferences..."
                                                   t-model="state.form.pet_parent_notes"/>
+                                    </div>
+                                    <div>
+                                        <label class="pp-label">Account Status</label>
+                                        <div class="d-flex align-items-center gap-2 mt-2">
+                                            <button type="button" t-attf-class="pp-switch #{state.form.active ? 'on' : ''}"
+                                                    role="switch" t-att-aria-checked="state.form.active ? 'true' : 'false'"
+                                                    t-on-click="toggleAccountStatus">
+                                                <span class="pp-switch-thumb"/>
+                                            </button>
+                                            <span t-if="state.form.active" class="pp-status-active">Active</span>
+                                            <span t-else="" class="pp-status-inactive">Inactive</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Card 5: Registered Pets -->
+                            <section class="pp-section-card">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <h3 class="pp-section-title mb-0">Registered Pets</h3>
+                                    <button t-if="state.existingPets.length" type="button" class="pp-btn-primary py-1 px-3" t-on-click="saveAndAddPet">
+                                        <i class="fa fa-plus me-1"/> Add Pet
+                                    </button>
+                                </div>
+
+                                <div t-if="!state.existingPets.length" class="pp-pets-empty">
+                                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.png" alt="No pets yet" class="pp-pets-doodle"/>
+                                    <div>
+                                        <div class="fw-bold" style="color:#24212B;font-size:14px;">No pets added yet.</div>
+                                        <div class="small mb-2" style="color:#77716B;">You can register pets now or add them later.</div>
+                                        <button type="button" class="pp-btn-primary py-1 px-3" t-att-disabled="state.saving" t-on-click="saveAndAddPet">
+                                            <i class="fa fa-plus me-1"/> Add Pet
+                                        </button>
                                     </div>
                                 </div>
 
-                                <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-                                    <button class="pp-btn-ghost" t-on-click="cancelForm">Cancel</button>
-                                    <button class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="() => this.submitForm(false)">
-                                        <i class="fa fa-check me-1"/>
-                                        <t t-esc="state.form.id ? 'Update Parent' : 'Save Parent'"/>
-                                    </button>
+                                <div t-else="" class="d-flex flex-column gap-2 mt-2">
+                                    <div t-foreach="state.existingPets" t-as="pt" t-key="pt.id" class="pp-mini-pet-row"
+                                         t-on-click="() => this.openRecord('pawcare.pet', pt.id)">
+                                        <img t-att-src="petAvatarUrl(pt)" alt=""/>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold" style="color:#24212B;font-size:13px;"><t t-esc="pt.name"/></div>
+                                            <div class="small" style="color:#77716B;"><t t-esc="pt.breed || pt.species"/></div>
+                                        </div>
+                                        <i class="fa fa-angle-right text-muted"/>
+                                    </div>
                                 </div>
-                            </div>
+                            </section>
                         </div>
+                    </div>
+
+                    <!-- Bottom Footer Action Bar -->
+                    <div class="pp-form-footer">
+                        <button type="button" class="pp-btn-ghost" t-on-click="cancelForm">Cancel</button>
+                        <button type="button" class="pp-btn-draft" t-att-disabled="state.saving" t-on-click="() => this.submitForm(false, true)">Save as Draft</button>
+                        <button type="button" class="pp-btn-primary" t-att-disabled="state.saving" t-on-click="() => this.submitForm(false, false)">
+                            <i class="fa fa-check me-1"/>
+                            <t t-esc="state.form.id ? 'Update Pet Parent' : 'Save Pet Parent'"/>
+                        </button>
                     </div>
                 </t>
 

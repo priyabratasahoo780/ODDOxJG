@@ -27,14 +27,26 @@ const NAV_ITEMS = [
 const EMPTY_FORM = () => ({
     id: null,
     name: "",
+    parent_gender: "",
+    parent_dob: "",
     email: "",
     phone: "",
+    parent_alt_phone: "",
+    preferred_contact_method: "phone",
     street: "",
+    street2: "",
     city: "",
+    state_id: "",
     zip: "",
+    country_id: "",
     emergency_contact_name: "",
+    emergency_contact_relationship: "",
     emergency_contact_phone: "",
+    emergency_contact_alt_phone: "",
+    customer_source: "",
+    assigned_staff_id: "",
     pet_parent_notes: "",
+    active: true,
     image_1920: null,
     preview_url: "",
     clear_image: false,
@@ -89,6 +101,15 @@ export class PawcarePetParents extends Component {
             formErrors: {},
             duplicates: [],
             returnPage: "list",
+            formOptions: {
+                states: [],
+                staff: [],
+                default_country_id: false,
+                default_country_name: "India",
+                default_state_id: false,
+                default_staff_id: false,
+            },
+            existingPets: [],
 
             // Page 3: Detail View
             detail: null,
@@ -100,6 +121,8 @@ export class PawcarePetParents extends Component {
         onWillStart(async () => {
             if (initPage === "detail" && initParentId) {
                 await this.openDetail(initParentId);
+            } else if (initPage === "form") {
+                await this.openAddForm();
             } else {
                 await this.loadList();
             }
@@ -339,26 +362,76 @@ export class PawcarePetParents extends Component {
     }
 
     // ---------- Page 2: Add / Edit ----------
-    openAddForm() {
+    stripIndiaPrefix(val) {
+        const s = (val || "").trim();
+        return s.replace(/^\+91[\s-]*/, "");
+    }
+
+    withIndiaPrefix(val) {
+        const s = (val || "").trim();
+        if (!s) return "";
+        if (s.startsWith("+")) return s;
+        return `+91 ${s}`;
+    }
+
+    async loadFormOptions(parentId = false) {
+        try {
+            const opts = await this.orm.call("pawcare.parents.service", "get_form_options", [parentId || false]);
+            this.state.formOptions = {
+                states: opts.states || [],
+                staff: opts.staff || [],
+                default_country_id: opts.default_country_id || false,
+                default_country_name: opts.default_country_name || "India",
+                default_state_id: opts.default_state_id || false,
+                default_staff_id: opts.default_staff_id || false,
+            };
+            this.state.existingPets = opts.existing_pets || [];
+            if (opts.today_label) this.state.todayLabel = opts.today_label;
+            if (typeof opts.unread_alerts === "number") this.state.unreadAlerts = opts.unread_alerts;
+            if (opts.user) this.state.user = opts.user;
+        } catch (err) {
+            this.state.errorMessage = err?.data?.message || err?.message || "Unable to load form options.";
+        }
+    }
+
+    async openAddForm() {
+        await this.loadFormOptions(false);
         this.state.form = EMPTY_FORM();
+        this.state.form.state_id = this.state.formOptions.default_state_id ? String(this.state.formOptions.default_state_id) : "";
+        this.state.form.country_id = this.state.formOptions.default_country_id ? String(this.state.formOptions.default_country_id) : "";
+        this.state.form.assigned_staff_id = this.state.formOptions.default_staff_id ? String(this.state.formOptions.default_staff_id) : "";
+        this.state.existingPets = [];
         this.state.formErrors = {};
         this.state.duplicates = [];
         this.state.returnPage = "list";
         this.state.page = "form";
     }
 
-    openEditForm(row, returnTo = "list") {
+    async openEditForm(row, returnTo = "list") {
+        await this.loadFormOptions(row.id);
         this.state.form = {
             id: row.id,
             name: row.name || "",
+            parent_gender: row.parent_gender || "",
+            parent_dob: row.parent_dob || "",
             email: row.email || "",
-            phone: row.phone || "",
+            phone: this.stripIndiaPrefix(row.phone),
+            parent_alt_phone: this.stripIndiaPrefix(row.parent_alt_phone),
+            preferred_contact_method: row.preferred_contact_method || "phone",
             street: row.street || "",
+            street2: row.street2 || "",
             city: row.city || "",
+            state_id: row.state_id ? String(row.state_id) : (this.state.formOptions.default_state_id ? String(this.state.formOptions.default_state_id) : ""),
             zip: row.zip || "",
+            country_id: row.country_id ? String(row.country_id) : (this.state.formOptions.default_country_id ? String(this.state.formOptions.default_country_id) : ""),
             emergency_contact_name: row.emergency_contact_name || "",
-            emergency_contact_phone: row.emergency_contact_phone || "",
+            emergency_contact_relationship: row.emergency_contact_relationship || "",
+            emergency_contact_phone: this.stripIndiaPrefix(row.emergency_contact_phone),
+            emergency_contact_alt_phone: this.stripIndiaPrefix(row.emergency_contact_alt_phone),
+            customer_source: row.customer_source || "",
+            assigned_staff_id: row.assigned_staff_id ? String(row.assigned_staff_id) : (this.state.formOptions.default_staff_id ? String(this.state.formOptions.default_staff_id) : ""),
             pet_parent_notes: row.pet_parent_notes || "",
+            active: row.active !== false,
             image_1920: null,
             preview_url: row.has_image ? `/web/image?model=res.partner&id=${row.id}&field=image_128` : "",
             clear_image: false,
@@ -369,11 +442,24 @@ export class PawcarePetParents extends Component {
         this.state.page = "form";
     }
 
+    setContactMethod(method) {
+        this.state.form.preferred_contact_method = method;
+    }
+
+    toggleAccountStatus() {
+        this.state.form.active = !this.state.form.active;
+    }
+
     onFileChange(ev) {
         const file = ev.target.files?.[0];
         if (!file) return;
-        if (file.size > 4 * 1024 * 1024) {
-            this.state.formErrors.image = "Photo must be under 4 MB.";
+        const okTypes = ["image/jpeg", "image/png", "image/webp"];
+        if (!okTypes.includes(file.type)) {
+            this.state.formErrors.image = "Please upload a JPG or PNG image.";
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            this.state.formErrors.image = "Photo must be under 2 MB.";
             return;
         }
         const reader = new FileReader();
@@ -392,19 +478,39 @@ export class PawcarePetParents extends Component {
         this.state.form.clear_image = true;
     }
 
-    validateForm() {
+    validateForm(isDraft = false) {
         const errs = {};
         const f = this.state.form;
         if (!f.name.trim()) {
             errs.name = "Full name is required.";
         }
-        if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) {
-            errs.email = "Enter a valid email address.";
-        }
-        if (f.phone.trim()) {
-            const digits = f.phone.replace(/\D/g, "");
-            if (digits.length < 7 || digits.length > 15) {
-                errs.phone = "Phone must contain 7 to 15 digits.";
+        if (!isDraft) {
+            if (!f.email.trim()) {
+                errs.email = "Email address is required.";
+            } else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) {
+                errs.email = "Enter a valid email address.";
+            }
+            if (!f.phone.trim()) {
+                errs.phone = "Mobile number is required.";
+            } else {
+                const digits = f.phone.replace(/\D/g, "");
+                if (digits.length < 7 || digits.length > 15) {
+                    errs.phone = "Mobile number must contain 7 to 15 digits.";
+                }
+            }
+            if (!f.street.trim()) errs.street = "Address line 1 is required.";
+            if (!f.city.trim()) errs.city = "City is required.";
+            if (!f.state_id) errs.state_id = "State is required.";
+            if (!f.zip.trim()) errs.zip = "PIN code is required.";
+        } else {
+            if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) {
+                errs.email = "Enter a valid email address.";
+            }
+            if (f.phone.trim()) {
+                const digits = f.phone.replace(/\D/g, "");
+                if (digits.length < 7 || digits.length > 15) {
+                    errs.phone = "Mobile number must contain 7 to 15 digits.";
+                }
             }
         }
         this.state.formErrors = errs;
@@ -413,22 +519,31 @@ export class PawcarePetParents extends Component {
 
     async onCheckDuplicate() {
         const f = this.state.form;
-        if (!f.email.trim() && !f.phone.trim()) {
+        const phoneFull = this.withIndiaPrefix(f.phone);
+        if (!f.email.trim() && !phoneFull) {
             this.state.duplicates = [];
             return;
         }
         this.state.duplicates = await this.orm.call("pawcare.parents.service", "check_duplicate", [
             f.email,
-            f.phone,
+            phoneFull,
             f.id || false,
         ]);
     }
 
-    async submitForm(allowDuplicate = false) {
-        if (!this.validateForm()) return;
+    async submitForm(allowDuplicate = false, isDraft = false, redirectToAddPet = false) {
+        if (!this.validateForm(isDraft)) return;
         this.state.saving = true;
         try {
-            const payload = { ...this.state.form, allow_duplicate: allowDuplicate };
+            const payload = {
+                ...this.state.form,
+                phone: this.withIndiaPrefix(this.state.form.phone),
+                parent_alt_phone: this.withIndiaPrefix(this.state.form.parent_alt_phone),
+                emergency_contact_phone: this.withIndiaPrefix(this.state.form.emergency_contact_phone),
+                emergency_contact_alt_phone: this.withIndiaPrefix(this.state.form.emergency_contact_alt_phone),
+                allow_duplicate: allowDuplicate,
+                is_draft: isDraft,
+            };
             const res = await this.orm.call("pawcare.parents.service", "save_parent", [
                 payload,
                 this.state.form.id || false,
@@ -437,16 +552,41 @@ export class PawcarePetParents extends Component {
                 this.state.duplicates = res.duplicates || [];
                 return;
             }
+            if (redirectToAddPet) {
+                this.notification.add("Pet parent saved. Opening Add Pet form...", { type: "success" });
+                this.action.doAction({
+                    type: "ir.actions.client",
+                    tag: "pawcare_dashboard.pets",
+                    name: "Add New Pet",
+                    params: { page: "form", partner_id: res.parent.id },
+                });
+                return;
+            }
             this.notification.add(
-                this.state.form.id ? "Pet parent updated successfully." : "Pet parent registered successfully.",
-                { type: "success" }
+                isDraft
+                    ? "Pet parent saved as draft."
+                    : (this.state.form.id ? "Pet parent updated successfully." : "Pet parent registered successfully."),
+                { type: isDraft ? "info" : "success" }
             );
             await this.openDetail(res.parent.id);
         } catch (err) {
-            this.notification.add(err.message || "Could not save pet parent.", { type: "danger" });
+            this.notification.add(err?.data?.message || err?.message || "Could not save pet parent.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
+    }
+
+    async saveAndAddPet() {
+        if (this.state.form.id) {
+            this.action.doAction({
+                type: "ir.actions.client",
+                tag: "pawcare_dashboard.pets",
+                name: "Add New Pet",
+                params: { page: "form", partner_id: this.state.form.id },
+            });
+            return;
+        }
+        await this.submitForm(false, false, true);
     }
 
     async cancelForm() {

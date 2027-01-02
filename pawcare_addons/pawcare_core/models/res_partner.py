@@ -19,6 +19,55 @@ class ResPartner(models.Model):
     )
     emergency_contact_name = fields.Char(string='Emergency Contact Name')
     emergency_contact_phone = fields.Char(string='Emergency Contact Phone')
+    emergency_contact_relationship = fields.Selection(
+        [
+            ('spouse', 'Spouse'),
+            ('parent', 'Parent'),
+            ('sibling', 'Sibling'),
+            ('friend', 'Friend'),
+            ('family', 'Family Member'),
+            ('neighbour', 'Neighbour'),
+            ('other', 'Other'),
+        ],
+        string='Emergency Contact Relationship',
+    )
+    emergency_contact_alt_phone = fields.Char(string='Emergency Contact Alt Phone')
+    parent_gender = fields.Selection(
+        [
+            ('male', 'Male'),
+            ('female', 'Female'),
+            ('other', 'Other'),
+        ],
+        string='Gender',
+    )
+    parent_dob = fields.Date(string='Date of Birth')
+    parent_alt_phone = fields.Char(string='Alternate Contact Number')
+    preferred_contact_method = fields.Selection(
+        [
+            ('phone', 'Phone'),
+            ('whatsapp', 'WhatsApp'),
+            ('email', 'Email'),
+        ],
+        string='Preferred Contact Method',
+        default='phone',
+    )
+    customer_source = fields.Selection(
+        [
+            ('walk_in', 'Walk-in'),
+            ('referral', 'Referral'),
+            ('website', 'Website'),
+            ('whatsapp', 'WhatsApp'),
+            ('social_media', 'Social Media'),
+            ('phone', 'Phone Call'),
+            ('other', 'Other'),
+        ],
+        string='Customer Source',
+    )
+    assigned_staff_id = fields.Many2one(
+        'res.users',
+        string='Assigned Staff',
+        domain=[('share', '=', False)],
+    )
     registration_date = fields.Date(
         string='Registration Date',
         default=fields.Date.context_today,
@@ -65,7 +114,22 @@ class ResPartner(models.Model):
             partner.enquiry_count = len(partner.enquiry_ids)
 
     def _compute_pawcare_invoice_count(self):
-        Invoice = self.env['account.move']
+        user = self.env.user
+        can_read_inv = (
+            self.env.su
+            or user.has_group('account.group_account_invoice')
+            or user.has_group('account.group_account_manager')
+            or user.has_group('account.group_account_readonly')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_admin')
+        )
+        if not can_read_inv:
+            for partner in self:
+                partner.pawcare_invoice_count = 0
+                partner.pawcare_outstanding_amount = 0.0
+            return
+        Invoice = self.env['account.move'].sudo()
         partner_ids = self.ids
         counts = {pid: 0 for pid in partner_ids}
         residuals = {pid: 0.0 for pid in partner_ids}

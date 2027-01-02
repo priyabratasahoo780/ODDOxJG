@@ -54,17 +54,84 @@ class PawcareParentsService(models.AbstractModel):
             'name': p.name or '',
             'email': p.email or '',
             'phone': p.phone or '',
+            'parent_alt_phone': p.parent_alt_phone or '',
+            'parent_gender': p.parent_gender or '',
+            'parent_dob': str(p.parent_dob) if p.parent_dob else '',
+            'preferred_contact_method': p.preferred_contact_method or 'phone',
             'street': p.street or '',
+            'street2': p.street2 or '',
             'city': p.city or '',
+            'state_id': p.state_id.id if p.state_id else False,
+            'state_name': p.state_id.name if p.state_id else '',
             'zip': p.zip or '',
+            'country_id': p.country_id.id if p.country_id else False,
+            'country_name': p.country_id.name if p.country_id else '',
             'emergency_contact_name': p.emergency_contact_name or '',
+            'emergency_contact_relationship': p.emergency_contact_relationship or '',
             'emergency_contact_phone': p.emergency_contact_phone or '',
+            'emergency_contact_alt_phone': p.emergency_contact_alt_phone or '',
+            'customer_source': p.customer_source or '',
+            'assigned_staff_id': p.assigned_staff_id.id if p.assigned_staff_id else False,
+            'assigned_staff_name': p.assigned_staff_id.name if p.assigned_staff_id else '',
             'pet_parent_notes': p.pet_parent_notes or '',
             'registration_date': str(p.registration_date) if p.registration_date else '',
             'active': bool(p.active),
             'pet_count': p.pet_count,
             'outstanding_amount': round(p.pawcare_outstanding_amount or 0.0, 2) if can_view_billing else 0.0,
             'has_image': bool(p.image_128),
+        }
+
+    @api.model
+    def get_form_options(self, parent_id=False):
+        self._check_internal_access()
+        user = self.env.user
+        india = self.env['res.country'].sudo().search([('code', '=', 'IN')], limit=1)
+        states = []
+        default_state_id = False
+        if india:
+            state_recs = self.env['res.country.state'].sudo().search(
+                [('country_id', '=', india.id)], order='name asc'
+            )
+            states = [{'id': s.id, 'name': s.name} for s in state_recs]
+            gujarat = state_recs.filtered(lambda s: (s.code or '').upper() == 'GJ' or (s.name or '').lower() == 'gujarat')
+            if gujarat:
+                default_state_id = gujarat[0].id
+        staff_recs = self.env['res.users'].sudo().search(
+            [('share', '=', False), ('active', '=', True)], order='name asc'
+        )
+        staff = [{'id': u.id, 'name': u.name, 'role_label': self._get_role_label(u)} for u in staff_recs]
+        existing_pets = []
+        if parent_id:
+            for pt in self.env['pawcare.pet'].sudo().search([('partner_id', '=', int(parent_id)), ('active', '=', True)], order='id asc'):
+                existing_pets.append({
+                    'id': pt.id,
+                    'name': pt.name,
+                    'species': pt.species or 'dog',
+                    'breed': pt.breed or '',
+                    'has_image': bool(pt.image_128),
+                })
+        can_vac = (
+            user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+        )
+        unread_alerts = self.env['pawcare.vaccination'].sudo().search_count([('state', 'in', ('overdue', 'due_today'))]) if can_vac else 0
+        return {
+            'states': states,
+            'staff': staff,
+            'default_country_id': india.id if india else False,
+            'default_country_name': india.name if india else 'India',
+            'default_state_id': default_state_id,
+            'default_staff_id': user.id,
+            'existing_pets': existing_pets,
+            'today_label': date.today().strftime('%a, %b %d, %Y'),
+            'unread_alerts': unread_alerts,
+            'user': {
+                'id': user.id,
+                'full_name': user.name or 'User',
+                'role_label': self._get_role_label(user),
+            },
         }
 
     def _get_role_label(self, user):
@@ -285,20 +352,25 @@ class PawcareParentsService(models.AbstractModel):
         name = (vals.get('name') or '').strip()
         email = (vals.get('email') or '').strip()
         phone = (vals.get('phone') or '').strip()
+        alt_phone = (vals.get('parent_alt_phone') or '').strip()
         emg_phone = (vals.get('emergency_contact_phone') or '').strip()
+        emg_alt_phone = (vals.get('emergency_contact_alt_phone') or '').strip()
+        is_draft = bool(vals.get('is_draft'))
 
         if not name:
             raise ValidationError(_('Parent name is required.'))
         if email and not EMAIL_RE.match(email):
             raise ValidationError(_('Please enter a valid email address.'))
-        if phone:
-            digits = re.sub(r'\D', '', phone)
-            if len(digits) < 7 or len(digits) > 15:
-                raise ValidationError(_('Phone number must contain between 7 and 15 digits.'))
-        if emg_phone:
-            edigits = re.sub(r'\D', '', emg_phone)
-            if len(edigits) < 7 or len(edigits) > 15:
-                raise ValidationError(_('Emergency contact phone must contain between 7 and 15 digits.'))
+        for label, num in (
+            ('Phone number', phone),
+            ('Alternate phone number', alt_phone),
+            ('Emergency contact phone', emg_phone),
+            ('Emergency alternate phone', emg_alt_phone),
+        ):
+            if num:
+                digits = re.sub(r'\D', '', num)
+                if len(digits) < 7 or len(digits) > 15:
+                    raise ValidationError(_('%(lbl)s must contain between 7 and 15 digits.', lbl=label))
 
         # Duplicate guard (unless user explicitly confirmed override)
         if not vals.get('allow_duplicate'):
@@ -306,19 +378,45 @@ class PawcareParentsService(models.AbstractModel):
             if dups:
                 return {'ok': False, 'duplicates': dups}
 
+        dob_val = False
+        if vals.get('parent_dob'):
+            try:
+                dob_val = fields.Date.to_date(vals.get('parent_dob'))
+            except (ValueError, TypeError):
+                raise ValidationError(_('Please enter a valid Date of Birth.'))
+
+        state_id = int(vals['state_id']) if vals.get('state_id') else False
+        country_id = int(vals['country_id']) if vals.get('country_id') else False
+        staff_id = int(vals['assigned_staff_id']) if vals.get('assigned_staff_id') else False
+
         clean_vals = {
             'name': name,
             'email': email or False,
             'phone': phone or False,
+            'parent_alt_phone': alt_phone or False,
+            'parent_gender': vals.get('parent_gender') or False,
+            'parent_dob': dob_val,
+            'preferred_contact_method': vals.get('preferred_contact_method') or 'phone',
             'street': (vals.get('street') or '').strip() or False,
+            'street2': (vals.get('street2') or '').strip() or False,
             'city': (vals.get('city') or '').strip() or False,
+            'state_id': state_id,
             'zip': (vals.get('zip') or '').strip() or False,
+            'country_id': country_id,
             'emergency_contact_name': (vals.get('emergency_contact_name') or '').strip() or False,
-            'emergency_contact_phone': (vals.get('emergency_contact_phone') or '').strip() or False,
+            'emergency_contact_relationship': vals.get('emergency_contact_relationship') or False,
+            'emergency_contact_phone': emg_phone or False,
+            'emergency_contact_alt_phone': emg_alt_phone or False,
+            'customer_source': vals.get('customer_source') or False,
+            'assigned_staff_id': staff_id,
             'pet_parent_notes': (vals.get('pet_parent_notes') or '').strip() or False,
             'is_pet_parent': True,
             'customer_rank': 1,
         }
+        if is_draft:
+            clean_vals['active'] = False
+        elif 'active' in vals:
+            clean_vals['active'] = bool(vals.get('active'))
 
         if vals.get('image_1920'):
             img_data = vals['image_1920']
@@ -338,7 +436,7 @@ class PawcareParentsService(models.AbstractModel):
             clean_vals['registration_date'] = date.today()
             partner = Partner.create(clean_vals)
 
-        return {'ok': True, 'parent': self._serialize_parent_summary(partner)}
+        return {'ok': True, 'parent': self._serialize_parent_summary(partner, can_view_billing=self._can_view_billing())}
 
     @api.model
     def delete_parent(self, parent_id):
@@ -349,7 +447,7 @@ class PawcareParentsService(models.AbstractModel):
         has_history = (
             bool(partner.pet_ids)
             or bool(self.env['pawcare.appointment'].search_count([('partner_id', '=', partner.id)]))
-            or bool(self.env['account.move'].search_count([('partner_id', '=', partner.id), ('move_type', 'in', ('out_invoice', 'out_refund'))]))
+            or bool(self.env['account.move'].sudo().search_count([('partner_id', '=', partner.id), ('move_type', 'in', ('out_invoice', 'out_refund'))]))
             or ('pawcare.membership' in self.env and bool(self.env['pawcare.membership'].search_count([('partner_id', '=', partner.id)])))
         )
         if has_history:
