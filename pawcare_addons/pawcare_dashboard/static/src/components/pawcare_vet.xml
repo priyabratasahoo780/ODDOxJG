@@ -263,7 +263,7 @@
                                         <h3 class="pp-hero-name mb-0"><t t-esc="pet.name"/></h3>
                                         <span class="pp-code-pill"><t t-esc="pet.code || 'PET'"/></span>
                                     </div>
-                                    <div class="small mt-1" style="color:#5E554F;"><t t-esc="[(pet.species || '').toUpperCase(), pet.breed, pet.gender, pet.age_display].filter(Boolean).join(' • ')"/></div>
+                                    <div class="small mt-1" style="color:#5E554F;"><t t-esc="[(pet.species || '').toUpperCase(), pet.breed, pet.gender, pet.age_display].filter((x) => x).join(' • ')"/></div>
                                 </div>
                             </div>
                             <div class="small" style="color:#5E554F;">
@@ -283,7 +283,7 @@
                             <i class="fa fa-exclamation-triangle" style="color:#E96A12;"/>
                             <span class="pvet-pill-solid-orange">Allergies</span>
                             <span class="small fw-semibold" style="color:#24212B;">
-                                Health Alerts: <t t-esc="[pet.allergies, pet.medical_conditions, pet.special_care].filter(Boolean).join(' · ')"/>
+                                Health Alerts: <t t-esc="[pet.allergies, pet.medical_conditions, pet.special_care].filter((x) => x).join(' · ')"/>
                             </span>
                         </div>
 
@@ -435,7 +435,7 @@
                                         <span class="pp-code-pill"><t t-esc="pet.code || 'PET'"/></span>
                                         <span class="pp-status-active">Active</span>
                                     </div>
-                                    <div class="small mt-1" style="color:#5E554F;"><t t-esc="[(pet.species || '').toUpperCase(), pet.breed, pet.age_display, pet.gender].filter(Boolean).join(' • ')"/></div>
+                                    <div class="small mt-1" style="color:#5E554F;"><t t-esc="[(pet.species || '').toUpperCase(), pet.breed, pet.age_display, pet.gender].filter((x) => x).join(' • ')"/></div>
                                 </div>
                             </div>
                             <div class="pp-info-grid-3" style="flex:1 1 320px;">

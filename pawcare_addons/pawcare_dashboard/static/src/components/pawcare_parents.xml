@@ -656,7 +656,7 @@
                                     <div class="pp-hero-meta mt-2">
                                         <span t-if="p.phone"><i class="fa fa-phone"/> <t t-esc="p.phone"/></span>
                                         <span t-if="p.email"><i class="fa fa-envelope-o"/> <t t-esc="p.email"/></span>
-                                        <span t-if="p.city or p.state_name"><i class="fa fa-map-marker"/> <t t-esc="[p.city, p.state_name].filter(Boolean).join(', ')"/></span>
+                                        <span t-if="p.city or p.state_name"><i class="fa fa-map-marker"/> <t t-esc="[p.city, p.state_name].filter((x) => x).join(', ')"/></span>
                                         <span>Preferred Contact: <span class="pp-pill-green ms-1"><t t-esc="p.contact_method_label || 'Phone'"/></span></span>
                                     </div>
                                 </div>
@@ -746,7 +746,7 @@
                                                 <div class="fw-bold" style="color:#24212B;font-size:15px;"><t t-esc="pet.name"/></div>
                                                 <div class="small" style="color:#5E554F;"><t t-esc="pet.species_label || pet.species"/> <t t-if="pet.breed">• <t t-esc="pet.breed"/></t></div>
                                                 <div class="small d-flex align-items-center gap-2 flex-wrap mt-1" style="color:#77716B;">
-                                                    <span><t t-esc="[pet.gender_label, pet.age_display, pet.weight ? (pet.weight + ' kg') : ''].filter(Boolean).join(' • ')"/></span>
+                                                    <span><t t-esc="[pet.gender_label, pet.age_display, pet.weight ? (pet.weight + ' kg') : ''].filter((x) => x).join(' • ')"/></span>
                                                     <span t-attf-class="#{pet.health_status === 'Healthy' ? 'pp-pill-green' : 'pp-pill-amber'}"><t t-esc="pet.health_status"/></span>
                                                 </div>
                                             </div>
@@ -779,7 +779,7 @@
                                         </div>
                                         <div class="pp-info-item">
                                             <div class="pp-info-lbl"><i class="fa fa-map-marker"/> Street Address</div>
-                                            <div class="pp-info-val"><t t-esc="[p.street, p.street2].filter(Boolean).join(', ') || '—'"/></div>
+                                            <div class="pp-info-val"><t t-esc="[p.street, p.street2].filter((x) => x).join(', ') || '—'"/></div>
                                         </div>
                                         <div class="pp-info-item">
                                             <div class="pp-info-lbl"><i class="fa fa-building-o"/> City</div>
@@ -787,7 +787,7 @@
                                         </div>
                                         <div class="pp-info-item">
                                             <div class="pp-info-lbl"><i class="fa fa-compass"/> State / PIN</div>
-                                            <div class="pp-info-val"><t t-esc="[p.state_name, p.zip].filter(Boolean).join(', ') || '—'"/></div>
+                                            <div class="pp-info-val"><t t-esc="[p.state_name, p.zip].filter((x) => x).join(', ') || '—'"/></div>
                                         </div>
                                         <div class="pp-info-item">
                                             <div class="pp-info-lbl"><i class="fa fa-heartbeat"/> Emergency Contact</div>

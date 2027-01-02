@@ -288,7 +288,7 @@
                                         <div><strong>Phone:</strong> <t t-esc="lead.phone || '—'"/></div>
                                         <div><strong>Email:</strong> <t t-esc="lead.email || '—'"/></div>
                                         <div><strong>Preferred Contact:</strong> <t t-esc="lead.preferred_contact_label || '—'"/></div>
-                                        <div class="grid-span-2"><strong>Address:</strong> <t t-esc="[lead.street, lead.city, lead.zip].filter(Boolean).join(', ') || '—'"/></div>
+                                        <div class="grid-span-2"><strong>Address:</strong> <t t-esc="[lead.street, lead.city, lead.zip].filter((x) => x).join(', ') || '—'"/></div>
                                     </div>
                                 </div>
 
