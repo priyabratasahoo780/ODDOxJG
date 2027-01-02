@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
+from datetime import datetime
+import pytz
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class PawcarePetRequest(models.Model):
@@ -48,17 +50,37 @@ class PawcarePetRequest(models.Model):
     reviewed_at = fields.Datetime(string='Reviewed At', readonly=True)
     staff_notes = fields.Char(string='Staff Notes')
 
+    def _local_today(self):
+        tz_name = self.env.user.tz or self.env.context.get('tz') or 'Asia/Kolkata'
+        try:
+            tz = pytz.timezone(tz_name)
+        except Exception:
+            tz = pytz.timezone('Asia/Kolkata')
+        return datetime.now(tz).date()
+
+    def _is_clinic_reviewer(self):
+        user = self.env.user
+        return (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+        )
+
     @api.depends('request_type', 'pet_name')
     def _compute_name(self):
         for rec in self:
             prefix = 'New Pet' if rec.request_type == 'new_pet' else 'Update'
             rec.name = f'{prefix}: {rec.pet_name or "Pet"}'
 
-    @api.constrains('weight')
-    def _check_weight_positive(self):
+    @api.constrains('weight', 'date_of_birth')
+    def _check_pet_request_fields(self):
+        today = self._local_today()
         for rec in self:
             if rec.weight and rec.weight < 0:
                 raise ValidationError(_('Weight cannot be negative.'))
+            if rec.date_of_birth and rec.date_of_birth > today:
+                raise ValidationError(_('Date of birth cannot be in the future.'))
 
     @api.constrains('request_type', 'pet_id', 'partner_id')
     def _check_ownership(self):
@@ -69,13 +91,21 @@ class PawcarePetRequest(models.Model):
                 if rec.pet_id.partner_id.commercial_partner_id != rec.partner_id.commercial_partner_id:
                     raise ValidationError(_('You can only request updates for your own linked pets.'))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        is_reviewer = self._is_clinic_reviewer()
+        for vals in vals_list:
+            if not is_reviewer:
+                # Portal users cannot self-approve or submit requests for another customer
+                vals['state'] = 'pending'
+                vals['partner_id'] = self.env.user.partner_id.commercial_partner_id.id
+                vals.pop('reviewed_by_id', None)
+                vals.pop('reviewed_at', None)
+        return super().create(vals_list)
+
     def action_approve(self):
-        if not (
-            self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
-            or self.env.user.has_group('pawcare_core.group_pawcare_manager')
-            or self.env.su
-        ):
-            raise UserError(_('Only authorized clinic staff can approve pet requests.'))
+        if not self._is_clinic_reviewer():
+            raise AccessError(_('Only authorized clinic staff can approve pet requests.'))
         for rec in self:
             if rec.state != 'pending':
                 raise UserError(_('Only pending requests can be approved.'))
@@ -105,12 +135,8 @@ class PawcarePetRequest(models.Model):
             })
 
     def action_reject(self, reason=''):
-        if not (
-            self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
-            or self.env.user.has_group('pawcare_core.group_pawcare_manager')
-            or self.env.su
-        ):
-            raise UserError(_('Only authorized clinic staff can reject pet requests.'))
+        if not self._is_clinic_reviewer():
+            raise AccessError(_('Only authorized clinic staff can reject pet requests.'))
         for rec in self:
             if rec.state != 'pending':
                 raise UserError(_('Only pending requests can be rejected.'))

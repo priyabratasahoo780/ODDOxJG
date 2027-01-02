@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-from datetime import timedelta
+from datetime import datetime, timedelta
+import pytz
 from odoo import fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class PawcareAppointmentPortalExt(models.Model):
@@ -21,7 +22,11 @@ class PawcareAppointmentPortalExt(models.Model):
     portal_requested_datetime = fields.Datetime(string='Requested New Slot')
 
     def _check_portal_cutoff(self):
-        cutoff_hrs = int(self.env['ir.config_parameter'].sudo().get_param('pawcare.portal_cancel_cutoff_hours', 2))
+        raw_hrs = self.env['ir.config_parameter'].sudo().get_param('pawcare.portal_cancel_cutoff_hours', 2)
+        try:
+            cutoff_hrs = max(int(raw_hrs), 0)
+        except (ValueError, TypeError):
+            cutoff_hrs = 2
         now = fields.Datetime.now()
         if self.start_datetime and self.start_datetime < now + timedelta(hours=cutoff_hrs):
             raise UserError(_(
@@ -47,6 +52,8 @@ class PawcareAppointmentPortalExt(models.Model):
             raise UserError(_('Only pending or confirmed appointments can request rescheduling.'))
         if not new_dt:
             raise ValidationError(_('Please select a preferred new date and time.'))
+        if new_dt <= fields.Datetime.now():
+            raise ValidationError(_('Requested reschedule time must be in the future.'))
         self._check_portal_cutoff()
         clean = (reason or '').strip() or 'Customer requested reschedule via portal'
         self.write({

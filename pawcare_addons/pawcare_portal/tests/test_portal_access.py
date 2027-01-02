@@ -153,3 +153,35 @@ class TestPawcarePortalAccess(TransactionCase):
         scoped = self.env['account.move'].search([('partner_id', 'child_of', self.parent_a.id), ('move_type', '=', 'out_invoice')])
         self.assertIn(inv_a, scoped)
         self.assertNotIn(inv_b, scoped)
+
+    def test_portal_user_cannot_self_approve_pet_request_or_past_reschedule(self):
+        from datetime import datetime, timedelta
+        # Portal user submitting state='approved' and partner_b gets forced to pending + own partner
+        req = self.env['pawcare.pet.request'].with_user(self.user_a).create({
+            'request_type': 'new_pet',
+            'partner_id': self.parent_b.id,
+            'pet_name': 'Spoofed Pup',
+            'species': 'dog',
+            'state': 'approved',
+        })
+        self.assertEqual(req.state, 'pending')
+        self.assertEqual(req.partner_id, self.parent_a)
+        with self.assertRaises(AccessError):
+            req.with_user(self.user_a).action_approve()
+
+        # Past reschedule datetime blocked
+        vet = self.env['pawcare.staff'].create({'name': 'Dr. Past Test', 'role': 'vet', 'is_available': True})
+        room = self.env['pawcare.room'].create({'name': 'Past Test Room', 'room_type': 'consultation'})
+        future = datetime.utcnow() + timedelta(days=3)
+        appt = self.env['pawcare.appointment'].create({
+            'pet_id': self.pet_a.id,
+            'partner_id': self.parent_a.id,
+            'service_type': 'consultation',
+            'staff_id': vet.id,
+            'room_id': room.id,
+            'start_datetime': future,
+            'duration_minutes': 20,
+            'state': 'confirmed',
+        })
+        with self.assertRaises(ValidationError):
+            appt.action_request_reschedule(datetime.utcnow() - timedelta(days=1), reason='Invalid past')

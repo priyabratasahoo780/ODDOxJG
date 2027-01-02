@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from urllib.parse import quote_plus
 import pytz
 from odoo import http, fields, _
 from odoo.http import request
 from odoo.exceptions import ValidationError, AccessError, UserError
 from odoo.addons.portal.controllers.portal import CustomerPortal
+
+_ALLOWED_SERVICE_TYPES = {'consultation', 'vaccination', 'grooming', 'follow_up'}
+_ALLOWED_SPECIES = {'dog', 'cat', 'bird', 'rabbit', 'other'}
+_ALLOWED_GENDERS = {'male', 'female', 'unknown'}
 
 
 class PawcarePortal(CustomerPortal):
@@ -14,7 +18,28 @@ class PawcarePortal(CustomerPortal):
         return request.env.user.partner_id.commercial_partner_id
 
     def _get_clinic_tz(self):
-        return pytz.timezone(request.env.user.tz or 'Asia/Kolkata')
+        tz_name = request.env.user.tz or request.env.context.get('tz') or 'Asia/Kolkata'
+        try:
+            return pytz.timezone(tz_name)
+        except Exception:
+            return pytz.timezone('Asia/Kolkata')
+
+    def _local_today(self):
+        return datetime.now(self._get_clinic_tz()).date()
+
+    def _safe_int(self, val, default=0):
+        try:
+            return int(val)
+        except (ValueError, TypeError):
+            return default
+
+    def _safe_date(self, val):
+        if not val:
+            return False
+        try:
+            return datetime.strptime(str(val).strip(), '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            return None
 
     def _get_clinic_info(self):
         company = request.env.company
@@ -32,10 +57,11 @@ class PawcarePortal(CustomerPortal):
         }
 
     def _compute_available_slots(self, service_type, date_str, staff_id=0):
+        if service_type not in _ALLOWED_SERVICE_TYPES:
+            return []
         clinic_tz = self._get_clinic_tz()
-        try:
-            target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
-        except (ValueError, TypeError):
+        target_date = self._safe_date(date_str)
+        if not target_date:
             return []
         today_local = datetime.now(clinic_tz).date()
         if target_date < today_local:
@@ -46,11 +72,16 @@ class PawcarePortal(CustomerPortal):
         room_type = 'grooming' if service_type == 'grooming' else 'consultation'
 
         Staff = request.env['pawcare.staff'].sudo()
-        staff_domain = [('role', '=', staff_role), ('is_available', '=', True)]
-        if staff_id:
-            staff_domain.append(('id', '=', int(staff_id)))
+        staff_domain = [('role', '=', staff_role), ('is_available', '=', True), ('active', '=', True)]
+        sid = self._safe_int(staff_id, 0)
+        if sid:
+            staff_domain.append(('id', '=', sid))
         staff_list = Staff.search(staff_domain)
-        rooms = request.env['pawcare.room'].sudo().search([('room_type', '=', room_type), ('active', '=', True)])
+        rooms = request.env['pawcare.room'].sudo().search([
+            ('room_type', '=', room_type),
+            ('active', '=', True),
+            ('status', '!=', 'maintenance'),
+        ])
         if not staff_list or not rooms:
             return []
 
@@ -65,7 +96,7 @@ class PawcarePortal(CustomerPortal):
             ('end_datetime', '>', day_start_utc),
         ])
 
-        now_utc = datetime.utcnow()
+        now_utc = fields.Datetime.now()
         step = timedelta(minutes=30 if duration >= 30 else 20)
         cur = day_start_local
         slots = []
@@ -73,16 +104,15 @@ class PawcarePortal(CustomerPortal):
             slot_start_utc = cur.astimezone(pytz.utc).replace(tzinfo=None)
             slot_end_utc = slot_start_utc + timedelta(minutes=duration)
             if slot_start_utc > now_utc + timedelta(minutes=15):
-                # Pick first available staff + room without conflict
                 free_staff = False
                 for st in staff_list:
-                    busy = existing.filtered(lambda a: a.staff_id.id == st.id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
-                    if not busy:
+                    busy = existing.filtered(lambda a, s_id=st.id: a.staff_id.id == s_id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
+                    if not busy and st.is_available_for_slot(slot_start_utc, slot_end_utc):
                         free_staff = st
                         break
                 free_room = False
                 for rm in rooms:
-                    busy = existing.filtered(lambda a: a.room_id.id == rm.id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
+                    busy = existing.filtered(lambda a, r_id=rm.id: a.room_id.id == r_id and a.start_datetime < slot_end_utc and a.end_datetime > slot_start_utc)
                     if not busy:
                         free_room = rm
                         break
@@ -125,7 +155,7 @@ class PawcarePortal(CustomerPortal):
     @http.route(['/my/pawcare'], type='http', auth='user', website=True)
     def portal_pawcare_home(self, **kw):
         partner = self._get_partner()
-        today = date.today()
+        today = self._local_today()
         now = fields.Datetime.now()
         exp_cutoff = today + timedelta(days=30)
 
@@ -169,7 +199,10 @@ class PawcarePortal(CustomerPortal):
         pending_payments_total = sum(unpaid_invoices.mapped('amount_residual'))
 
         activity = []
-        for c in request.env['pawcare.consultation'].sudo().search([('partner_id', 'child_of', partner.id)], order='consultation_date desc', limit=3):
+        for c in request.env['pawcare.consultation'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('state', '=', 'done'),
+        ], order='consultation_date desc', limit=3):
             activity.append({
                 'date': str(c.consultation_date or ''),
                 'icon': 'fa-stethoscope',
@@ -183,14 +216,24 @@ class PawcarePortal(CustomerPortal):
                 'title': f'Grooming visit — {g.pet_id.name}',
                 'sub': g.state.replace('_', ' ').title(),
             })
-        for v in request.env['pawcare.vaccination'].sudo().search([('partner_id', 'child_of', partner.id), ('date_administered', '!=', False)], order='date_administered desc', limit=3):
+        for v in request.env['pawcare.vaccination'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('is_completed', '=', True),
+            ('is_cancelled', '=', False),
+            ('date_administered', '!=', False),
+        ], order='date_administered desc', limit=3):
             activity.append({
                 'date': str(v.date_administered),
                 'icon': 'fa-medkit',
                 'title': f'Vaccine: {v.vaccine_name} ({v.pet_id.name})',
                 'sub': 'Completed',
             })
-        for pay in request.env['account.payment'].sudo().search([('partner_id', 'child_of', partner.id), ('payment_type', '=', 'inbound')], order='date desc', limit=3):
+        for pay in request.env['account.payment'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('payment_type', '=', 'inbound'),
+            ('partner_type', '=', 'customer'),
+            ('state', 'not in', ('draft', 'canceled', 'rejected')),
+        ], order='date desc', limit=3):
             activity.append({
                 'date': str(pay.date or ''),
                 'icon': 'fa-inr',
@@ -248,7 +291,11 @@ class PawcarePortal(CustomerPortal):
             ('partner_id', 'child_of', partner.id),
             ('active', '=', True),
         ], order='name asc')
-        consultations = request.env['pawcare.consultation'].sudo().search([('pet_id', '=', pet.id)], order='consultation_date desc')
+        # Show only finalized (done) consultations so draft internal vet notes are never exposed
+        consultations = request.env['pawcare.consultation'].sudo().search([
+            ('pet_id', '=', pet.id),
+            ('state', '=', 'done'),
+        ], order='consultation_date desc')
         vaccinations = request.env['pawcare.vaccination'].sudo().search([('pet_id', '=', pet.id)], order='next_due_date desc, date_administered desc')
         appointments = request.env['pawcare.appointment'].sudo().search([('pet_id', '=', pet.id)], order='start_datetime desc')
         groomings = request.env['pawcare.grooming'].sudo().search([('pet_id', '=', pet.id)], order='scheduled_datetime desc')
@@ -280,6 +327,17 @@ class PawcarePortal(CustomerPortal):
         name = (post.get('pet_name') or '').strip()
         if not name:
             return request.redirect('/my/pawcare/pets?error=' + quote_plus('Pet name is required.'))
+        species = post.get('species') or 'dog'
+        if species not in _ALLOWED_SPECIES:
+            return request.redirect('/my/pawcare/pets?error=' + quote_plus('Invalid species selected.'))
+        gender = post.get('gender') or 'unknown'
+        if gender not in _ALLOWED_GENDERS:
+            return request.redirect('/my/pawcare/pets?error=' + quote_plus('Invalid gender selected.'))
+        dob = False
+        if post.get('date_of_birth'):
+            dob = self._safe_date(post.get('date_of_birth'))
+            if dob is None or dob > self._local_today():
+                return request.redirect('/my/pawcare/pets?error=' + quote_plus('Enter a valid date of birth (not in the future).'))
         weight = 0.0
         if post.get('weight'):
             try:
@@ -293,10 +351,10 @@ class PawcarePortal(CustomerPortal):
                 'request_type': 'new_pet',
                 'partner_id': partner.id,
                 'pet_name': name,
-                'species': post.get('species') or 'dog',
+                'species': species,
                 'breed': (post.get('breed') or '').strip() or False,
-                'gender': post.get('gender') or 'unknown',
-                'date_of_birth': post.get('date_of_birth') or False,
+                'gender': gender,
+                'date_of_birth': dob,
                 'weight': weight,
                 'color': (post.get('color') or '').strip() or False,
                 'notes': (post.get('notes') or '').strip() or False,
@@ -313,6 +371,15 @@ class PawcarePortal(CustomerPortal):
         if not pet or pet.partner_id.commercial_partner_id.id != partner.id:
             raise AccessError(_('You are not authorized to request updates for this pet.'))
         name = (post.get('pet_name') or pet.name).strip()
+        gender = post.get('gender') or pet.gender
+        if gender not in _ALLOWED_GENDERS:
+            return request.redirect(f'/my/pawcare/pets/{pet_id}?error=' + quote_plus('Invalid gender selected.'))
+        dob = pet.date_of_birth or False
+        if post.get('date_of_birth'):
+            parsed = self._safe_date(post.get('date_of_birth'))
+            if parsed is None or parsed > self._local_today():
+                return request.redirect(f'/my/pawcare/pets/{pet_id}?error=' + quote_plus('Enter a valid date of birth (not in the future).'))
+            dob = parsed
         weight = pet.weight or 0.0
         if post.get('weight'):
             try:
@@ -329,8 +396,8 @@ class PawcarePortal(CustomerPortal):
                 'pet_name': name,
                 'species': pet.species,
                 'breed': (post.get('breed') or pet.breed or '').strip() or False,
-                'gender': post.get('gender') or pet.gender,
-                'date_of_birth': post.get('date_of_birth') or pet.date_of_birth or False,
+                'gender': gender,
+                'date_of_birth': dob,
                 'weight': weight,
                 'color': (post.get('color') or pet.color or '').strip() or False,
                 'notes': (post.get('notes') or '').strip() or False,
@@ -359,8 +426,8 @@ class PawcarePortal(CustomerPortal):
         cancelled_appts = all_appts.filtered(lambda a: a.state in ('cancelled', 'no_show'))
 
         pets = request.env['pawcare.pet'].sudo().search([('partner_id', 'child_of', partner.id), ('active', '=', True)])
-        staff = request.env['pawcare.staff'].sudo().search([('role', 'in', ('vet', 'groomer')), ('is_available', '=', True)])
-        default_date = (date.today() + timedelta(days=1)).strftime('%Y-%m-%d')
+        staff = request.env['pawcare.staff'].sudo().search([('role', 'in', ('vet', 'groomer')), ('is_available', '=', True), ('active', '=', True)])
+        default_date = (self._local_today() + timedelta(days=1)).strftime('%Y-%m-%d')
         initial_slots = self._compute_available_slots('consultation', default_date)
 
         return request.render('pawcare_portal.portal_my_appointments', {
@@ -381,41 +448,83 @@ class PawcarePortal(CustomerPortal):
     @http.route(['/my/pawcare/appointments/book'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
     def portal_book_appointment(self, **post):
         partner = self._get_partner()
-        pet_id = int(post.get('pet_id') or 0)
+        pet_id = self._safe_int(post.get('pet_id'), 0)
         pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists()
-        if not pet or pet.partner_id.commercial_partner_id.id != partner.id:
+        if not pet or not pet.active or pet.partner_id.commercial_partner_id.id != partner.id:
             return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Invalid pet selection.'))
-        service_type = post.get('service_type') or 'consultation'
+
+        service_type = (post.get('service_type') or 'consultation').strip()
+        if service_type not in _ALLOWED_SERVICE_TYPES:
+            return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Invalid appointment service selected.'))
+
         start_raw = (post.get('start_datetime') or '').strip()
         if not start_raw:
             return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Please select an available time slot.'))
+
         try:
             clinic_tz = self._get_clinic_tz()
             naive_dt = datetime.strptime(start_raw, '%Y-%m-%dT%H:%M')
             start_utc = clinic_tz.localize(naive_dt).astimezone(pytz.utc).replace(tzinfo=None)
+            now_utc = fields.Datetime.now()
+            if start_utc <= now_utc + timedelta(minutes=10):
+                return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Please choose a future appointment time slot.'))
 
-            # Re-check slot availability server-side to prevent double booking
+            duration = 60 if service_type == 'grooming' else 20
+            end_utc = start_utc + timedelta(minutes=duration)
             staff_role = 'groomer' if service_type == 'grooming' else 'vet'
             room_type = 'grooming' if service_type == 'grooming' else 'consultation'
-            staff_id = int(post.get('staff_id') or 0)
-            if not staff_id:
-                staff_rec = request.env['pawcare.staff'].sudo().search([('role', '=', staff_role), ('is_available', '=', True)], limit=1)
-                staff_id = staff_rec.id
-            room = request.env['pawcare.room'].sudo().search([('room_type', '=', room_type), ('active', '=', True)], limit=1)
-            duration = 60 if service_type == 'grooming' else 20
-            appt = request.env['pawcare.appointment'].sudo().create({
+
+            Appt = request.env['pawcare.appointment'].sudo()
+            existing = Appt.search([
+                ('state', 'not in', ('cancelled', 'no_show')),
+                ('start_datetime', '<', end_utc),
+                ('end_datetime', '>', start_utc),
+            ])
+
+            requested_staff_id = self._safe_int(post.get('staff_id'), 0)
+            Staff = request.env['pawcare.staff'].sudo()
+            if requested_staff_id:
+                candidates = Staff.browse(requested_staff_id).exists()
+                if not candidates or candidates.role != staff_role or not candidates.active or not candidates.is_available:
+                    return request.redirect('/my/pawcare/appointments?error=' + quote_plus('Selected specialist is unavailable for this service.'))
+            else:
+                candidates = Staff.search([('role', '=', staff_role), ('active', '=', True), ('is_available', '=', True)])
+
+            free_staff = False
+            for st in candidates:
+                busy = existing.filtered(lambda a, s_id=st.id: a.staff_id.id == s_id)
+                if not busy and st.is_available_for_slot(start_utc, end_utc):
+                    free_staff = st
+                    break
+            if not free_staff:
+                return request.redirect('/my/pawcare/appointments?error=' + quote_plus('No specialist is available for the selected slot. Please pick another time.'))
+
+            rooms = request.env['pawcare.room'].sudo().search([
+                ('room_type', '=', room_type),
+                ('active', '=', True),
+                ('status', '!=', 'maintenance'),
+            ])
+            free_room = False
+            for rm in rooms:
+                if not existing.filtered(lambda a, r_id=rm.id: a.room_id.id == r_id):
+                    free_room = rm
+                    break
+            if not free_room:
+                return request.redirect('/my/pawcare/appointments?error=' + quote_plus('No room or grooming bay is available for the selected slot.'))
+
+            appt = Appt.create({
                 'pet_id': pet.id,
                 'partner_id': partner.id,
                 'service_type': service_type,
-                'staff_id': staff_id,
-                'room_id': room.id,
+                'staff_id': free_staff.id,
+                'room_id': free_room.id,
                 'start_datetime': start_utc,
                 'duration_minutes': duration,
                 'booking_source': 'portal',
                 'reason': (post.get('reason') or '').strip(),
                 'state': 'pending',
             })
-            return request.redirect('/my/pawcare/appointments?success=' + quote_plus(f'Booking confirmed as Pending ({appt.name}). Our clinic will finalize shortly.'))
+            return request.redirect('/my/pawcare/appointments?success=' + quote_plus(f'Booking submitted as Pending ({appt.name}). Our clinic will finalize shortly.'))
         except (ValidationError, UserError, ValueError) as e:
             return request.redirect('/my/pawcare/appointments?error=' + quote_plus(str(e)))
 
@@ -453,7 +562,7 @@ class PawcarePortal(CustomerPortal):
     @http.route(['/my/pawcare/billing'], type='http', auth='user', website=True)
     def portal_my_billing(self, **kw):
         partner = self._get_partner()
-        today = date.today()
+        today = self._local_today()
         exp_cutoff = today + timedelta(days=30)
 
         invoices = request.env['account.move'].sudo().search([
@@ -462,10 +571,12 @@ class PawcarePortal(CustomerPortal):
             ('state', '=', 'posted'),
         ], order='invoice_date desc, id desc')
 
+        # Exclude draft, canceled, and rejected payments from customer payment history
         payments = request.env['account.payment'].sudo().search([
             ('partner_id', 'child_of', partner.id),
             ('payment_type', '=', 'inbound'),
             ('partner_type', '=', 'customer'),
+            ('state', 'not in', ('draft', 'canceled', 'rejected')),
         ], order='date desc, id desc', limit=30)
 
         memberships = request.env['pawcare.membership'].sudo().search([
@@ -481,7 +592,6 @@ class PawcarePortal(CustomerPortal):
             if inv.move_type == 'out_invoice' and inv.amount_residual > 0
         )
 
-        # Check if any online payment provider is configured in Odoo
         has_online_provider = False
         if 'payment.provider' in request.env:
             has_online_provider = bool(request.env['payment.provider'].sudo().search_count([('state', 'in', ('enabled', 'test'))]))
@@ -508,6 +618,8 @@ class PawcarePortal(CustomerPortal):
         mem = request.env['pawcare.membership'].sudo().browse(mem_id).exists()
         if not mem or mem.partner_id.commercial_partner_id.id != partner.id:
             raise AccessError(_('You are not authorized to access this membership.'))
+        if mem.state not in ('active', 'expired'):
+            return request.redirect('/my/pawcare/billing?error=' + quote_plus('Only active or expired memberships can request renewal.'))
         mem.message_post(body=_('Customer requested membership renewal via portal. Please prepare renewal invoice & confirm payment.'))
         return request.redirect('/my/pawcare/billing?success=' + quote_plus(f'Renewal request sent for {mem.name}. Clinic staff will share your renewal invoice.'))
 
@@ -517,7 +629,6 @@ class PawcarePortal(CustomerPortal):
         pkg = request.env['pawcare.service.package'].sudo().browse(pkg_id).exists()
         if not pkg or not pkg.active:
             return request.redirect('/my/pawcare/billing?error=' + quote_plus('Selected package is no longer available.'))
-        # Avoid duplicate pending requests for the exact same package
         existing = request.env['pawcare.membership'].sudo().search([
             ('partner_id', '=', partner.id),
             ('package_id', '=', pkg.id),
@@ -525,11 +636,20 @@ class PawcarePortal(CustomerPortal):
         ], limit=1)
         if existing:
             return request.redirect('/my/pawcare/billing?error=' + quote_plus(f'A pending request already exists for {pkg.name} ({existing.name}).'))
+        if not pkg.allow_duplicate_active:
+            active_dup = request.env['pawcare.membership'].sudo().search([
+                ('partner_id', '=', partner.id),
+                ('package_id', '=', pkg.id),
+                ('state', '=', 'active'),
+            ], limit=1)
+            if active_dup:
+                return request.redirect('/my/pawcare/billing?error=' + quote_plus(f'You already have an active membership for {pkg.name} ({active_dup.name}).'))
+        today = self._local_today()
         mem = request.env['pawcare.membership'].sudo().create({
             'partner_id': partner.id,
             'package_id': pkg.id,
-            'purchase_date': date.today(),
-            'start_date': date.today(),
+            'purchase_date': today,
+            'start_date': today,
             'total_price': pkg.price,
             'state': 'draft',
         })
