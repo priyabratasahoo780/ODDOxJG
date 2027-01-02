@@ -120,8 +120,9 @@ $pc-kennel-green: #4ADE80;
     .pc-nav {
         display: flex;
         flex-direction: column;
-        gap: 3px;
-        flex: 1;
+        gap: 6px;
+        padding: 4px 2px 12px;
+        flex: 1 0 auto;
         min-width: 0;
         overflow-x: hidden;
     }
@@ -129,10 +130,12 @@ $pc-kennel-green: #4ADE80;
     .pc-nav-item {
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 7.5px 12px;
+        flex-shrink: 0;
+        gap: 11px;
+        padding: 10px 14px;
+        min-height: 40px;
         border-radius: 12px;
-        font-size: 0.84rem;
+        font-size: 0.85rem;
         font-weight: 600;
         color: #2C221A;
         cursor: pointer;
@@ -145,7 +148,7 @@ $pc-kennel-green: #4ADE80;
         box-sizing: border-box;
         white-space: nowrap;
         overflow: hidden;
-        transition: background 0.15s ease, color 0.15s ease;
+        transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 
         > span.flex-grow-1 {
             min-width: 0;
@@ -158,27 +161,28 @@ $pc-kennel-green: #4ADE80;
             width: 18px;
             flex-shrink: 0;
             text-align: center;
-            font-size: 0.95rem;
+            font-size: 0.96rem;
             color: #6B4226;
         }
 
         &:hover {
-            background: rgba(249, 115, 22, 0.11);
+            background: rgba(255, 134, 27, 0.12);
             color: $pc-orange-dark;
 
             i { color: $pc-orange-dark; }
         }
 
         &.active {
-            background: linear-gradient(90deg, #FF861B 0%, #F97316 100%);
+            background: linear-gradient(135deg, #FF861B 0%, #E96A12 100%);
             color: #FFFFFF;
-            box-shadow: 0 6px 14px -6px rgba(233, 106, 18, 0.65);
+            box-shadow: 0 6px 16px -6px rgba(233, 106, 18, 0.6);
 
             i { color: #FFFFFF; }
         }
     }
 
     .pc-sidebar-footer {
+        flex-shrink: 0;
         margin-top: auto;
         padding-top: 12px;
         text-align: center;
