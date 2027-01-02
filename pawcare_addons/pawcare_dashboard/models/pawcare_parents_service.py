@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import re
-from datetime import date
+from datetime import date, timedelta
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError, UserError, AccessError
 
@@ -67,6 +67,21 @@ class PawcareParentsService(models.AbstractModel):
             'has_image': bool(p.image_128),
         }
 
+    def _get_role_label(self, user):
+        if user.has_group('pawcare_core.group_pawcare_admin'):
+            return 'System Administrator'
+        if user.has_group('pawcare_core.group_pawcare_manager'):
+            return 'Clinic Manager'
+        if user.has_group('pawcare_core.group_pawcare_vet'):
+            return 'Veterinarian'
+        if user.has_group('pawcare_core.group_pawcare_groomer'):
+            return 'Groomer'
+        if user.has_group('pawcare_core.group_pawcare_caretaker'):
+            return 'Boarding Caretaker'
+        if user.has_group('pawcare_core.group_pawcare_pharmacy'):
+            return 'Pharmacy Staff'
+        return 'Front Desk Staff'
+
     @api.model
     def get_parents_list(
         self,
@@ -76,20 +91,36 @@ class PawcareParentsService(models.AbstractModel):
         sort_dir='asc',
         page=1,
         page_size=10,
+        city='',
+        reg_date_from='',
+        reg_date_to='',
     ):
         self._check_internal_access()
         can_bill = self._can_view_billing()
+        user = self.env.user
         Partner = self.env['res.partner'].with_context(active_test=False)
+        Pet = self.env['pawcare.pet'].sudo()
+        Appt = self.env['pawcare.appointment'].sudo()
         today = date.today()
         month_start = today.replace(day=1)
+        prev_month_end = month_start - timedelta(days=1)
+        prev_month_start = prev_month_end.replace(day=1)
 
-        # KPI counts (all pet parents)
+        # KPI counts (all pet parents — 100% live DB records)
         all_parents = Partner.search([('is_pet_parent', '=', True)])
         total_parents = len(all_parents)
         active_parents = len(all_parents.filtered(lambda p: p.active))
+        active_pct = round((active_parents / total_parents) * 100) if total_parents else 0
         new_registrations = len(all_parents.filtered(
             lambda p: p.registration_date and p.registration_date >= month_start
         ))
+        prev_registrations = len(all_parents.filtered(
+            lambda p: p.registration_date and prev_month_start <= p.registration_date <= prev_month_end
+        ))
+        new_delta_pct = round(((new_registrations - prev_registrations) / prev_registrations) * 100) if prev_registrations else None
+        total_pets = Pet.search_count([('active', '=', True), ('partner_id', 'in', all_parents.ids)]) if all_parents else 0
+        avg_pets = round(total_pets / total_parents, 2) if total_parents else 0.0
+        cities = sorted({(p.city or '').strip() for p in all_parents if (p.city or '').strip()})
 
         domain = [('is_pet_parent', '=', True)]
         if filter_key == 'active':
@@ -98,6 +129,20 @@ class PawcareParentsService(models.AbstractModel):
             domain.append(('active', '=', False))
         elif filter_key == 'new_month':
             domain.append(('registration_date', '>=', month_start))
+
+        city_clean = (city or '').strip()
+        if city_clean:
+            domain.append(('city', '=ilike', city_clean))
+        if reg_date_from:
+            try:
+                domain.append(('registration_date', '>=', fields.Date.to_date(reg_date_from)))
+            except (ValueError, TypeError):
+                pass
+        if reg_date_to:
+            try:
+                domain.append(('registration_date', '<=', fields.Date.to_date(reg_date_to)))
+            except (ValueError, TypeError):
+                pass
 
         q = (search or '').strip()
         if q:
@@ -130,24 +175,71 @@ class PawcareParentsService(models.AbstractModel):
 
         total_filtered = len(rows)
         page = max(int(page or 1), 1)
-        page_size = max(int(page_size or 10), 1)
+        page_size = min(max(int(page_size or 10), 1), 100)
         total_pages = max((total_filtered + page_size - 1) // page_size, 1)
         page = min(page, total_pages)
         start = (page - 1) * page_size
         paged_rows = rows[start:start + page_size]
 
+        # Batch enrich paged rows with pet previews, visit counts & last visit date (no N+1)
+        paged_ids = [r['id'] for r in paged_rows]
+        pet_map = {pid: [] for pid in paged_ids}
+        visit_counts = {pid: 0 for pid in paged_ids}
+        last_visits = {}
+        if paged_ids:
+            for pt in Pet.search([('partner_id', 'in', paged_ids), ('active', '=', True)], order='id asc'):
+                lst = pet_map.setdefault(pt.partner_id.id, [])
+                if len(lst) < 3:
+                    lst.append({
+                        'id': pt.id,
+                        'name': pt.name,
+                        'species': pt.species or 'dog',
+                        'has_image': bool(pt.image_128),
+                    })
+            for partner_rec, cnt in Appt._read_group(
+                [('partner_id', 'in', paged_ids), ('state', 'not in', ('cancelled', 'no_show'))],
+                ['partner_id'], ['__count'],
+            ):
+                visit_counts[partner_rec.id] = cnt
+            for ap in Appt.search(
+                [('partner_id', 'in', paged_ids), ('state', 'not in', ('cancelled', 'no_show')), ('start_datetime', '!=', False)],
+                order='start_datetime desc',
+            ):
+                pid = ap.partner_id.id
+                if pid not in last_visits:
+                    last_visits[pid] = ap.start_datetime.strftime('%d %b %Y')
+        for r in paged_rows:
+            r['pet_previews'] = pet_map.get(r['id'], [])
+            r['visit_count'] = visit_counts.get(r['id'], 0)
+            r['last_visit'] = last_visits.get(r['id'], '—')
+
+        can_vac = user.has_group('pawcare_core.group_pawcare_admin') or user.has_group('pawcare_core.group_pawcare_manager') or user.has_group('pawcare_core.group_pawcare_front_desk') or user.has_group('pawcare_core.group_pawcare_vet')
+        unread_alerts = self.env['pawcare.vaccination'].sudo().search_count([('state', 'in', ('overdue', 'due_today'))]) if can_vac else 0
+
         return {
             'can_write': (
                 self.env.su
-                or self.env.user.has_group('pawcare_core.group_pawcare_admin')
-                or self.env.user.has_group('pawcare_core.group_pawcare_manager')
-                or self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
+                or user.has_group('pawcare_core.group_pawcare_admin')
+                or user.has_group('pawcare_core.group_pawcare_manager')
+                or user.has_group('pawcare_core.group_pawcare_front_desk')
             ),
             'can_view_billing': can_bill,
+            'cities': cities,
+            'today_label': today.strftime('%a, %b %d, %Y'),
+            'unread_alerts': unread_alerts,
+            'user': {
+                'id': user.id,
+                'full_name': user.name or 'User',
+                'role_label': self._get_role_label(user),
+            },
             'kpis': {
                 'total_parents': total_parents,
                 'active_parents': active_parents,
+                'active_pct': active_pct,
                 'new_registrations': new_registrations,
+                'new_delta_pct': new_delta_pct,
+                'total_pets': total_pets,
+                'avg_pets': avg_pets,
             },
             'rows': paged_rows,
             'pagination': {

@@ -2,10 +2,11 @@
 <templates xml:space="preserve">
     <t t-name="pawcare_dashboard.PawcarePetParents">
         <div class="o_pc_shell">
-            <!-- Shared PawCare Peach Sidebar -->
-            <aside class="o_pc_sidebar">
+            <!-- Shared PawCare Peach Sidebar (Reference-Matched) -->
+            <div t-if="state.mobileMenuOpen" class="pc-mobile-backdrop" t-on-click="() => this.state.mobileMenuOpen = false"/>
+            <aside t-attf-class="o_pc_sidebar pp-sidebar-ref #{state.mobileMenuOpen ? 'open' : ''}">
                 <div class="pc-brand">
-                    <div class="pc-brand-logo"><i class="fa fa-paw"/></div>
+                    <img class="pc-brand-logo-img" t-attf-src="#{imgBase}/pawcare_logo_mark.jpg" alt="PawCare"/>
                     <div>
                         <div class="pc-brand-name">PawCare</div>
                         <div class="pc-brand-sub">Complete Pet Care</div>
@@ -16,17 +17,51 @@
                         <button t-attf-class="pc-nav-item #{item.active ? 'active' : ''}"
                                 t-on-click="() => this.onNavClick(item)">
                             <i t-attf-class="fa #{item.icon}"/>
-                            <span><t t-esc="item.label"/></span>
+                            <span class="flex-grow-1"><t t-esc="item.label"/></span>
+                            <span t-if="item.active" class="pp-active-badge">ACTIVE</span>
                         </button>
                     </t>
                 </nav>
-                <div class="pc-sidebar-footer">
-                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.png" alt="Healthy Pets"/>
+                <div class="pp-sidebar-user">
+                    <div class="pp-sidebar-avatar">
+                        <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
+                    </div>
+                    <a href="/pawcare/logout" class="pp-sidebar-logout" title="Sign Out" aria-label="Sign Out">
+                        <i class="fa fa-sign-out"/>
+                    </a>
                 </div>
             </aside>
 
             <!-- Main Workspace -->
-            <main class="o_pc_main">
+            <main class="o_pc_main pp-main-ref">
+                <!-- Top Navbar -->
+                <header class="pp-topbar">
+                    <div class="d-flex align-items-center gap-2 flex-grow-1">
+                        <button type="button" class="pc-hamburger-btn" aria-label="Menu" t-on-click="() => this.state.mobileMenuOpen = !this.state.mobileMenuOpen">
+                            <i class="fa fa-bars"/>
+                        </button>
+                        <div class="pp-nav-search">
+                            <i class="fa fa-search"/>
+                            <input type="text" placeholder="Search anything..." t-model="state.globalSearch" t-on-keydown="onGlobalSearchEnter"/>
+                        </div>
+                    </div>
+                    <div class="pp-top-right">
+                        <div class="pp-top-date"><i class="fa fa-calendar-o"/><span><t t-esc="state.todayLabel || 'Today'"/></span></div>
+                        <button type="button" class="pp-top-bell" title="Alerts" t-on-click="() => this.onNavClick({ id: 'vaccinations', clientAction: 'pawcare_dashboard.vaccinations', label: 'Vaccinations' })">
+                            <i class="fa fa-bell-o"/>
+                            <span t-if="state.unreadAlerts" class="pp-bell-dot"><t t-esc="state.unreadAlerts"/></span>
+                        </button>
+                        <div class="pp-top-divider"/>
+                        <div class="pp-top-user">
+                            <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
+                            <div>
+                                <div class="fw-bold" style="font-size:12.5px;color:#24212B;line-height:1.15;"><t t-esc="state.user.full_name"/></div>
+                                <div style="font-size:11px;color:#77716B;"><t t-esc="state.user.role_label"/></div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
                 <div t-if="state.errorMessage" class="alert alert-danger rounded-3 d-flex justify-content-between align-items-center mb-3" role="alert">
                     <span><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/></span>
                     <button class="btn btn-sm btn-outline-danger" t-on-click="backToList">Reload</button>
@@ -34,111 +69,171 @@
 
                 <!-- ==================== PAGE 1: PET PARENTS LIST ==================== -->
                 <t t-if="state.page === 'list'">
+                    <div class="pp-breadcrumb">
+                        <button type="button" class="pp-bc-link" t-on-click="() => this.onNavClick({ id: 'dashboard', clientAction: 'pawcare_dashboard.main_dashboard', label: 'Dashboard' })">Dashboard</button>
+                        <span class="mx-1 text-muted">/</span>
+                        <span class="fw-semibold" style="color:#24212B;">Pet Parents</span>
+                    </div>
+
                     <div class="pp-header">
                         <div>
-                            <h2 class="pp-title">Pet Parents</h2>
-                            <p class="pp-subtitle">Manage registered families, contacts, pets &amp; billing profiles</p>
+                            <h2 class="pp-title-ref">Pet Parents Management</h2>
+                            <p class="pp-subtitle">Manage your pet parents, contact information and their registered pets.</p>
                         </div>
                         <button class="pp-btn-primary" t-on-click="openAddForm">
                             <i class="fa fa-plus me-1"/> Add Pet Parent
                         </button>
                     </div>
 
-                    <!-- KPI Summary Row -->
-                    <div class="pp-kpi-grid">
-                        <div class="pc-kpi-card" t-on-click="() => this.setFilter('all')">
-                            <div class="pc-kpi-icon"><i class="fa fa-users"/></div>
-                            <div class="pc-kpi-body">
-                                <div class="pc-kpi-val"><t t-esc="state.kpis.total_parents"/></div>
-                                <div class="pc-kpi-lbl">Total Parents</div>
+                    <!-- 4 KPI Cards (Reference-Matched) -->
+                    <div class="pp-kpi-grid-4">
+                        <div class="pp-kpi-card" t-on-click="() => this.setFilter('all')">
+                            <div class="pp-kpi-icon"><i class="fa fa-users"/></div>
+                            <div>
+                                <div class="pp-kpi-lbl">Total Pet Parents</div>
+                                <div class="pp-kpi-val"><t t-esc="state.kpis.total_parents"/></div>
+                                <span class="pp-kpi-pill">+<t t-esc="state.kpis.new_registrations"/> this month</span>
                             </div>
                         </div>
-                        <div class="pc-kpi-card" t-on-click="() => this.setFilter('active')">
-                            <div class="pc-kpi-icon"><i class="fa fa-check-circle"/></div>
-                            <div class="pc-kpi-body">
-                                <div class="pc-kpi-val"><t t-esc="state.kpis.active_parents"/></div>
-                                <div class="pc-kpi-lbl">Active Parents</div>
+                        <div class="pp-kpi-card" t-on-click="() => this.setFilter('active')">
+                            <div class="pp-kpi-icon"><i class="fa fa-user-circle-o"/></div>
+                            <div>
+                                <div class="pp-kpi-lbl">Active Parents</div>
+                                <div class="pp-kpi-val"><t t-esc="state.kpis.active_parents"/></div>
+                                <span class="pp-kpi-pill"><t t-esc="state.kpis.active_pct"/>% Active</span>
                             </div>
                         </div>
-                        <div class="pc-kpi-card" t-on-click="() => this.setFilter('new_month')">
-                            <div class="pc-kpi-icon"><i class="fa fa-user-plus"/></div>
-                            <div class="pc-kpi-body">
-                                <div class="pc-kpi-val"><t t-esc="state.kpis.new_registrations"/></div>
-                                <div class="pc-kpi-lbl">New Registrations (This Month)</div>
+                        <div class="pp-kpi-card" t-on-click="() => this.setFilter('new_month')">
+                            <div class="pp-kpi-icon"><i class="fa fa-user-plus"/></div>
+                            <div>
+                                <div class="pp-kpi-lbl">New This Month</div>
+                                <div class="pp-kpi-val"><t t-esc="state.kpis.new_registrations"/></div>
+                                <span class="pp-kpi-pill" t-if="state.kpis.new_delta_pct !== null"><t t-esc="state.kpis.new_delta_pct &gt;= 0 ? '+' : ''"/><t t-esc="state.kpis.new_delta_pct"/>% vs last month</span>
+                                <span class="pp-kpi-pill" t-else="">Live monthly count</span>
+                            </div>
+                        </div>
+                        <div class="pp-kpi-card" t-on-click="() => this.onNavClick({ id: 'pets', clientAction: 'pawcare_dashboard.pets', label: 'Pets' })">
+                            <div class="pp-kpi-icon"><i class="fa fa-paw"/></div>
+                            <div>
+                                <div class="pp-kpi-lbl">Total Registered Pets</div>
+                                <div class="pp-kpi-val"><t t-esc="state.kpis.total_pets"/></div>
+                                <span class="pp-kpi-sub">Avg. <t t-esc="state.kpis.avg_pets"/> pets/parent</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Toolbar: Search + Filters -->
-                    <div class="pc-card pp-list-card">
-                        <div class="pp-toolbar">
-                            <div class="pp-search">
-                                <i class="fa fa-search"/>
-                                <input type="text" placeholder="Search by name, phone, email, city, or ID..."
-                                       t-att-value="state.search" t-on-input="onSearchInput"/>
-                            </div>
-                            <div class="pp-filters">
-                                <button t-attf-class="#{state.filterKey === 'all' ? 'active' : ''}" t-on-click="() => this.setFilter('all')">All</button>
-                                <button t-attf-class="#{state.filterKey === 'active' ? 'active' : ''}" t-on-click="() => this.setFilter('active')">Active</button>
-                                <button t-attf-class="#{state.filterKey === 'outstanding' ? 'active' : ''}" t-on-click="() => this.setFilter('outstanding')">Pending Dues</button>
-                                <button t-attf-class="#{state.filterKey === 'new_month' ? 'active' : ''}" t-on-click="() => this.setFilter('new_month')">New This Month</button>
-                                <button t-attf-class="#{state.filterKey === 'inactive' ? 'active' : ''}" t-on-click="() => this.setFilter('inactive')">Archived</button>
+                    <!-- White Horizontal Search & Filter Toolbar -->
+                    <div class="pp-filter-bar">
+                        <div class="pp-filter-search">
+                            <i class="fa fa-search"/>
+                            <input type="text" placeholder="Search by parent name, phone or email..."
+                                   t-att-value="state.search" t-on-input="onSearchInput"/>
+                        </div>
+                        <select class="pp-filter-select" t-att-value="state.filterKey" t-on-change="onStatusChange" aria-label="Status">
+                            <option value="all">Status: All Status</option>
+                            <option value="active">Status: Active</option>
+                            <option value="inactive">Status: Inactive</option>
+                        </select>
+                        <div class="position-relative">
+                            <button type="button" class="pp-filter-select text-start d-flex align-items-center gap-2" t-on-click="() => this.state.showDatePop = !this.state.showDatePop">
+                                <i class="fa fa-calendar-o" style="color:#6B4226;"/>
+                                <span><t t-esc="(state.regDateFrom || state.regDateTo) ? ((state.regDateFrom || '...') + ' → ' + (state.regDateTo || '...')) : 'Registration Date'"/></span>
+                                <i class="fa fa-angle-down ms-1"/>
+                            </button>
+                            <div t-if="state.showDatePop" class="pp-date-pop">
+                                <label class="small fw-semibold">From</label>
+                                <input type="date" class="form-control form-control-sm mb-2" t-model="state.regDateFrom"/>
+                                <label class="small fw-semibold">To</label>
+                                <input type="date" class="form-control form-control-sm mb-2" t-model="state.regDateTo"/>
+                                <div class="d-flex gap-2 justify-content-end">
+                                    <button type="button" class="pp-btn-ghost py-1 px-2" t-on-click="() => { this.state.regDateFrom = ''; this.state.regDateTo = ''; this.applyDateFilter(); }">Reset</button>
+                                    <button type="button" class="pp-btn-primary py-1 px-2" t-on-click="applyDateFilter">Apply</button>
+                                </div>
                             </div>
                         </div>
+                        <select class="pp-filter-select" t-att-value="state.cityFilter" t-on-change="onCityChange" aria-label="City/Location">
+                            <option value="">City/Location</option>
+                            <t t-foreach="state.cities" t-as="ct" t-key="ct">
+                                <option t-att-value="ct"><t t-esc="ct"/></option>
+                            </t>
+                        </select>
+                        <button type="button" class="pp-btn-ghost ms-auto" t-on-click="clearFilters">Clear Filters</button>
+                        <button type="button" class="pp-search-go-btn" title="Search" t-on-click="() => this.loadList()"><i class="fa fa-search"/></button>
+                    </div>
 
+                    <!-- Bulk selection bar -->
+                    <div t-if="state.selectedIds.length" class="small fw-semibold mb-2 px-1" style="color:#E96A12;">
+                        <t t-esc="state.selectedIds.length"/> parent(s) selected
+                    </div>
+
+                    <!-- Reference-Matched 9-Column Data Table Card -->
+                    <div class="pp-table-card">
                         <div t-if="state.loading" class="text-center py-5">
-                            <div class="spinner-border" style="color:#F97316;" role="status"/>
+                            <div class="spinner-border" style="color:#FF861B;" role="status"/>
                         </div>
 
                         <div t-else="" class="table-responsive">
-                            <table class="pp-table">
+                            <table class="pp-table-ref">
                                 <thead>
                                     <tr>
-                                        <th class="sortable" t-on-click="() => this.toggleSort('code')">ID <i class="fa fa-sort ms-1"/></th>
-                                        <th class="sortable" t-on-click="() => this.toggleSort('name')">Parent Name <i class="fa fa-sort ms-1"/></th>
-                                        <th>Phone</th>
-                                        <th>Email</th>
-                                        <th class="sortable" t-on-click="() => this.toggleSort('city')">City <i class="fa fa-sort ms-1"/></th>
-                                        <th class="sortable text-center" t-on-click="() => this.toggleSort('pet_count')">Pets <i class="fa fa-sort ms-1"/></th>
-                                        <th class="sortable text-end" t-on-click="() => this.toggleSort('outstanding_amount')">Balance <i class="fa fa-sort ms-1"/></th>
-                                        <th class="sortable" t-on-click="() => this.toggleSort('registration_date')">Registered <i class="fa fa-sort ms-1"/></th>
+                                        <th style="width:42px;"><input type="checkbox" class="pp-chk" t-att-checked="allSelected" t-on-change="toggleSelectAll"/></th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('name')">Parent</th>
+                                        <th>Contact Information</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('city')">Location</th>
+                                        <th class="sortable" t-on-click="() => this.toggleSort('pet_count')">Registered Pets</th>
+                                        <th>Total Visits</th>
+                                        <th>Last Visit</th>
+                                        <th>Status</th>
                                         <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr t-if="!state.rows.length">
-                                        <td colspan="9" class="text-center text-muted py-4">No matching pet parents found.</td>
+                                        <td colspan="9" class="text-center text-muted py-5">No matching pet parents found.</td>
                                     </tr>
                                     <tr t-foreach="state.rows" t-as="row" t-key="row.id">
-                                        <td><span class="pp-code-pill"><t t-esc="row.code || '—'"/></span></td>
+                                        <td><input type="checkbox" class="pp-chk" t-att-checked="state.selectedIds.includes(row.id)" t-on-change="() => this.toggleSelectRow(row.id)"/></td>
                                         <td>
                                             <div class="pp-name-cell" t-on-click="() => this.openDetail(row.id)">
-                                                <div class="pp-avatar-sm">
+                                                <div class="pp-avatar-ref">
                                                     <img t-if="row.has_image" t-att-src="parentAvatarUrl(row)" alt=""/>
                                                     <span t-else=""><t t-esc="initials(row.name)"/></span>
                                                 </div>
-                                                <div>
-                                                    <strong><t t-esc="row.name"/></strong>
-                                                    <span t-if="!row.active" class="badge text-bg-secondary ms-1">Archived</span>
-                                                </div>
+                                                <strong style="color:#24212B;"><t t-esc="row.name"/></strong>
                                             </div>
                                         </td>
-                                        <td><t t-esc="row.phone || '—'"/></td>
-                                        <td><t t-esc="row.email || '—'"/></td>
-                                        <td><t t-esc="row.city || '—'"/></td>
-                                        <td class="text-center"><span class="pp-pet-badge"><i class="fa fa-paw me-1"/><t t-esc="row.pet_count"/></span></td>
-                                        <td class="text-end fw-semibold">
-                                            <span t-attf-class="#{row.outstanding_amount &gt; 0 ? 'text-danger' : 'text-success'}">
-                                                <t t-esc="formatINR(row.outstanding_amount)"/>
-                                            </span>
+                                        <td>
+                                            <div class="fw-semibold" style="color:#24212B;"><t t-esc="row.phone || '—'"/></div>
+                                            <div style="font-size:11.5px;color:#77716B;"><t t-esc="row.email || '—'"/></div>
                                         </td>
-                                        <td><t t-esc="row.registration_date || '—'"/></td>
-                                        <td class="text-end">
-                                            <div class="pp-actions">
-                                                <button title="View Details" class="pp-icon-btn" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
-                                                <button title="Edit" class="pp-icon-btn" t-on-click="() => this.openEditForm(row, 'list')"><i class="fa fa-pencil"/></button>
-                                                <button t-if="!row.active" title="Restore" class="pp-icon-btn" t-on-click="() => this.restoreParent(row)"><i class="fa fa-undo"/></button>
-                                                <button t-else="" title="Delete / Archive" class="pp-icon-btn danger" t-on-click="() => this.confirmDelete(row)"><i class="fa fa-trash-o"/></button>
+                                        <td><t t-esc="row.city || '—'"/></td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="pp-pet-stack" t-if="row.pet_previews.length">
+                                                    <t t-foreach="row.pet_previews" t-as="pt" t-key="pt.id">
+                                                        <img t-att-src="petAvatarUrl(pt)" t-att-title="pt.name" alt=""/>
+                                                    </t>
+                                                </div>
+                                                <span class="fw-semibold"><t t-esc="row.pet_count"/> <t t-esc="row.pet_count === 1 ? 'Pet' : 'Pets'"/></span>
+                                            </div>
+                                        </td>
+                                        <td><t t-esc="row.visit_count"/> Visits</td>
+                                        <td><t t-esc="row.last_visit"/></td>
+                                        <td>
+                                            <span t-if="row.active" class="pp-status-active">Active</span>
+                                            <span t-else="" class="pp-status-inactive">Inactive</span>
+                                        </td>
+                                        <td class="text-end position-relative">
+                                            <div class="pp-actions-ref">
+                                                <button type="button" title="View Details" class="pp-act-btn" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
+                                                <button type="button" title="Edit Parent" class="pp-act-btn" t-on-click="() => this.openEditForm(row, 'list')"><i class="fa fa-pencil"/></button>
+                                                <button type="button" title="More Actions" class="pp-act-btn" t-on-click="() => this.toggleRowMenu(row.id)"><i class="fa fa-ellipsis-h"/></button>
+                                            </div>
+                                            <div t-if="state.openMenuId === row.id" class="pp-row-menu">
+                                                <button type="button" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/> View Details</button>
+                                                <button type="button" t-on-click="() => this.openEditForm(row, 'list')"><i class="fa fa-pencil"/> Edit Parent</button>
+                                                <button t-if="!row.active" type="button" t-on-click="() => this.restoreParent(row)"><i class="fa fa-undo"/> Restore Parent</button>
+                                                <button t-else="" type="button" class="text-danger" t-on-click="() => { this.state.openMenuId = null; this.confirmDelete(row); }"><i class="fa fa-archive"/> Archive Parent</button>
                                             </div>
                                         </td>
                                     </tr>
@@ -146,26 +241,39 @@
                             </table>
                         </div>
 
-                        <!-- Pagination -->
-                        <div class="pp-pagination" t-if="state.pagination.total_records">
-                            <span class="small text-muted">
-                                Showing page <strong><t t-esc="state.pagination.page"/></strong> of <strong><t t-esc="state.pagination.total_pages"/></strong>
-                                (<t t-esc="state.pagination.total_records"/> total)
-                            </span>
-                            <div class="d-flex gap-2">
-                                <button class="pp-btn-ghost" t-att-disabled="state.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.pagination.page - 1)">← Previous</button>
-                                <button class="pp-btn-ghost" t-att-disabled="state.pagination.page &gt;= state.pagination.total_pages" t-on-click="() => this.goPage(state.pagination.page + 1)">Next →</button>
+                        <!-- Bottom Pagination Bar (Reference-Matched) -->
+                        <div class="pp-pagination-ref">
+                            <div class="small" style="color:#5E554F;">
+                                Showing <strong><t t-esc="rangeStart"/>–<t t-esc="rangeEnd"/></strong> of <strong><t t-esc="state.pagination.total_records"/></strong> parents
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <label class="d-flex align-items-center gap-2 small mb-0" style="color:#5E554F;">
+                                    <span>Rows per page:</span>
+                                    <select class="pp-filter-select py-1 px-2" t-att-value="state.pageSize" t-on-change="onPageSizeChange">
+                                        <option value="6">6</option>
+                                        <option value="10">10</option>
+                                        <option value="25">25</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                </label>
+                                <div class="d-flex align-items-center gap-1">
+                                    <button type="button" class="pp-pg-btn" t-att-disabled="state.pagination.page &lt;= 1" t-on-click="() => this.goPage(state.pagination.page - 1)">&lt; Previous</button>
+                                    <t t-foreach="pageNumbers" t-as="pg" t-key="pg">
+                                        <button type="button" t-attf-class="pp-pg-num #{state.pagination.page === pg ? 'active' : ''}" t-on-click="() => this.goPage(pg)"><t t-esc="pg"/></button>
+                                    </t>
+                                    <button type="button" class="pp-pg-btn" t-att-disabled="state.pagination.page &gt;= state.pagination.total_pages" t-on-click="() => this.goPage(state.pagination.page + 1)">Next &gt;</button>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Delete Confirmation Modal -->
+                    <!-- Archive / Delete Confirmation Modal -->
                     <div class="pp-modal-backdrop" t-if="state.deleteTarget">
                         <div class="pp-modal">
-                            <h5>Remove Pet Parent?</h5>
+                            <h5>Archive / Remove Pet Parent?</h5>
                             <p class="text-muted small mb-3">
-                                Are you sure you want to delete <strong><t t-esc="state.deleteTarget.name"/></strong>?
-                                <t t-if="state.deleteTarget.pet_count"> Because linked pets exist, the profile will be safely archived instead of permanently deleted.</t>
+                                Are you sure you want to archive or delete <strong><t t-esc="state.deleteTarget.name"/></strong>?
+                                <t t-if="state.deleteTarget.pet_count"> Because linked pets or records exist, the profile will be safely archived instead of permanently deleted.</t>
                             </p>
                             <div class="d-flex justify-content-end gap-2">
                                 <button class="pp-btn-ghost" t-on-click="cancelDelete">Cancel</button>

@@ -7,20 +7,20 @@ import { Component, useState, onWillStart } from "@odoo/owl";
 const IMG_BASE = "/pawcare_dashboard/static/src/img";
 
 const NAV_ITEMS = [
-    { id: "dashboard", label: "Dashboard", icon: "fa-home", clientAction: "pawcare_dashboard.main_dashboard" },
+    { id: "dashboard", label: "Dashboard", icon: "fa-th-large", clientAction: "pawcare_dashboard.main_dashboard" },
     { id: "parents", label: "Pet Parents", icon: "fa-users", active: true },
-    { id: "pets", label: "Pet Profiles", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
+    { id: "pets", label: "Pets", icon: "fa-paw", clientAction: "pawcare_dashboard.pets" },
     { id: "appointments", label: "Appointments", icon: "fa-calendar", clientAction: "pawcare_dashboard.appointments" },
-    { id: "consultations", label: "Veterinary & Consultation", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
-    { id: "vaccinations", label: "Vaccination Management", icon: "fa-medkit", clientAction: "pawcare_dashboard.vaccinations" },
-    { id: "grooming", label: "Grooming Management", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
-    { id: "boarding", label: "Boarding & Kennels", icon: "fa-bed", clientAction: "pawcare_dashboard.boarding" },
-    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-shopping-bag", clientAction: "pawcare_dashboard.pharmacy" },
-    { id: "memberships", label: "Packages & Memberships", icon: "fa-id-card-o", clientAction: "pawcare_dashboard.memberships" },
+    { id: "consultations", label: "Consultations", icon: "fa-stethoscope", clientAction: "pawcare_dashboard.vet_consultation" },
+    { id: "vaccinations", label: "Vaccinations", icon: "fa-eyedropper", clientAction: "pawcare_dashboard.vaccinations" },
+    { id: "grooming", label: "Grooming", icon: "fa-scissors", clientAction: "pawcare_dashboard.grooming" },
+    { id: "boarding", label: "Boarding & Kennels", icon: "fa-home", clientAction: "pawcare_dashboard.boarding" },
+    { id: "pharmacy", label: "Pharmacy & Inventory", icon: "fa-medkit", clientAction: "pawcare_dashboard.pharmacy" },
+    { id: "memberships", label: "Packages & Memberships", icon: "fa-briefcase", clientAction: "pawcare_dashboard.memberships" },
     { id: "billing", label: "Billing & Payments", icon: "fa-credit-card", clientAction: "pawcare_dashboard.billing" },
-    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-comments", clientAction: "pawcare_dashboard.crm_enquiries" },
+    { id: "enquiries", label: "CRM & Enquiries", icon: "fa-file-text-o", clientAction: "pawcare_dashboard.crm_enquiries" },
     { id: "reports", label: "Reports & Analytics", icon: "fa-bar-chart", clientAction: "pawcare_dashboard.reports" },
-    { id: "staff", label: "Staff Management", icon: "fa-user-md", model: "pawcare.staff" },
+    { id: "staff", label: "Staff Management", icon: "fa-users", model: "pawcare.staff" },
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
@@ -62,12 +62,24 @@ export class PawcarePetParents extends Component {
 
             // Page 1: List
             search: "",
+            globalSearch: "",
             filterKey: "all",
+            cityFilter: "",
+            regDateFrom: "",
+            regDateTo: "",
+            showDatePop: false,
+            cities: [],
             sortBy: "name",
             sortDir: "asc",
             currentPage: 1,
             pageSize: 10,
-            kpis: { total_parents: 0, active_parents: 0, new_registrations: 0 },
+            selectedIds: [],
+            openMenuId: null,
+            mobileMenuOpen: false,
+            todayLabel: "",
+            unreadAlerts: 0,
+            user: { id: null, full_name: "Clinic Manager", role_label: "Clinic Manager" },
+            kpis: { total_parents: 0, active_parents: 0, active_pct: 0, new_registrations: 0, new_delta_pct: null, total_pets: 0, avg_pets: 0 },
             rows: [],
             pagination: { page: 1, page_size: 10, total_records: 0, total_pages: 1 },
             deleteTarget: null,
@@ -145,6 +157,7 @@ export class PawcarePetParents extends Component {
     async loadList() {
         this.state.loading = true;
         this.state.errorMessage = "";
+        this.state.openMenuId = null;
         try {
             const res = await this.orm.call("pawcare.parents.service", "get_parents_list", [
                 this.state.search,
@@ -153,15 +166,109 @@ export class PawcarePetParents extends Component {
                 this.state.sortDir,
                 this.state.currentPage,
                 this.state.pageSize,
+                this.state.cityFilter,
+                this.state.regDateFrom,
+                this.state.regDateTo,
             ]);
             this.state.kpis = res.kpis;
             this.state.rows = res.rows;
+            this.state.cities = res.cities || [];
+            this.state.todayLabel = res.today_label || "";
+            this.state.unreadAlerts = res.unread_alerts || 0;
+            if (res.user) this.state.user = res.user;
             this.state.pagination = res.pagination;
             this.state.currentPage = res.pagination.page;
+            this.state.selectedIds = [];
         } catch (err) {
             this.state.errorMessage = err?.data?.message || err?.message || "Unable to load pet parents.";
         } finally {
             this.state.loading = false;
+        }
+    }
+
+    get rangeStart() {
+        if (!this.state.pagination.total_records) return 0;
+        return (this.state.pagination.page - 1) * this.state.pagination.page_size + 1;
+    }
+
+    get rangeEnd() {
+        return Math.min(this.state.pagination.page * this.state.pagination.page_size, this.state.pagination.total_records);
+    }
+
+    get pageNumbers() {
+        const cur = this.state.pagination.page || 1;
+        const total = this.state.pagination.total_pages || 1;
+        if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+        const pages = [1];
+        for (let p = Math.max(2, cur - 1); p <= Math.min(total - 1, cur + 1); p++) pages.push(p);
+        if (total > 1) pages.push(total);
+        return [...new Set(pages)];
+    }
+
+    get allSelected() {
+        return this.state.rows.length > 0 && this.state.selectedIds.length === this.state.rows.length;
+    }
+
+    toggleSelectAll() {
+        if (this.allSelected) {
+            this.state.selectedIds = [];
+        } else {
+            this.state.selectedIds = this.state.rows.map((r) => r.id);
+        }
+    }
+
+    toggleSelectRow(id) {
+        if (this.state.selectedIds.includes(id)) {
+            this.state.selectedIds = this.state.selectedIds.filter((x) => x !== id);
+        } else {
+            this.state.selectedIds = [...this.state.selectedIds, id];
+        }
+    }
+
+    toggleRowMenu(id) {
+        this.state.openMenuId = this.state.openMenuId === id ? null : id;
+    }
+
+    async onStatusChange(ev) {
+        this.state.filterKey = ev.target.value;
+        this.state.currentPage = 1;
+        await this.loadList();
+    }
+
+    async onCityChange(ev) {
+        this.state.cityFilter = ev.target.value;
+        this.state.currentPage = 1;
+        await this.loadList();
+    }
+
+    async onPageSizeChange(ev) {
+        this.state.pageSize = Number(ev.target.value || 10);
+        this.state.currentPage = 1;
+        await this.loadList();
+    }
+
+    async applyDateFilter() {
+        this.state.showDatePop = false;
+        this.state.currentPage = 1;
+        await this.loadList();
+    }
+
+    async clearFilters() {
+        this.state.search = "";
+        this.state.filterKey = "all";
+        this.state.cityFilter = "";
+        this.state.regDateFrom = "";
+        this.state.regDateTo = "";
+        this.state.showDatePop = false;
+        this.state.currentPage = 1;
+        await this.loadList();
+    }
+
+    onGlobalSearchEnter(ev) {
+        if (ev.key === "Enter") {
+            this.state.search = this.state.globalSearch;
+            this.state.currentPage = 1;
+            this.loadList();
         }
     }
 
