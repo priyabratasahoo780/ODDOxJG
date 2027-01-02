@@ -180,12 +180,37 @@ $pc-kennel-green: #4ADE80;
         text-align: center;
 
         img {
-            width: 186px;
+            width: 172px;
             height: auto;
             border-radius: 0;
             display: block;
-            margin: 0 auto;
+            margin: 0 auto 8px;
             mix-blend-mode: normal;
+        }
+
+        .pc-sidebar-logout-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: calc(100% - 12px);
+            padding: 8px 14px;
+            margin: 0 auto 4px;
+            border-radius: 12px;
+            border: 1px solid #F0CFAF;
+            background: #FFF7EE;
+            color: #9A3412;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: all 0.16s ease;
+
+            &:hover {
+                background: #FF861B;
+                border-color: #FF861B;
+                color: #FFFFFF;
+                box-shadow: 0 6px 14px -8px rgba(233, 106, 18, 0.55);
+            }
         }
 
         .pc-tagline {
