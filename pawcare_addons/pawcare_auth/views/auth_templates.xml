@@ -9,7 +9,7 @@
                 <div class="pauth-shell">
                     <!-- Left Visual Panel -->
                     <section class="pauth-left">
-                        <div class="pauth-brand">
+                        <div class="pauth-brand pauth-left-top">
                             <div class="pauth-logo"><i class="fa fa-paw"/></div>
                             <div>
                                 <div class="pauth-brand-name">PawCare</div>
@@ -17,9 +17,7 @@
                             </div>
                         </div>
 
-                        <img src="/pawcare_auth/static/src/img/auth_ghibli_pets_care.jpg" alt="Caring Veterinarian with Happy Dog and Cat" class="pauth-hero-img" onerror="this.style.display='none';"/>
-
-                        <div>
+                        <div class="pauth-left-bottom">
                             <h1 class="pauth-left-title">Welcome Back to PawCare</h1>
                             <p class="pauth-left-sub">Your smarter workspace for complete pet care</p>
                             <div class="pauth-tagline"><i class="fa fa-heart"/> Complete Pet Care. One Smart Platform.</div>
@@ -212,7 +210,7 @@
                 <div class="pauth-shell">
                     <!-- Left Visual Panel -->
                     <section class="pauth-left">
-                        <div class="pauth-brand">
+                        <div class="pauth-brand pauth-left-top">
                             <div class="pauth-logo"><i class="fa fa-paw"/></div>
                             <div>
                                 <div class="pauth-brand-name">PawCare</div>
@@ -220,9 +218,7 @@
                             </div>
                         </div>
 
-                        <img src="/pawcare_auth/static/src/img/auth_ghibli_pets_care.jpg" alt="Join PawCare — Caring Veterinarian with Dog and Cat" class="pauth-hero-img" onerror="this.style.display='none';"/>
-
-                        <div>
+                        <div class="pauth-left-bottom">
                             <h1 class="pauth-left-title">Join the PawCare Family!</h1>
                             <p class="pauth-left-sub">Create your account and give your pets the care they deserve.</p>
                             <div class="pauth-highlights">

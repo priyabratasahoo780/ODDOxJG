@@ -1,23 +1,25 @@
 /* PawCare Split-Screen Login & Sign Up — Warm Peach / Orange Theme */
 .pauth-page {
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background-color: #FFF0DF;
     background-image: linear-gradient(rgba(255, 240, 223, 0.12), rgba(255, 231, 208, 0.18)), url('/pawcare_auth/static/src/img/auth_bg_peach.jpg');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    background-attachment: fixed;
     color: #24212B;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 28px 24px;
+    padding: 18px 24px;
     font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 .pauth-shell {
     width: 100%;
     max-width: 1040px;
+    height: 100%;
+    max-height: 700px;
     background: #FFFFFF;
     border: 1px solid rgba(245, 220, 197, 0.92);
     border-radius: 28px;
@@ -28,13 +30,36 @@
 }
 
 .pauth-left {
-    background: linear-gradient(160deg, #FFE7D0 0%, #FFD6AD 55%, #FFB76B 100%);
-    padding: 40px 36px;
+    background-color: #FFE7D0;
+    background-image:
+        linear-gradient(180deg, rgba(255, 244, 232, 0.88) 0%, rgba(255, 235, 214, 0.18) 32%, rgba(255, 228, 200, 0.22) 56%, rgba(255, 244, 232, 0.92) 86%, rgba(255, 244, 232, 0.97) 100%),
+        url('/pawcare_auth/static/src/img/auth_ghibli_pets_care.jpg');
+    background-size: cover;
+    background-position: center 30%;
+    background-repeat: no-repeat;
+    padding: 28px 32px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 24px;
+    gap: 16px;
     position: relative;
+    overflow: hidden;
+}
+
+.pauth-left-top,
+.pauth-left-bottom {
+    position: relative;
+    z-index: 2;
+}
+
+.pauth-left-bottom {
+    background: rgba(255, 247, 238, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: 18px;
+    padding: 16px 18px;
+    box-shadow: 0 8px 24px rgba(36, 33, 43, 0.08);
 }
 
 .pauth-brand {
@@ -86,25 +111,25 @@
 
 .pauth-left-title {
     font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-    font-size: 40px;
-    font-weight: 500;
+    font-size: 34px;
+    font-weight: 600;
     color: #24212B;
-    margin: 0 0 10px;
-    line-height: 1.08;
+    margin: 0 0 6px;
+    line-height: 1.06;
     letter-spacing: -0.02em;
 }
 
 .pauth-left-sub {
-    font-size: 14px;
-    color: #4D4640;
-    margin: 0 0 14px;
+    font-size: 13px;
+    color: #3F3832;
+    margin: 0 0 10px;
 }
 
 .pauth-highlights {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    font-size: 13px;
+    gap: 5px;
+    font-size: 12.5px;
     font-weight: 600;
     color: #24212B;
 }
@@ -124,27 +149,29 @@
 }
 
 .pauth-right {
-    padding: 40px 38px;
+    padding: 22px 34px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     background: #FFFFFF;
+    overflow-y: auto;
+    height: 100%;
 }
 
 .pauth-title {
     font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-    font-size: 38px;
+    font-size: 34px;
     font-weight: 500;
     color: #24212B;
-    margin: 0 0 6px;
-    line-height: 1.1;
+    margin: 0 0 4px;
+    line-height: 1.08;
     letter-spacing: -0.02em;
 }
 
 .pauth-subtitle {
-    font-size: 13px;
+    font-size: 12.5px;
     color: #77716B;
-    margin: 0 0 22px;
+    margin: 0 0 12px;
 }
 
 .pauth-label {
@@ -163,9 +190,9 @@
     width: 100%;
     border: 1.5px solid #F5DCC5;
     background: #FFFBF7;
-    border-radius: 12px;
-    padding: 11px 14px;
-    font-size: 14px;
+    border-radius: 11px;
+    padding: 8px 12px;
+    font-size: 13.5px;
     color: #24212B;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 
@@ -297,16 +324,23 @@
 }
 
 @media (max-width: 860px) {
+    .pauth-page {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+    }
     .pauth-shell {
         grid-template-columns: 1fr;
+        height: auto;
+        max-height: none;
     }
     .pauth-left {
         padding: 28px 24px;
-    }
-    .pauth-hero-img {
-        height: 180px;
+        min-height: 320px;
     }
     .pauth-right {
-        padding: 28px 24px;
+        padding: 24px 22px;
+        height: auto;
+        overflow-y: visible;
     }
 }
