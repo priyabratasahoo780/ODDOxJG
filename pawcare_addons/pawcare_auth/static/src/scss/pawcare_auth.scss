@@ -232,6 +232,15 @@
     margin-top: 14px;
 }
 
+.pauth-hp {
+    position: absolute;
+    left: -10000px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
 @media (max-width: 860px) {
     .pauth-shell {
         grid-template-columns: 1fr;

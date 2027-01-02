@@ -32,7 +32,7 @@
                         <div t-if="success" class="alert alert-success rounded-3 small py-2 mb-3" role="status"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
 
                         <!-- LOGIN MODE -->
-                        <div t-if="mode == 'login'" id="pauthLoginBox">
+                        <div t-attf-class="#{mode == 'login' ? '' : 'd-none'}" id="pauthLoginBox">
                             <h2 class="pauth-title">Welcome Back</h2>
                             <p class="pauth-subtitle">Sign in to access your authorized PawCare workspace</p>
                             <form action="/pawcare/login" method="post" class="pauth-form">
@@ -41,13 +41,13 @@
 
                                 <div class="mb-3">
                                     <label class="pauth-label" for="loginEmail">Email or Username</label>
-                                    <input id="loginEmail" name="login" type="text" class="pauth-input" placeholder="you@example.com" required="required" autocomplete="username" t-att-value="login_val"/>
+                                    <input id="loginEmail" name="login" type="text" class="pauth-input" placeholder="you@example.com" required="required" maxlength="120" autocomplete="username" t-att-value="login_val"/>
                                 </div>
 
                                 <div class="mb-3">
                                     <label class="pauth-label" for="loginPassword">Password</label>
                                     <div class="pauth-input-wrap">
-                                        <input id="loginPassword" name="password" type="password" class="pauth-input" style="padding-right:42px;" placeholder="Enter your password" required="required" autocomplete="current-password"/>
+                                        <input id="loginPassword" name="password" type="password" class="pauth-input" style="padding-right:42px;" placeholder="Enter your password" required="required" maxlength="128" autocomplete="current-password"/>
                                         <button type="button" class="pauth-eye-btn" aria-label="Toggle password visibility" data-toggle-target="loginPassword"><i class="fa fa-eye"/></button>
                                     </div>
                                 </div>
@@ -56,7 +56,7 @@
                                     <label class="d-flex align-items-center gap-2 mb-0">
                                         <input type="checkbox" name="remember_me" value="1"/><span>Remember Me</span>
                                     </label>
-                                    <button type="button" class="btn btn-link p-0 pauth-link small" onclick="document.getElementById('pauthLoginBox').classList.add('d-none');document.getElementById('pauthForgotBox').classList.remove('d-none');">Forgot Password?</button>
+                                    <button type="button" class="btn btn-link p-0 pauth-link small" data-show-panel="pauthForgotBox">Forgot Password?</button>
                                 </div>
 
                                 <button type="submit" class="pauth-btn-primary">Login to PawCare</button>
@@ -65,6 +65,9 @@
                             <div class="pauth-secure-note"><i class="fa fa-lock"/> Protected by Odoo 19 encrypted session &amp; CSRF security</div>
                             <div class="text-center small mt-3">
                                 New pet parent? <a href="/pawcare/signup" class="pauth-link">Create an Account</a>
+                            </div>
+                            <div class="text-center small mt-1">
+                                <button type="button" class="btn btn-link p-0 pauth-link small" data-show-panel="pauthResendBox">Resend verification email</button>
                             </div>
                         </div>
 
@@ -76,32 +79,52 @@
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <div class="mb-3">
                                     <label class="pauth-label" for="forgotEmail">Registered Email</label>
-                                    <input id="forgotEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required"/>
+                                    <input id="forgotEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required" maxlength="120"/>
                                 </div>
                                 <button type="submit" class="pauth-btn-primary mb-3">Send Reset Link</button>
                                 <div class="text-center small">
-                                    <button type="button" class="btn btn-link p-0 pauth-link small" onclick="document.getElementById('pauthForgotBox').classList.add('d-none');document.getElementById('pauthLoginBox').classList.remove('d-none');">← Back to Login</button>
+                                    <button type="button" class="btn btn-link p-0 pauth-link small" data-show-panel="pauthLoginBox">← Back to Login</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- INLINE RESEND EMAIL VERIFICATION PANEL (no extra page!) -->
+                        <div t-attf-class="#{mode == 'resend' ? '' : 'd-none'}" id="pauthResendBox">
+                            <h2 class="pauth-title">Resend Verification</h2>
+                            <p class="pauth-subtitle">Enter your Pet Parent email to receive a new verification link.</p>
+                            <form action="/pawcare/resend-verification" method="post" class="pauth-form">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <div class="mb-3">
+                                    <label class="pauth-label" for="resendEmail">Registered Email</label>
+                                    <input id="resendEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required" maxlength="120"/>
+                                </div>
+                                <button type="submit" class="pauth-btn-primary mb-3">Send Verification Link</button>
+                                <div class="text-center small">
+                                    <button type="button" class="btn btn-link p-0 pauth-link small" data-show-panel="pauthLoginBox">← Back to Login</button>
                                 </div>
                             </form>
                         </div>
 
                         <!-- INLINE PASSWORD RESET TOKEN CONFIRMATION PANEL -->
-                        <div t-if="mode == 'reset'">
+                        <div t-if="mode == 'reset'" id="pauthResetBox">
                             <h2 class="pauth-title">Set New Password</h2>
-                            <p class="pauth-subtitle">Choose a strong password (8+ chars, uppercase, lowercase &amp; number).</p>
+                            <p class="pauth-subtitle">Choose a strong password (8–128 chars, uppercase, lowercase &amp; number).</p>
                             <form action="/pawcare/reset-password" method="post" class="pauth-form">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <input type="hidden" name="token" t-att-value="reset_token"/>
                                 <div class="mb-3">
                                     <label class="pauth-label" for="resetPw">New Password</label>
                                     <div class="pauth-input-wrap">
-                                        <input id="resetPw" name="password" type="password" class="pauth-input" required="required"/>
-                                        <button type="button" class="pauth-eye-btn" data-toggle-target="resetPw"><i class="fa fa-eye"/></button>
+                                        <input id="resetPw" name="password" type="password" class="pauth-input" style="padding-right:42px;" required="required" maxlength="128" autocomplete="new-password"/>
+                                        <button type="button" class="pauth-eye-btn" aria-label="Toggle password visibility" data-toggle-target="resetPw"><i class="fa fa-eye"/></button>
                                     </div>
                                 </div>
                                 <div class="mb-3">
                                     <label class="pauth-label" for="resetPw2">Confirm New Password</label>
-                                    <input id="resetPw2" name="confirm_password" type="password" class="pauth-input" required="required"/>
+                                    <div class="pauth-input-wrap">
+                                        <input id="resetPw2" name="confirm_password" type="password" class="pauth-input" style="padding-right:42px;" required="required" maxlength="128" autocomplete="new-password"/>
+                                        <button type="button" class="pauth-eye-btn" aria-label="Toggle confirm password visibility" data-toggle-target="resetPw2"><i class="fa fa-eye"/></button>
+                                    </div>
                                 </div>
                                 <button type="submit" class="pauth-btn-primary">Update Password</button>
                             </form>
@@ -110,13 +133,29 @@
                 </div>
             </div>
             <script type="text/javascript">
+                if (document.getElementById('pauthResetBox') &amp;&amp; window.history &amp;&amp; window.history.replaceState) {
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                }
+                document.querySelectorAll('[data-show-panel]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var targetId = btn.getAttribute('data-show-panel');
+                        ['pauthLoginBox', 'pauthForgotBox', 'pauthResendBox'].forEach(function (id) {
+                            var el = document.getElementById(id);
+                            if (el) el.classList.toggle('d-none', id !== targetId);
+                        });
+                    });
+                });
                 document.querySelectorAll('[data-toggle-target]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         var inp = document.getElementById(btn.getAttribute('data-toggle-target'));
+                        var icon = btn.querySelector('i');
                         if (!inp) return;
                         var isPw = inp.type === 'password';
                         inp.type = isPw ? 'text' : 'password';
-                        btn.innerHTML = isPw ? '&lt;i class="fa fa-eye-slash"/&gt;' : '&lt;i class="fa fa-eye"/&gt;';
+                        if (icon) {
+                            icon.classList.toggle('fa-eye', !isPw);
+                            icon.classList.toggle('fa-eye-slash', isPw);
+                        }
                     });
                 });
                 document.querySelectorAll('.pauth-form').forEach(function (form) {
@@ -172,39 +211,47 @@
 
                         <form action="/pawcare/signup" method="post" class="pauth-form" id="pauthSignupForm">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <!-- Anti-bot honeypot field (hidden from real users) -->
+                            <div class="pauth-hp" aria-hidden="true">
+                                <label for="suWebsiteUrl">Leave this field blank</label>
+                                <input id="suWebsiteUrl" name="website_url" type="text" tabindex="-1" autocomplete="off"/>
+                            </div>
                             <div class="row g-2 mb-2">
                                 <div class="col-md-6">
                                     <label class="pauth-label" for="suName">Full Name *</label>
-                                    <input id="suName" name="full_name" type="text" class="pauth-input" required="required" t-att-value="form.get('full_name', '')"/>
+                                    <input id="suName" name="full_name" type="text" class="pauth-input" required="required" maxlength="120" autocomplete="name" t-att-value="form.get('full_name', '')"/>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="pauth-label" for="suMobile">Mobile Number *</label>
-                                    <input id="suMobile" name="mobile" type="tel" class="pauth-input" placeholder="+91 9876543210" required="required" t-att-value="form.get('mobile', '')"/>
+                                    <input id="suMobile" name="mobile" type="tel" class="pauth-input" placeholder="+91 9876543210" required="required" maxlength="24" autocomplete="tel" t-att-value="form.get('mobile', '')"/>
                                 </div>
                             </div>
                             <div class="mb-2">
                                 <label class="pauth-label" for="suEmail">Email Address *</label>
-                                <input id="suEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required" t-att-value="form.get('email', '')"/>
+                                <input id="suEmail" name="email" type="email" class="pauth-input" placeholder="you@example.com" required="required" maxlength="120" autocomplete="email" t-att-value="form.get('email', '')"/>
                             </div>
                             <div class="row g-2 mb-2">
                                 <div class="col-md-6">
                                     <label class="pauth-label" for="suPassword">Password *</label>
                                     <div class="pauth-input-wrap">
-                                        <input id="suPassword" name="password" type="password" class="pauth-input" style="padding-right:38px;" required="required"/>
-                                        <button type="button" class="pauth-eye-btn" data-toggle-target="suPassword"><i class="fa fa-eye"/></button>
+                                        <input id="suPassword" name="password" type="password" class="pauth-input" style="padding-right:38px;" required="required" maxlength="128" autocomplete="new-password"/>
+                                        <button type="button" class="pauth-eye-btn" aria-label="Toggle password visibility" data-toggle-target="suPassword"><i class="fa fa-eye"/></button>
                                     </div>
                                     <div class="pauth-strength-bar"><div class="pauth-strength-fill" id="suStrengthFill"/></div>
-                                    <div class="small" id="suStrengthLbl" style="color:#77716B;font-size:11px;">8+ chars, upper, lower &amp; number</div>
+                                    <div class="small" id="suStrengthLbl" style="color:#77716B;font-size:11px;">8–128 chars, upper, lower &amp; number</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="pauth-label" for="suConfirm">Confirm Password *</label>
-                                    <input id="suConfirm" name="confirm_password" type="password" class="pauth-input" required="required"/>
+                                    <div class="pauth-input-wrap">
+                                        <input id="suConfirm" name="confirm_password" type="password" class="pauth-input" style="padding-right:38px;" required="required" maxlength="128" autocomplete="new-password"/>
+                                        <button type="button" class="pauth-eye-btn" aria-label="Toggle confirm password visibility" data-toggle-target="suConfirm"><i class="fa fa-eye"/></button>
+                                    </div>
                                     <div class="small" id="suMatchLbl" style="font-size:11px;"/>
                                 </div>
                             </div>
                             <div class="mb-2">
                                 <label class="pauth-label" for="suAddr">Address (Optional)</label>
-                                <input id="suAddr" name="address" type="text" class="pauth-input" t-att-value="form.get('address', '')"/>
+                                <input id="suAddr" name="address" type="text" class="pauth-input" maxlength="250" autocomplete="street-address" t-att-value="form.get('address', '')"/>
                             </div>
                             <label class="d-flex align-items-center gap-2 small mb-3">
                                 <input type="checkbox" name="terms" value="1" required="required"/>
@@ -222,10 +269,14 @@
                 document.querySelectorAll('[data-toggle-target]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         var inp = document.getElementById(btn.getAttribute('data-toggle-target'));
+                        var icon = btn.querySelector('i');
                         if (!inp) return;
                         var isPw = inp.type === 'password';
                         inp.type = isPw ? 'text' : 'password';
-                        btn.innerHTML = isPw ? '&lt;i class="fa fa-eye-slash"/&gt;' : '&lt;i class="fa fa-eye"/&gt;';
+                        if (icon) {
+                            icon.classList.toggle('fa-eye', !isPw);
+                            icon.classList.toggle('fa-eye-slash', isPw);
+                        }
                     });
                 });
                 var pw = document.getElementById('suPassword');
@@ -252,6 +303,16 @@
                         if (!pw2.value) { matchLbl.textContent = ''; return; }
                         matchLbl.textContent = pw.value === pw2.value ? 'Passwords match' : 'Passwords do not match';
                         matchLbl.style.color = pw.value === pw2.value ? '#1F7A3E' : '#B42318';
+                    });
+                }
+                var suForm = document.getElementById('pauthSignupForm');
+                if (suForm) {
+                    suForm.addEventListener('submit', function () {
+                        var submitBtn = suForm.querySelector('button[type="submit"]');
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.textContent = 'Creating Account...';
+                        }
                     });
                 }
             </script>
