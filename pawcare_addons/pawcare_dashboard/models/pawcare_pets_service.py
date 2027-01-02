@@ -2,12 +2,53 @@
 import base64
 from datetime import date, timedelta
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import ValidationError, UserError, AccessError
+
+
+def _is_valid_image_bytes(raw):
+    if raw.startswith(b'\xff\xd8\xff'):  # JPEG
+        return True
+    if raw.startswith(b'\x89PNG\r\n\x1a\n'):  # PNG
+        return True
+    if raw.startswith((b'GIF87a', b'GIF89a')):  # GIF
+        return True
+    if len(raw) >= 12 and raw[:4] == b'RIFF' and raw[8:12] == b'WEBP':  # WebP
+        return True
+    return False
 
 
 class PawcarePetsService(models.AbstractModel):
     _name = 'pawcare.pets.service'
     _description = 'PawCare Pet Profiles 3-Page ORM Service'
+
+    def _check_internal_access(self):
+        user = self.env.user
+        if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')) or (not user.has_group('base.group_user') and not self.env.su):
+            raise AccessError(_('Only authorized internal PawCare staff can access pet profiles.'))
+
+    def _check_write_access(self):
+        self._check_internal_access()
+        user = self.env.user
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+        ):
+            raise AccessError(_('Only Front Desk, Veterinarians, or Clinic Managers can create, edit, or archive pet profiles.'))
+
+    def _can_view_medical(self):
+        user = self.env.user
+        return (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+        )
+
+    def _can_view_prescriptions(self):
+        return self._can_view_medical() or self.env.user.has_group('pawcare_core.group_pawcare_pharmacy')
 
     def _serialize_pet_row(self, pet):
         return {
@@ -66,6 +107,7 @@ class PawcarePetsService(models.AbstractModel):
         page=1,
         page_size=10,
     ):
+        self._check_internal_access()
         Pet = self.env['pawcare.pet'].with_context(active_test=False)
 
         # Live KPI counts across active pets
@@ -142,6 +184,7 @@ class PawcarePetsService(models.AbstractModel):
         start = (page - 1) * page_size
 
         return {
+            'user_label': self.env.user.name or 'Clinic Staff',
             'kpis': kpis,
             'breeds': breeds,
             'rows': rows[start:start + page_size],
@@ -156,6 +199,7 @@ class PawcarePetsService(models.AbstractModel):
 
     @api.model
     def get_parent_options(self, search=''):
+        self._check_internal_access()
         domain = [('is_pet_parent', '=', True)]
         q = (search or '').strip()
         if q:
@@ -178,7 +222,8 @@ class PawcarePetsService(models.AbstractModel):
 
     @api.model
     def check_microchip_duplicate(self, microchip, exclude_id=False):
-        chip = (microchip or '').strip()
+        self._check_internal_access()
+        chip = (microchip or '').strip().upper()
         if not chip:
             return {'duplicate': False}
         domain = [('microchip_number', '=ilike', chip)]
@@ -195,18 +240,19 @@ class PawcarePetsService(models.AbstractModel):
 
     @api.model
     def save_pet(self, vals, pet_id=False):
+        self._check_write_access()
         name = (vals.get('name') or '').strip()
         species = vals.get('species') or ''
         partner_id = int(vals.get('partner_id') or 0)
-        chip = (vals.get('microchip_number') or '').strip()
+        chip = (vals.get('microchip_number') or '').strip().upper()
         today = date.today()
 
         if not name:
             raise ValidationError(_('Pet name is required.'))
         if species not in ('dog', 'cat', 'bird', 'rabbit', 'other'):
             raise ValidationError(_('Please select a valid species.'))
-        if not partner_id:
-            raise ValidationError(_('Please select a Pet Parent.'))
+        if not partner_id or not self.env['res.partner'].browse(partner_id).exists():
+            raise ValidationError(_('Please select a valid existing Pet Parent.'))
 
         raw_weight = vals.get('weight')
         weight = 0.0
@@ -263,13 +309,15 @@ class PawcarePetsService(models.AbstractModel):
             img_data = vals['image_1920']
             if ',' in img_data:
                 img_data = img_data.split(',', 1)[1]
-            # Server-side sanity check: valid base64 & max ~5MB
+            # Server-side sanity check: valid base64, magic bytes & max ~5MB
             try:
                 raw = base64.b64decode(img_data)
             except Exception:
                 raise ValidationError(_('Uploaded pet photo is not a valid image file.'))
             if len(raw) > 5 * 1024 * 1024:
                 raise ValidationError(_('Pet photo must be smaller than 5 MB.'))
+            if not _is_valid_image_bytes(raw):
+                raise ValidationError(_('Only JPEG, PNG, GIF, or WebP images are allowed.'))
             clean_vals['image_1920'] = img_data
         elif vals.get('clear_image'):
             clean_vals['image_1920'] = False
@@ -287,6 +335,7 @@ class PawcarePetsService(models.AbstractModel):
 
     @api.model
     def toggle_archive_pet(self, pet_id):
+        self._check_write_access()
         pet = self.env['pawcare.pet'].with_context(active_test=False).browse(int(pet_id)).exists()
         if not pet:
             raise UserError(_('Pet record not found.'))
@@ -300,6 +349,9 @@ class PawcarePetsService(models.AbstractModel):
 
     @api.model
     def get_pet_detail(self, pet_id):
+        self._check_internal_access()
+        can_med = self._can_view_medical()
+        can_rx = self._can_view_prescriptions()
         pet = self.env['pawcare.pet'].with_context(active_test=False).browse(int(pet_id)).exists()
         if not pet:
             raise UserError(_('Pet record not found.'))
@@ -319,7 +371,7 @@ class PawcarePetsService(models.AbstractModel):
             'treatment_plan': c.treatment_plan or '',
             'follow_up_date': str(c.follow_up_date) if c.follow_up_date else '',
             'state': c.state,
-        } for c in self.env['pawcare.consultation'].search([('pet_id', '=', pet.id)], order='consultation_date desc')]
+        } for c in self.env['pawcare.consultation'].search([('pet_id', '=', pet.id)], order='consultation_date desc')] if can_med else []
 
         vaccinations = []
         reminders = []
@@ -373,7 +425,7 @@ class PawcarePetsService(models.AbstractModel):
                 'duration': line.duration,
                 'instructions': line.instructions or '',
             } for line in rx.line_ids],
-        } for rx in self.env['pawcare.prescription'].search([('pet_id', '=', pet.id)], order='prescription_date desc')]
+        } for rx in self.env['pawcare.prescription'].search([('pet_id', '=', pet.id)], order='prescription_date desc')] if can_rx else []
 
         groomings = [{
             'id': g.id,
@@ -389,6 +441,8 @@ class PawcarePetsService(models.AbstractModel):
         } for g in self.env['pawcare.grooming'].search([('pet_id', '=', pet.id)], order='scheduled_datetime desc')]
 
         return {
+            'can_view_medical': can_med,
+            'can_view_prescriptions': can_rx,
             'pet': self._serialize_pet_row(pet),
             'reminders': reminders,
             'consultations': consultations,

@@ -231,6 +231,7 @@ export class PawcarePets extends Component {
             ]);
             this.state.kpis = res.kpis;
             this.state.breeds = res.breeds;
+            if (res.user_label) this.state.userLabel = res.user_label;
             this.state.rows = res.rows;
             this.state.exportRows = res.export_rows;
             this.state.pagination = res.pagination;
@@ -297,7 +298,11 @@ export class PawcarePets extends Component {
             return;
         }
         const headers = ["Pet ID", "Pet Name", "Species", "Breed", "Gender", "Age", "Weight (kg)", "Microchip", "Pet Parent", "Phone", "Last Visit", "Health Status", "Vaccination Status"];
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const esc = (v) => {
+            let s = String(v ?? "");
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
         const lines = [headers.join(",")];
         for (const r of rows) {
             lines.push([

@@ -28,6 +28,11 @@
 
             <!-- Main Workspace -->
             <main class="o_pc_main">
+                <div t-if="state.errorMessage" class="alert alert-danger rounded-3 d-flex justify-content-between align-items-center mb-3" role="alert">
+                    <span><i class="fa fa-exclamation-circle me-2"/><t t-esc="state.errorMessage"/></span>
+                    <button class="btn btn-sm btn-outline-danger" t-on-click="backToList">Reload</button>
+                </div>
+
                 <!-- ==================== PAGE 1: PET PARENTS LIST ==================== -->
                 <t t-if="state.page === 'list'">
                     <div class="pp-header">
@@ -133,7 +138,8 @@
                                             <div class="pp-actions">
                                                 <button title="View Details" class="pp-icon-btn" t-on-click="() => this.openDetail(row.id)"><i class="fa fa-eye"/></button>
                                                 <button title="Edit" class="pp-icon-btn" t-on-click="() => this.openEditForm(row, 'list')"><i class="fa fa-pencil"/></button>
-                                                <button title="Delete / Archive" class="pp-icon-btn danger" t-on-click="() => this.confirmDelete(row)"><i class="fa fa-trash-o"/></button>
+                                                <button t-if="!row.active" title="Restore" class="pp-icon-btn" t-on-click="() => this.restoreParent(row)"><i class="fa fa-undo"/></button>
+                                                <button t-else="" title="Delete / Archive" class="pp-icon-btn danger" t-on-click="() => this.confirmDelete(row)"><i class="fa fa-trash-o"/></button>
                                             </div>
                                         </td>
                                     </tr>
@@ -396,7 +402,7 @@
                                         <td><t t-esc="inv.invoice_date"/></td>
                                         <td class="text-end"><t t-esc="formatINR(inv.amount_total)"/></td>
                                         <td class="text-end"><t t-esc="formatINR(inv.amount_residual)"/></td>
-                                        <td><span class="badge rounded-pill text-bg-info"><t t-esc="inv.payment_state || inv.state"/></span></td>
+                                        <td><span class="badge rounded-pill text-bg-warning"><t t-esc="inv.payment_state || inv.state"/></span></td>
                                     </tr>
                                 </tbody>
                             </table>

@@ -65,14 +65,22 @@ class ResPartner(models.Model):
 
     def _compute_pawcare_invoice_count(self):
         Invoice = self.env['account.move']
-        for partner in self:
+        partner_ids = self.ids
+        counts = {pid: 0 for pid in partner_ids}
+        residuals = {pid: 0.0 for pid in partner_ids}
+        if partner_ids:
             invoices = Invoice.search([
-                ('partner_id', '=', partner.id),
+                ('partner_id', 'in', partner_ids),
                 ('move_type', '=', 'out_invoice'),
                 ('state', '=', 'posted'),
             ])
-            partner.pawcare_invoice_count = len(invoices)
-            partner.pawcare_outstanding_amount = sum(invoices.mapped('amount_residual'))
+            for inv in invoices:
+                pid = inv.partner_id.id
+                counts[pid] = counts.get(pid, 0) + 1
+                residuals[pid] = residuals.get(pid, 0.0) + (inv.amount_residual or 0.0)
+        for partner in self:
+            partner.pawcare_invoice_count = counts.get(partner.id, 0)
+            partner.pawcare_outstanding_amount = residuals.get(partner.id, 0.0)
 
     @api.model_create_multi
     def create(self, vals_list):

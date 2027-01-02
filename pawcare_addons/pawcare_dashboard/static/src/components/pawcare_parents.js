@@ -58,6 +58,7 @@ export class PawcarePetParents extends Component {
             page: initPage, // "list" | "form" | "detail"
             loading: true,
             saving: false,
+            errorMessage: "",
 
             // Page 1: List
             search: "",
@@ -143,6 +144,7 @@ export class PawcarePetParents extends Component {
     // ---------- Page 1: List ----------
     async loadList() {
         this.state.loading = true;
+        this.state.errorMessage = "";
         try {
             const res = await this.orm.call("pawcare.parents.service", "get_parents_list", [
                 this.state.search,
@@ -156,8 +158,24 @@ export class PawcarePetParents extends Component {
             this.state.rows = res.rows;
             this.state.pagination = res.pagination;
             this.state.currentPage = res.pagination.page;
+        } catch (err) {
+            this.state.errorMessage = err?.data?.message || err?.message || "Unable to load pet parents.";
         } finally {
             this.state.loading = false;
+        }
+    }
+
+    async restoreParent(row) {
+        try {
+            const res = await this.orm.call("pawcare.parents.service", "restore_parent", [row.id]);
+            this.notification.add(res.message, { type: "success" });
+            if (this.state.page === "detail") {
+                await this.openDetail(row.id);
+            } else {
+                await this.loadList();
+            }
+        } catch (err) {
+            this.notification.add(err?.data?.message || err?.message || "Could not restore pet parent.", { type: "danger" });
         }
     }
 
@@ -335,10 +353,14 @@ export class PawcarePetParents extends Component {
     // ---------- Page 3: Detail ----------
     async openDetail(parentId) {
         this.state.loading = true;
+        this.state.errorMessage = "";
         this.state.page = "detail";
         this.state.detailTab = "pets";
         try {
             this.state.detail = await this.orm.call("pawcare.parents.service", "get_parent_detail", [parentId]);
+        } catch (err) {
+            this.state.detail = null;
+            this.state.errorMessage = err?.data?.message || err?.message || "Unable to load pet parent details.";
         } finally {
             this.state.loading = false;
         }

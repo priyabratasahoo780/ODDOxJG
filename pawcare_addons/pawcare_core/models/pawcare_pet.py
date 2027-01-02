@@ -219,11 +219,17 @@ class PawcarePet(models.Model):
 
     def _compute_billing_invoice_count(self):
         Invoice = self.env['account.move']
-        for pet in self:
-            pet.billing_invoice_count = Invoice.search_count([
-                ('partner_id', '=', pet.partner_id.id),
+        partner_ids = list({pet.partner_id.id for pet in self if pet.partner_id})
+        counts = {pid: 0 for pid in partner_ids}
+        if partner_ids:
+            for inv in Invoice.search([
+                ('partner_id', 'in', partner_ids),
                 ('move_type', '=', 'out_invoice'),
-            ])
+            ]):
+                pid = inv.partner_id.id
+                counts[pid] = counts.get(pid, 0) + 1
+        for pet in self:
+            pet.billing_invoice_count = counts.get(pet.partner_id.id, 0) if pet.partner_id else 0
 
     @api.constrains('weight')
     def _check_weight(self):
@@ -252,7 +258,10 @@ class PawcarePet(models.Model):
         for vals in vals_list:
             if not vals.get('code'):
                 vals['code'] = seq.next_by_code('pawcare.pet') or '/'
-            if vals.get('microchip_number') == '':
+            if vals.get('microchip_number'):
+                chip = str(vals['microchip_number']).strip().upper()
+                vals['microchip_number'] = chip or False
+            elif vals.get('microchip_number') == '':
                 vals['microchip_number'] = False
             if vals.get('partner_id'):
                 partner = self.env['res.partner'].browse(vals['partner_id'])
@@ -261,8 +270,9 @@ class PawcarePet(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
-        if 'microchip_number' in vals and vals['microchip_number'] == '':
-            vals['microchip_number'] = False
+        if 'microchip_number' in vals:
+            chip = str(vals['microchip_number'] or '').strip().upper()
+            vals['microchip_number'] = chip or False
         return super().write(vals)
 
     def unlink(self):
