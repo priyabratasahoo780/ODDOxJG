@@ -29,8 +29,10 @@
             <form string="Vaccination Record">
                 <header>
                     <button name="action_mark_completed" string="Mark Administered" type="object"
-                            invisible="is_completed" class="btn-primary"/>
-                    <field name="state" widget="statusbar" statusbar_visible="upcoming,due_today,overdue,completed"/>
+                            invisible="is_completed or is_cancelled" class="btn-primary"/>
+                    <button name="action_cancel" string="Cancel" type="object"
+                            invisible="is_completed or is_cancelled" class="btn-secondary"/>
+                    <field name="state" widget="statusbar" statusbar_visible="upcoming,due_today,overdue,completed,cancelled"/>
                 </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="name"/></h1></div>
@@ -40,10 +42,17 @@
                             <field name="partner_id"/>
                             <field name="vet_id"/>
                             <field name="is_completed"/>
+                            <field name="is_cancelled" readonly="1"/>
+                            <field name="administered_by_user_id" readonly="1"/>
                         </group>
                         <group string="Vaccine &amp; Batch">
                             <field name="schedule_id"/>
                             <field name="vaccine_name"/>
+                            <field name="dose_number"/>
+                            <field name="manufacturer"/>
+                            <field name="dosage"/>
+                            <field name="route"/>
+                            <field name="administration_site"/>
                             <field name="product_id"/>
                             <field name="lot_id"/>
                             <field name="batch_number"/>
@@ -54,6 +63,7 @@
                         <field name="date_administered"/>
                         <field name="next_due_date"/>
                         <field name="reminder_sent" readonly="1"/>
+                        <field name="reminder_sent_date" readonly="1"/>
                     </group>
                     <group><field name="notes"/></group>
                 </sheet>

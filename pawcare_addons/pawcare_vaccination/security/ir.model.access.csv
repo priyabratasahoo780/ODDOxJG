@@ -2,6 +2,6 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_pawcare_vaccine_schedule_internal,pawcare.vaccine.schedule internal,model_pawcare_vaccine_schedule,base.group_user,1,0,0,0
 access_pawcare_vaccine_schedule_manager,pawcare.vaccine.schedule manager,model_pawcare_vaccine_schedule,pawcare_core.group_pawcare_manager,1,1,1,1
 access_pawcare_vaccination_vet,pawcare.vaccination vet,model_pawcare_vaccination,pawcare_core.group_pawcare_vet,1,1,1,0
-access_pawcare_vaccination_front_desk,pawcare.vaccination front desk,model_pawcare_vaccination,pawcare_core.group_pawcare_front_desk,1,0,0,0
+access_pawcare_vaccination_front_desk,pawcare.vaccination front desk,model_pawcare_vaccination,pawcare_core.group_pawcare_front_desk,1,1,1,0
 access_pawcare_vaccination_manager,pawcare.vaccination manager,model_pawcare_vaccination,pawcare_core.group_pawcare_manager,1,1,1,1
 access_pawcare_vaccination_portal,pawcare.vaccination portal,model_pawcare_vaccination,base.group_portal,1,0,0,0

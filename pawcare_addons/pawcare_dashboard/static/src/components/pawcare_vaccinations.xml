@@ -38,7 +38,7 @@
                     </div>
                     <div class="d-flex gap-2">
                         <button class="pf-btn-outline sm" t-on-click="exportCsv"><i class="fa fa-download me-1"/> Export</button>
-                        <button class="pf-btn-primary sm" t-on-click="() => this.openAddModal(state.page === 'records')">
+                        <button t-if="state.meta.can_schedule" class="pf-btn-primary sm" t-on-click="() => this.openAddModal(state.page === 'records' &amp;&amp; state.meta.can_administer)">
                             <i class="fa fa-plus me-1"/> <t t-esc="state.page === 'schedule' ? 'Schedule Vaccination' : 'Add Vaccination Record'"/>
                         </button>
                     </div>
@@ -58,10 +58,10 @@
                     </div>
 
                     <section class="pf-kpi-grid">
-                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'upcoming'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-calendar-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.upcoming"/></div><div class="pf-kpi-lbl">Upcoming Vaccinations</div></div></div>
-                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'due_today'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.due_today"/></div><div class="pf-kpi-lbl">Due Today</div></div></div>
-                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'overdue'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.overdue"/></div><div class="pf-kpi-lbl">Overdue Vaccinations</div></div></div>
-                        <div class="pf-kpi-card" t-on-click="() => { state.stateFilter = 'completed'; this.loadSchedule(); }"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.completed_month"/></div><div class="pf-kpi-lbl">Completed This Month</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('upcoming')"><div class="pf-kpi-icon"><i class="fa fa-calendar-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.upcoming"/></div><div class="pf-kpi-lbl">Upcoming Vaccinations</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('due_today')"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.due_today"/></div><div class="pf-kpi-lbl">Due Today</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('overdue')"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.overdue"/></div><div class="pf-kpi-lbl">Overdue Vaccinations</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('completed')"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.schedKpis.completed_month"/></div><div class="pf-kpi-lbl">Completed This Month</div></div></div>
                     </section>
 
                     <section class="pf-card">
@@ -106,10 +106,11 @@
                                         <td class="text-end">
                                             <div class="pf-actions">
                                                 <button class="pf-act-btn" title="View Pet" t-on-click="() => this.openPetProfile(row.pet_id)"><i class="fa fa-paw"/></button>
-                                                <button class="pf-act-btn" title="Schedule Appointment" t-on-click="() => this.scheduleAppointmentForPet(row)"><i class="fa fa-calendar-plus-o"/></button>
-                                                <button class="pf-act-btn" title="Reschedule" t-on-click="() => this.openReschedule(row)"><i class="fa fa-clock-o"/></button>
-                                                <button class="pf-act-btn" title="Send Reminder" t-on-click="() => this.sendReminder(row)"><i t-attf-class="fa #{row.reminder_sent ? 'fa-bell-slash-o' : 'fa-bell-o'}"/></button>
-                                                <button t-if="state.meta.can_administer" class="pf-act-btn ok" title="Mark Administered" t-on-click="() => this.openEditModal(row, true)"><i class="fa fa-check"/></button>
+                                                <button t-if="row.state !== 'cancelled'" class="pf-act-btn" title="Schedule Appointment" t-on-click="() => this.scheduleAppointmentForPet(row)"><i class="fa fa-calendar-plus-o"/></button>
+                                                <button t-if="state.meta.can_schedule &amp;&amp; row.state !== 'cancelled'" class="pf-act-btn" title="Reschedule" t-on-click="() => this.openReschedule(row)"><i class="fa fa-clock-o"/></button>
+                                                <button t-if="state.meta.can_schedule &amp;&amp; row.state !== 'cancelled' &amp;&amp; row.state !== 'completed'" class="pf-act-btn" title="Send Reminder" t-on-click="() => this.sendReminder(row)"><i t-attf-class="fa #{row.reminder_sent ? 'fa-bell-slash-o' : 'fa-bell-o'}"/></button>
+                                                <button t-if="state.meta.can_administer &amp;&amp; !row.is_completed &amp;&amp; row.state !== 'cancelled'" class="pf-act-btn ok" title="Mark Administered" t-on-click="() => this.openEditModal(row, true)"><i class="fa fa-check"/></button>
+                                                <button t-if="state.meta.can_schedule &amp;&amp; !row.is_completed &amp;&amp; row.state !== 'cancelled'" class="pf-act-btn danger" title="Cancel Schedule" t-on-click="() => this.openCancel(row)"><i class="fa fa-times"/></button>
                                             </div>
                                         </td>
                                     </tr>
@@ -129,16 +130,18 @@
                     </div>
 
                     <section class="pf-kpi-grid">
-                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-list-alt"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.total"/></div><div class="pf-kpi-lbl">Total Records</div></div></div>
-                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.completed"/></div><div class="pf-kpi-lbl">Completed Doses</div></div></div>
-                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.pending"/></div><div class="pf-kpi-lbl">Pending Doses</div></div></div>
-                        <div class="pf-kpi-card"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.overdue"/></div><div class="pf-kpi-lbl">Overdue Doses</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('all')"><div class="pf-kpi-icon"><i class="fa fa-list-alt"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.total"/></div><div class="pf-kpi-lbl">Total Records</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('completed')"><div class="pf-kpi-icon"><i class="fa fa-check-circle"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.completed"/></div><div class="pf-kpi-lbl">Completed Doses</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('upcoming')"><div class="pf-kpi-icon"><i class="fa fa-clock-o"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.pending"/></div><div class="pf-kpi-lbl">Pending Doses</div></div></div>
+                        <div class="pf-kpi-card" t-on-click="() => this.filterByState('overdue')"><div class="pf-kpi-icon"><i class="fa fa-exclamation-triangle"/></div><div><div class="pf-kpi-val"><t t-esc="state.recKpis.overdue"/></div><div class="pf-kpi-lbl">Overdue Doses</div></div></div>
                     </section>
 
                     <section class="pf-card">
                         <div class="pf-filter-bar">
-                            <input type="text" class="pf-select" style="min-width:210px;" placeholder="Search pet, parent, vaccine..." t-att-value="state.search" t-on-input="(ev) => this.onFilter('search', ev)"/>
-                            <select class="pf-select" t-att-value="state.species" t-on-change="(ev) => this.onFilter('species', ev)"><option value="all">All Species</option><option value="dog">Dog</option><option value="cat">Cat</option></select>
+                            <input type="text" class="pf-select" style="min-width:210px;" placeholder="Search pet, parent, phone, vaccine..." t-att-value="state.search" t-on-input="(ev) => this.onFilter('search', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.dateFrom" t-on-change="(ev) => this.onFilter('dateFrom', ev)"/>
+                            <input type="date" class="pf-select" t-att-value="state.dateTo" t-on-change="(ev) => this.onFilter('dateTo', ev)"/>
+                            <select class="pf-select" t-att-value="state.species" t-on-change="(ev) => this.onFilter('species', ev)"><option value="all">All Species</option><option value="dog">Dog</option><option value="cat">Cat</option><option value="bird">Bird</option><option value="rabbit">Rabbit</option></select>
                             <select class="pf-select" t-att-value="state.vaccine" t-on-change="(ev) => this.onFilter('vaccine', ev)">
                                 <option value="all">All Vaccines</option>
                                 <option t-foreach="state.vaccines" t-as="vn" t-key="vn" t-att-value="vn"><t t-esc="vn"/></option>
@@ -148,8 +151,9 @@
                                 <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
-                                <option value="all">All Status</option><option value="completed">Completed</option><option value="upcoming">Upcoming</option><option value="due_today">Due Today</option><option value="overdue">Overdue</option>
+                                <option value="all">All Status</option><option value="completed">Completed</option><option value="upcoming">Upcoming</option><option value="due_today">Due Today</option><option value="overdue">Overdue</option><option value="cancelled">Cancelled</option>
                             </select>
+                            <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
                         </div>
 
                         <div t-if="state.loading" class="text-center py-5"><div class="spinner-border" style="color:#FF861B;" role="status"/></div>
@@ -189,7 +193,8 @@
                                             <td class="text-end">
                                                 <div class="pf-actions">
                                                     <button class="pf-act-btn" title="Expand Details" t-on-click="() => this.toggleExpand(row.id)"><i t-attf-class="fa #{state.expandedId === row.id ? 'fa-chevron-up' : 'fa-chevron-down'}"/></button>
-                                                    <button class="pf-act-btn" title="Edit" t-on-click="() => this.openEditModal(row, false)"><i class="fa fa-pencil"/></button>
+                                                    <button t-if="state.meta.can_schedule &amp;&amp; !row.is_completed &amp;&amp; row.state !== 'cancelled'" class="pf-act-btn" title="Edit" t-on-click="() => this.openEditModal(row, false)"><i class="fa fa-pencil"/></button>
+                                                    <button t-if="state.meta.can_schedule &amp;&amp; row.is_completed &amp;&amp; row.state !== 'cancelled'" class="pf-act-btn" title="Reschedule Booster" t-on-click="() => this.openReschedule(row)"><i class="fa fa-clock-o"/></button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -202,6 +207,7 @@
                                                     <div><strong>Dose:</strong> <t t-esc="row.dosage || '—'"/></div>
                                                     <div><strong>Route:</strong> <t t-esc="row.route_label"/></div>
                                                     <div><strong>Site:</strong> <t t-esc="row.administration_site || '—'"/></div>
+                                                    <div><strong>Reminder Sent:</strong> <t t-esc="row.reminder_sent ? ('Yes (' + (row.reminder_sent_date || 'logged') + ')') : 'No'"/></div>
                                                     <div><strong>Notes:</strong> <t t-esc="row.notes || '—'"/></div>
                                                 </div>
                                             </td>
@@ -225,6 +231,9 @@
                 <div class="pf-modal-backdrop" t-if="state.showFormModal">
                     <div class="pf-modal pcrm-modal-lg">
                         <h5 class="fw-bold mb-3"><t t-esc="state.form.id ? 'Edit Vaccination Record' : 'Add / Schedule Vaccination'"/></h5>
+                        <div t-if="state.selectedLotExpired" class="pf-alert-danger mb-2">
+                            <i class="fa fa-exclamation-triangle me-2"/>Selected inventory batch is EXPIRED and cannot be administered.
+                        </div>
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="pf-label">Pet *</label>
@@ -243,12 +252,12 @@
                             <div class="col-md-5"><label class="pf-label">Vaccine Name *</label><input type="text" class="pf-input" t-model="state.form.vaccine_name"/></div>
                             <div class="col-md-3"><label class="pf-label">Dose Number</label><input type="text" class="pf-input" t-model="state.form.dose_number"/></div>
                             <div class="col-md-4"><label class="pf-label">Administering Vet</label><select class="pf-input" t-model="state.form.vet_id"><option value="">Select vet...</option><option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option></select></div>
-                            <div class="col-md-4"><label class="pf-label">Inventory Batch / Lot</label><select class="pf-input" t-att-value="state.form.lot_id" t-on-change="onLotSelect"><option value="">Optional lot...</option><option t-foreach="state.meta.lots" t-as="l" t-key="l.id" t-att-value="String(l.id)"><t t-esc="l.name"/> (exp: <t t-esc="l.expiry || 'N/A'"/>)</option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Inventory Batch / Lot</label><select class="pf-input" t-att-value="state.form.lot_id" t-on-change="onLotSelect"><option value="">Optional lot...</option><option t-foreach="state.meta.lots" t-as="l" t-key="l.id" t-att-value="String(l.id)"><t t-esc="l.name"/> (exp: <t t-esc="l.expiry || 'N/A'"/><t t-if="l.available_qty !== null"> · qty: <t t-esc="l.available_qty"/></t><t t-if="l.is_expired"> · EXPIRED</t>)</option></select></div>
                             <div class="col-md-4"><label class="pf-label">Batch Number</label><input type="text" class="pf-input" t-model="state.form.batch_number"/></div>
                             <div class="col-md-4"><label class="pf-label">Expiry Date</label><input type="date" class="pf-input" t-model="state.form.expiry_date"/></div>
                             <div class="col-md-4"><label class="pf-label">Manufacturer</label><input type="text" class="pf-input" t-model="state.form.manufacturer"/></div>
                             <div class="col-md-2"><label class="pf-label">Dosage</label><input type="text" class="pf-input" t-model="state.form.dosage"/></div>
-                            <div class="col-md-3"><label class="pf-label">Route</label><select class="pf-input" t-model="state.form.route"><option value="subcutaneous">SC</option><option value="intramuscular">IM</option><option value="intranasal">Intranasal</option><option value="oral">Oral</option></select></div>
+                            <div class="col-md-3"><label class="pf-label">Route</label><select class="pf-input" t-model="state.form.route"><option value="subcutaneous">SC</option><option value="intramuscular">IM</option><option value="intranasal">Intranasal</option><option value="oral">Oral</option><option value="other">Other</option></select></div>
                             <div class="col-md-3"><label class="pf-label">Site</label><input type="text" class="pf-input" placeholder="e.g. Neck" t-model="state.form.administration_site"/></div>
                             <div class="col-md-4"><label class="pf-label">Administration Date</label><input type="date" class="pf-input" t-model="state.form.date_administered"/></div>
                             <div class="col-md-4"><label class="pf-label">Next Due Date</label><input type="date" class="pf-input" t-model="state.form.next_due_date"/></div>
@@ -268,7 +277,19 @@
                         <input type="date" class="pf-input mb-3" t-model="state.reschedDate"/>
                         <div class="d-flex justify-content-end gap-2">
                             <button class="pf-btn-outline sm" t-on-click="() => state.showRescheduleModal = false">Cancel</button>
-                            <button class="pf-btn-primary sm" t-on-click="submitReschedule">Save Date</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitReschedule">Save Date</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pf-modal-backdrop" t-if="state.showCancelModal">
+                    <div class="pf-modal">
+                        <h5 class="fw-bold mb-2">Cancel Vaccination Schedule</h5>
+                        <label class="pf-label">Reason (optional)</label>
+                        <textarea class="pf-input mb-3" rows="2" t-model="state.cancelReason" placeholder="Enter cancellation reason..."/>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="pf-btn-outline sm" t-on-click="() => state.showCancelModal = false">Keep Schedule</button>
+                            <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="submitCancel">Confirm Cancel</button>
                         </div>
                     </div>
                 </div>

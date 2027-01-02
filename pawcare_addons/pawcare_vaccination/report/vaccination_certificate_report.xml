@@ -14,10 +14,10 @@
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
                 <t t-call="web.external_layout">
-                    <div class="page" style="border: 2px solid #4338CA; padding: 24px; border-radius: 12px;">
-                        <h2 style="color: #4338CA; text-align: center;">OFFICIAL VACCINATION CERTIFICATE</h2>
-                        <p class="text-center text-muted">PashuMitra Pet Care — Ahmedabad, Gujarat</p>
-                        <hr/>
+                    <div class="page" style="border: 2px solid #FF861B; background-color: #FFF0DF; padding: 24px; border-radius: 12px; color: #24212B;">
+                        <h2 style="color: #E96A12; text-align: center;">OFFICIAL VACCINATION CERTIFICATE</h2>
+                        <p class="text-center" style="color: #77716B;">PashuMitra Pet Care — Ahmedabad, Gujarat</p>
+                        <hr style="border-color: #F5DCC5;"/>
                         <div class="row mt-4">
                             <div class="col-6">
                                 <p><strong>Certificate Ref:</strong> <span t-field="o.name"/></p>

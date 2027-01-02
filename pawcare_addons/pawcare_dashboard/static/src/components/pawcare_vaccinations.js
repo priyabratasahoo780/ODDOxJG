@@ -24,21 +24,39 @@ const NAV_ITEMS = [
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
-const EMPTY_VAC_FORM = (completed = false) => ({
+function localTodayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
+function addLocalDays(dateStr, days) {
+    const parts = String(dateStr || localTodayStr()).split("-").map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    d.setDate(d.getDate() + Number(days || 0));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
+const EMPTY_VAC_FORM = (completed = false, today = "") => ({
     id: null,
     pet_id: "",
     schedule_id: "",
     vaccine_name: "",
     dose_number: "Dose 1",
     manufacturer: "",
-    dosage: "1 ml",
+    dosage: "",
     route: "subcutaneous",
     administration_site: "",
     vet_id: "",
     lot_id: "",
     batch_number: "",
     expiry_date: "",
-    date_administered: new Date().toISOString().slice(0, 10),
+    date_administered: today || localTodayStr(),
     next_due_date: "",
     is_completed: completed,
     notes: "",
@@ -62,7 +80,7 @@ export class PawcareVaccinations extends Component {
             loading: true,
             saving: false,
             errorBanner: "",
-            meta: { can_administer: true, pets: [], vets: [], schedules: [], lots: [] },
+            meta: { today: localTodayStr(), can_administer: false, can_schedule: false, pets: [], vets: [], schedules: [], lots: [] },
 
             // Shared filters
             search: "",
@@ -92,9 +110,13 @@ export class PawcareVaccinations extends Component {
             // Modals (in-page)
             showFormModal: false,
             form: EMPTY_VAC_FORM(false),
+            selectedLotExpired: false,
             showRescheduleModal: false,
             reschedId: null,
             reschedDate: "",
+            showCancelModal: false,
+            cancelId: null,
+            cancelReason: "",
         });
 
         onWillStart(async () => {
@@ -160,6 +182,12 @@ export class PawcareVaccinations extends Component {
         else await this.loadSchedule();
     }
 
+    async filterByState(st) {
+        this.state.stateFilter = st;
+        this.state.currentPage = 1;
+        await this.loadCurrent();
+    }
+
     async loadSchedule() {
         this.state.loading = true;
         this.state.errorBanner = "";
@@ -173,7 +201,7 @@ export class PawcareVaccinations extends Component {
             this.state.schedRows = res.rows;
             this.state.meta = res.meta;
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load vaccination schedule.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load vaccination schedule.";
         } finally {
             this.state.loading = false;
         }
@@ -196,7 +224,7 @@ export class PawcareVaccinations extends Component {
             this.state.currentPage = res.pagination.page;
             this.state.meta = res.meta;
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load vaccination records.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load vaccination records.";
         } finally {
             this.state.loading = false;
         }
@@ -236,13 +264,16 @@ export class PawcareVaccinations extends Component {
         this.state.expandedId = this.state.expandedId === id ? null : id;
     }
 
-    // ---------- Modals: Add / Edit / Administer ----------
+    // ---------- Modals: Add / Edit / Administer / Reschedule / Cancel ----------
     openAddModal(completed = false) {
-        this.state.form = EMPTY_VAC_FORM(completed);
+        const allowComplete = Boolean(completed && this.state.meta.can_administer);
+        this.state.form = EMPTY_VAC_FORM(allowComplete, this.state.meta.today || localTodayStr());
+        this.state.selectedLotExpired = false;
         this.state.showFormModal = true;
     }
 
     openEditModal(row, markCompleted = false) {
+        const today = this.state.meta.today || localTodayStr();
         this.state.form = {
             id: row.id,
             pet_id: String(row.pet_id),
@@ -257,11 +288,13 @@ export class PawcareVaccinations extends Component {
             lot_id: row.lot_id ? String(row.lot_id) : "",
             batch_number: row.batch_number || "",
             expiry_date: row.expiry_date || "",
-            date_administered: row.date_administered || new Date().toISOString().slice(0, 10),
+            date_administered: row.date_administered || today,
             next_due_date: row.next_due_date || "",
-            is_completed: markCompleted ? true : Boolean(row.is_completed),
+            is_completed: markCompleted && this.state.meta.can_administer ? true : Boolean(row.is_completed),
             notes: row.notes || "",
         };
+        const lot = this.state.meta.lots.find((l) => String(l.id) === this.state.form.lot_id);
+        this.state.selectedLotExpired = Boolean(lot && lot.is_expired);
         this.state.showFormModal = true;
     }
 
@@ -271,10 +304,8 @@ export class PawcareVaccinations extends Component {
         const sc = this.state.meta.schedules.find((s) => s.id === sid);
         if (sc) {
             this.state.form.vaccine_name = sc.name;
-            if (this.state.form.date_administered && sc.interval) {
-                const d = new Date(this.state.form.date_administered + "T00:00:00");
-                d.setDate(d.getDate() + sc.interval);
-                this.state.form.next_due_date = d.toISOString().slice(0, 10);
+            if (this.state.form.date_administered && sc.interval > 0) {
+                this.state.form.next_due_date = addLocalDays(this.state.form.date_administered, sc.interval);
             }
         }
     }
@@ -286,10 +317,22 @@ export class PawcareVaccinations extends Component {
         if (lot) {
             this.state.form.batch_number = lot.name;
             if (lot.expiry) this.state.form.expiry_date = lot.expiry;
+            this.state.selectedLotExpired = Boolean(lot.is_expired);
+        } else {
+            this.state.selectedLotExpired = false;
         }
     }
 
     async submitForm() {
+        if (this.state.saving) return;
+        if (!this.state.form.pet_id) {
+            this.notification.add("Please select a pet.", { type: "warning" });
+            return;
+        }
+        if (!String(this.state.form.vaccine_name || "").trim() && !this.state.form.schedule_id) {
+            this.notification.add("Vaccine name or protocol is required.", { type: "warning" });
+            return;
+        }
         this.state.saving = true;
         try {
             await this.orm.call("pawcare.vaccination.service", "save_vaccination", [
@@ -300,7 +343,7 @@ export class PawcareVaccinations extends Component {
             this.notification.add(this.state.form.id ? "Vaccination record updated." : "Vaccination record saved.", { type: "success" });
             await this.loadCurrent();
         } catch (err) {
-            this.notification.add(err.message || "Validation error.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Validation error.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
@@ -308,22 +351,58 @@ export class PawcareVaccinations extends Component {
 
     openReschedule(row) {
         this.state.reschedId = row.id;
-        this.state.reschedDate = row.next_due_date || new Date().toISOString().slice(0, 10);
+        this.state.reschedDate = row.next_due_date || this.state.meta.today || localTodayStr();
         this.state.showRescheduleModal = true;
     }
 
     async submitReschedule() {
-        if (!this.state.reschedDate) return;
-        await this.orm.call("pawcare.vaccination.service", "reschedule_due_date", [this.state.reschedId, this.state.reschedDate]);
-        this.state.showRescheduleModal = false;
-        this.notification.add("Due date rescheduled.", { type: "success" });
-        await this.loadCurrent();
+        if (this.state.saving || !this.state.reschedDate) return;
+        this.state.saving = true;
+        try {
+            await this.orm.call("pawcare.vaccination.service", "reschedule_due_date", [this.state.reschedId, this.state.reschedDate]);
+            this.state.showRescheduleModal = false;
+            this.notification.add("Due date rescheduled.", { type: "success" });
+            await this.loadCurrent();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not reschedule due date.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
+    }
+
+    openCancel(row) {
+        this.state.cancelId = row.id;
+        this.state.cancelReason = "";
+        this.state.showCancelModal = true;
+    }
+
+    async submitCancel() {
+        if (this.state.saving || !this.state.cancelId) return;
+        this.state.saving = true;
+        try {
+            await this.orm.call("pawcare.vaccination.service", "cancel_vaccination", [this.state.cancelId, this.state.cancelReason || ""]);
+            this.state.showCancelModal = false;
+            this.notification.add("Vaccination schedule cancelled.", { type: "success" });
+            await this.loadCurrent();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not cancel vaccination.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
     }
 
     async sendReminder(row) {
-        const res = await this.orm.call("pawcare.vaccination.service", "send_reminder", [row.id]);
-        this.notification.add(res.message, { type: res.ok ? "success" : "warning" });
-        await this.loadCurrent();
+        if (this.state.saving) return;
+        this.state.saving = true;
+        try {
+            const res = await this.orm.call("pawcare.vaccination.service", "send_reminder", [row.id]);
+            this.notification.add(res.message, { type: res.ok ? "success" : "warning" });
+            await this.loadCurrent();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not send reminder.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
+        }
     }
 
     exportCsv() {
@@ -333,8 +412,14 @@ export class PawcareVaccinations extends Component {
             return;
         }
         const headers = ["Record ID", "Pet", "Species", "Parent", "Vaccine", "Dose", "Administered", "Next Due", "Batch", "Expiry", "Vet", "Status"];
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const lines = [headers.join(",")];
+        const esc = (v) => {
+            let s = String(v ?? "");
+            if (/^[=+\-@\t\r]/.test(s)) {
+                s = `'${s}`;
+            }
+            return `"${s.replace(/"/g, '""')}"`;
+        };
+        const lines = [headers.map(esc).join(",")];
         for (const r of rows) {
             lines.push([r.name, r.pet_name, r.pet_species, r.partner_name, r.vaccine_name, r.dose_number, r.date_administered, r.next_due_date, r.batch_number, r.expiry_date, r.vet_name, r.state_label].map(esc).join(","));
         }
@@ -342,7 +427,7 @@ export class PawcareVaccinations extends Component {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `pawcare_vaccinations_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `pawcare_vaccinations_${localTodayStr()}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();
