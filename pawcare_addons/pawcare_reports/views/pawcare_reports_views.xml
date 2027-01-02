@@ -8,12 +8,103 @@
         <field name="domain">[('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('amount_residual', '&gt;', 0)]</field>
     </record>
 
+    <!-- Revenue Analysis Pivot, Graph, List & Search Views (backed by posted customer invoices) -->
+    <record id="view_pawcare_revenue_report_pivot" model="ir.ui.view">
+        <field name="name">pawcare.revenue.report.pivot</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <pivot string="Clinic Revenue Analysis" sample="0">
+                <field name="pawcare_service_type" type="row"/>
+                <field name="invoice_date" interval="month" type="col"/>
+                <field name="amount_total_signed" type="measure" string="Total Revenue"/>
+                <field name="amount_residual_signed" type="measure" string="Outstanding"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_pawcare_revenue_report_graph" model="ir.ui.view">
+        <field name="name">pawcare.revenue.report.graph</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <graph string="Clinic Revenue by Service" type="bar" stacked="0" sample="0">
+                <field name="pawcare_service_type"/>
+                <field name="invoice_date" interval="month"/>
+                <field name="amount_total_signed" type="measure" string="Total Revenue"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_pawcare_revenue_report_list" model="ir.ui.view">
+        <field name="name">pawcare.revenue.report.list</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <list string="Posted Clinic Invoices" create="0">
+                <field name="name" string="Invoice #"/>
+                <field name="invoice_date" string="Invoice Date"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="pawcare_pet_id" string="Pet" optional="show"/>
+                <field name="pawcare_service_type" string="Service" widget="badge"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="amount_untaxed_signed" string="Subtotal" sum="Total Subtotal"/>
+                <field name="amount_tax_signed" string="Tax" sum="Total Tax" optional="show"/>
+                <field name="amount_total_signed" string="Total Revenue" sum="Total Revenue"/>
+                <field name="amount_residual_signed" string="Outstanding" sum="Total Outstanding"/>
+                <field name="payment_state" string="Payment" widget="badge"
+                       decoration-success="payment_state == 'paid'"
+                       decoration-warning="payment_state in ('partial', 'in_payment')"
+                       decoration-danger="payment_state == 'not_paid'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_revenue_report_search" model="ir.ui.view">
+        <field name="name">pawcare.revenue.report.search</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <search string="Search Revenue Analysis">
+                <field name="name" string="Invoice #"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="pawcare_pet_id" string="Pet"/>
+                <field name="pawcare_source_ref" string="Source Reference"/>
+                <filter string="Paid" name="filter_paid" domain="[('payment_state', '=', 'paid')]"/>
+                <filter string="Partially Paid" name="filter_partial" domain="[('payment_state', '=', 'partial')]"/>
+                <filter string="Unpaid" name="filter_unpaid" domain="[('payment_state', '=', 'not_paid')]"/>
+                <separator/>
+                <filter string="Consultations" name="filter_consultation" domain="[('pawcare_service_type', '=', 'consultation')]"/>
+                <filter string="Vaccinations" name="filter_vaccination" domain="[('pawcare_service_type', '=', 'vaccination')]"/>
+                <filter string="Grooming" name="filter_grooming" domain="[('pawcare_service_type', '=', 'grooming')]"/>
+                <filter string="Boarding" name="filter_boarding" domain="[('pawcare_service_type', '=', 'boarding')]"/>
+                <filter string="Pharmacy" name="filter_pharmacy" domain="[('pawcare_service_type', '=', 'pharmacy')]"/>
+                <filter string="Packages &amp; Memberships" name="filter_membership" domain="[('pawcare_service_type', 'in', ('package', 'membership'))]"/>
+                <separator/>
+                <filter string="Invoice Date" name="filter_invoice_date" date="invoice_date"/>
+                <group>
+                    <filter string="Service Type" name="group_service_type" context="{'group_by': 'pawcare_service_type'}"/>
+                    <filter string="Payment Status" name="group_payment_state" context="{'group_by': 'payment_state'}"/>
+                    <filter string="Pet Parent" name="group_partner" context="{'group_by': 'partner_id'}"/>
+                    <filter string="Pet" name="group_pet" context="{'group_by': 'pawcare_pet_id'}"/>
+                    <filter string="Invoice Month" name="group_invoice_month" context="{'group_by': 'invoice_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <!-- Revenue Analysis -->
     <record id="action_pawcare_report_revenue" model="ir.actions.act_window">
         <field name="name">Clinic Revenue Report</field>
         <field name="res_model">account.move</field>
         <field name="view_mode">pivot,graph,list,form</field>
         <field name="domain">[('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]</field>
+        <field name="search_view_id" ref="view_pawcare_revenue_report_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_pawcare_revenue_report_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_pawcare_revenue_report_graph')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pawcare_revenue_report_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No posted clinic invoices yet</p>
+            <p>Once customer invoices are posted from <strong>Billing &amp; Payments</strong>, revenue by service type and month will appear here automatically.</p>
+        </field>
     </record>
 
     <!-- Boarding Occupancy Report -->

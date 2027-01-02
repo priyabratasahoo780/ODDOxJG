@@ -239,12 +239,16 @@ $pc-muted: #77716B;
 
     .o_cp_switch_buttons .btn.active,
     .o_pivot_buttons .btn-secondary.active,
+    .o_graph_buttons .btn-secondary.active,
+    .o_graph_renderer .btn.active,
     .o_searchview:focus-within {
         border-color: #FF861B !important;
         box-shadow: 0 0 0 2px rgba(255, 134, 27, 0.16) !important;
     }
 
-    .o_cp_switch_buttons .btn.active {
+    .o_cp_switch_buttons .btn.active,
+    .o_graph_buttons .btn-secondary.active,
+    .o_graph_renderer .btn.active {
         background-color: #FFE0BF !important;
         color: #E96A12 !important;
     }
