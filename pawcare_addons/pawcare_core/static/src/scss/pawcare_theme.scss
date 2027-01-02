@@ -119,6 +119,94 @@ $pc-muted: #77716B;
     }
 }
 
+// Global Odoo 19 Backend Brand Overrides (Eliminate Default Purple #714B67)
+:root {
+    --o-brand-odoo: #E96A12;
+    --o-brand-primary: #FF861B;
+    --o-brand-primary-dark: #E96A12;
+    --bs-primary: #FF861B;
+    --bs-primary-rgb: 255, 134, 27;
+    --bs-link-color: #E96A12;
+    --bs-link-hover-color: #C2410C;
+}
+
+.o_main_navbar {
+    background: linear-gradient(90deg, #E96A12 0%, #FF861B 100%) !important;
+    border-bottom: 1px solid #D95F0B !important;
+}
+
+.o_web_client {
+    .btn-primary,
+    .o_form_button_create,
+    .o_list_button_add {
+        background-color: #FF861B !important;
+        border-color: #FF861B !important;
+        color: #FFFFFF !important;
+        border-radius: 10px;
+
+        &:hover, &:focus, &:active {
+            background-color: #E96A12 !important;
+            border-color: #E96A12 !important;
+            color: #FFFFFF !important;
+        }
+    }
+
+    .btn-outline-primary {
+        color: #E96A12 !important;
+        border-color: #FF861B !important;
+        border-radius: 10px;
+
+        &:hover, &:focus, &:active {
+            background-color: #FF861B !important;
+            border-color: #FF861B !important;
+            color: #FFFFFF !important;
+        }
+    }
+
+    .text-bg-primary {
+        background-color: #FFE0BF !important;
+        color: #E96A12 !important;
+    }
+
+    .o_form_view .o_form_sheet_bg {
+        background: #FFF0DF !important;
+    }
+
+    .o_form_view .o_form_sheet {
+        border: 1px solid #F5DCC5 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 10px 28px -18px rgba(120, 64, 16, 0.25) !important;
+    }
+
+    .o_form_view .o_notebook .nav-tabs {
+        flex-wrap: wrap !important;
+        overflow-x: visible !important;
+        border-bottom-color: #F5DCC5 !important;
+        gap: 2px;
+
+        .nav-link {
+            color: #77716B;
+            font-weight: 600;
+            border-radius: 10px 10px 0 0;
+
+            &.active {
+                color: #E96A12 !important;
+                border-color: #F5DCC5 #F5DCC5 #FFFFFF !important;
+                border-top: 2px solid #FF861B !important;
+            }
+        }
+    }
+
+    .o_form_view .oe_button_box .oe_stat_button .o_button_icon {
+        color: #E96A12 !important;
+    }
+
+    .o_field_widget .o_input:focus,
+    .o_input:focus {
+        border-bottom-color: #FF861B !important;
+    }
+}
+
 .o_pawcare_pet_kanban .o_kanban_record {
     border-radius: 12px;
     border: 1px solid $pc-border;
