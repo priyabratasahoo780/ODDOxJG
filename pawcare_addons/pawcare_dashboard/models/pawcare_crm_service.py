@@ -2,7 +2,7 @@
 import re
 from datetime import date
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import ValidationError, UserError, AccessError
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
@@ -26,6 +26,26 @@ PRIORITY_LABELS = {
 class PawcareCrmService(models.AbstractModel):
     _name = 'pawcare.crm.service'
     _description = 'PawCare CRM & Enquiries ORM Service (backed by crm.lead)'
+
+    def _check_crm_access(self):
+        user = self.env.user
+        if user._is_public() or (user.has_group('base.group_portal') and not user.has_group('base.group_user')):
+            raise AccessError(_('Portal or public users cannot access CRM enquiries.'))
+        if not (
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('sales_team.group_sale_salesman')
+        ):
+            raise AccessError(_('Only Front Desk staff, Sales, or Clinic Managers can access CRM & Enquiries.'))
+
+    def _is_manager(self):
+        return (
+            self.env.su
+            or self.env.user.has_group('pawcare_core.group_pawcare_admin')
+            or self.env.user.has_group('pawcare_core.group_pawcare_manager')
+        )
 
     def _serialize_lead(self, lead):
         source_map = dict(lead._fields['pawcare_source'].selection)
@@ -79,6 +99,7 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def get_staff_users(self):
+        self._check_crm_access()
         users = self.env['res.users'].search([('share', '=', False), ('active', '=', True)], order='name asc')
         return [{'id': u.id, 'name': u.name} for u in users]
 
@@ -92,6 +113,7 @@ class PawcareCrmService(models.AbstractModel):
         user_filter='all',
         date_filter='',
     ):
+        self._check_crm_access()
         Lead = self.env['crm.lead']
         today = date.today()
 
@@ -133,7 +155,10 @@ class PawcareCrmService(models.AbstractModel):
         if service_filter and service_filter != 'all':
             domain.append(('pawcare_service_interest', '=', service_filter))
         if user_filter and user_filter != 'all':
-            domain.append(('user_id', '=', int(user_filter)))
+            try:
+                domain.append(('user_id', '=', int(user_filter)))
+            except (ValueError, TypeError):
+                raise ValidationError(_('Invalid staff filter value.'))
         if date_filter:
             domain += [
                 ('create_date', '>=', f'{date_filter} 00:00:00'),
@@ -200,10 +225,17 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def save_enquiry(self, vals, lead_id=False):
+        self._check_crm_access()
         contact_name = (vals.get('contact_name') or '').strip()
         phone = (vals.get('phone') or '').strip()
         email = (vals.get('email') or '').strip()
         stage = vals.get('stage') or 'new'
+        valid_stages = {k for k, _ in STAGES}
+        if stage not in valid_stages:
+            raise ValidationError(_('Invalid enquiry status.'))
+        priority = str(vals.get('priority') or '1')
+        if priority not in PRIORITY_LABELS:
+            priority = '1'
 
         if not contact_name:
             raise ValidationError(_('Customer name is required.'))
@@ -215,10 +247,15 @@ class PawcareCrmService(models.AbstractModel):
             digits = re.sub(r'\D', '', phone)
             if len(digits) < 7 or len(digits) > 15:
                 raise ValidationError(_('Phone number must contain between 7 and 15 digits.'))
+        if stage == 'lost' and not (vals.get('lost_reason') or '').strip():
+            raise ValidationError(_('A lost reason is required when marking an enquiry as Lost.'))
 
         budget = 0.0
         if vals.get('budget') not in (None, '', False):
-            budget = float(vals['budget'])
+            try:
+                budget = float(vals['budget'])
+            except (ValueError, TypeError):
+                raise ValidationError(_('Budget must be a valid number.'))
             if budget < 0:
                 raise ValidationError(_('Budget cannot be negative.'))
 
@@ -247,7 +284,7 @@ class PawcareCrmService(models.AbstractModel):
             'pawcare_preferred_contact': vals.get('preferred_contact') or 'whatsapp',
             'pawcare_preferences': (vals.get('preferences') or '').strip() or False,
             'pawcare_stage': stage,
-            'priority': str(vals.get('priority') or '1'),
+            'priority': priority,
             'user_id': int(vals['user_id']) if vals.get('user_id') else self.env.user.id,
             'pawcare_next_followup': fields.Date.from_string(vals['next_followup']) if vals.get('next_followup') else False,
             'pawcare_lost_reason_text': (vals.get('lost_reason') or '').strip() or False,
@@ -267,12 +304,15 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def update_stage(self, lead_id, new_stage, lost_reason=''):
+        self._check_crm_access()
         valid_stages = {k for k, _ in STAGES}
         if new_stage not in valid_stages:
             raise ValidationError(_('Invalid enquiry status.'))
         lead = self.env['crm.lead'].browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
+        if lead.pawcare_stage == 'converted' and new_stage != 'converted' and not self._is_manager():
+            raise UserError(_('Only Clinic Managers can reopen or change the status of a converted enquiry.'))
         if new_stage == 'lost' and not (lost_reason or lead.pawcare_lost_reason_text or '').strip():
             return {'ok': False, 'needs_lost_reason': True}
         vals = {'pawcare_stage': new_stage}
@@ -289,28 +329,31 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def assign_staff(self, lead_id, user_id):
+        self._check_crm_access()
         lead = self.env['crm.lead'].browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         user = self.env['res.users'].browse(int(user_id)).exists()
-        if not user:
-            raise UserError(_('Selected staff member not found.'))
+        if not user or user.share:
+            raise UserError(_('Selected internal staff member not found.'))
         lead.write({'user_id': user.id})
         lead.message_post(body=_('Enquiry assigned to %s.', user.name))
         return {'ok': True}
 
     @api.model
     def archive_enquiry(self, lead_id):
+        self._check_crm_access()
         lead = self.env['crm.lead'].browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         lead.write({'active': False})
         return {'ok': True}
 
     @api.model
     def get_enquiry_detail(self, lead_id):
+        self._check_crm_access()
         lead = self.env['crm.lead'].with_context(active_test=False).browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
 
         # Communication timeline (real mail.message records)
@@ -382,11 +425,12 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def log_communication(self, lead_id, channel, body):
+        self._check_crm_access()
         text = (body or '').strip()
         if not text:
             raise ValidationError(_('Message text cannot be empty.'))
         lead = self.env['crm.lead'].browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         label = (channel or 'Note').upper()
         lead.message_post(
@@ -398,6 +442,7 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def save_followup(self, lead_id, vals, activity_id=False):
+        self._check_crm_access()
         summary = (vals.get('summary') or '').strip()
         deadline = vals.get('date_deadline')
         if not summary:
@@ -405,10 +450,15 @@ class PawcareCrmService(models.AbstractModel):
         if not deadline:
             raise ValidationError(_('Due date is required.'))
         lead = self.env['crm.lead'].browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         user_id = int(vals['user_id']) if vals.get('user_id') else (lead.user_id.id or self.env.user.id)
-        deadline_date = fields.Date.from_string(deadline)
+        try:
+            deadline_date = fields.Date.from_string(deadline)
+        except Exception:
+            raise ValidationError(_('Invalid follow-up date format.'))
+        if not activity_id and deadline_date < date.today():
+            raise ValidationError(_('New follow-up due date cannot be in the past.'))
 
         Activity = self.env['mail.activity']
         if activity_id:
@@ -440,6 +490,7 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def complete_followup(self, activity_id, feedback=''):
+        self._check_crm_access()
         act = self.env['mail.activity'].browse(int(activity_id)).exists()
         if not act:
             raise UserError(_('Follow-up task not found.'))
@@ -448,9 +499,22 @@ class PawcareCrmService(models.AbstractModel):
 
     @api.model
     def convert_to_pet_parent(self, lead_id, create_pet=True):
+        self._check_crm_access()
         lead = self.env['crm.lead'].browse(int(lead_id)).exists()
-        if not lead:
+        if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
+        # Idempotent guard: repeated clicks return existing linked records cleanly
+        if lead.pawcare_stage == 'converted' and lead.partner_id:
+            return {
+                'ok': True,
+                'already_converted': True,
+                'partner_id': lead.partner_id.id,
+                'partner_name': lead.partner_id.name,
+                'reused_partner': True,
+                'pet_id': lead.pawcare_pet_id.id if lead.pawcare_pet_id else False,
+                'pet_name': lead.pawcare_pet_id.name if lead.pawcare_pet_id else '',
+                'created_pet': False,
+            }
         contact_name = (lead.contact_name or lead.partner_id.name or '').strip()
         if not contact_name:
             raise ValidationError(_('Customer name is required before converting to a Pet Parent.'))
@@ -481,15 +545,22 @@ class PawcareCrmService(models.AbstractModel):
         pet = lead.pawcare_pet_id
         created_pet = False
         if create_pet and not pet and lead.pawcare_pet_name and lead.pawcare_species:
-            pet = self.env['pawcare.pet'].create({
-                'name': lead.pawcare_pet_name.strip(),
-                'partner_id': partner.id,
-                'species': lead.pawcare_species,
-                'breed': lead.pawcare_pet_breed or False,
-                'registration_date': date.today(),
-                'notes': f'Created from CRM enquiry {lead.pawcare_code or lead.name}.',
-            })
-            created_pet = True
+            existing_pet = self.env['pawcare.pet'].search([
+                ('partner_id', '=', partner.id),
+                ('name', '=ilike', lead.pawcare_pet_name.strip()),
+            ], limit=1)
+            if existing_pet:
+                pet = existing_pet
+            else:
+                pet = self.env['pawcare.pet'].create({
+                    'name': lead.pawcare_pet_name.strip(),
+                    'partner_id': partner.id,
+                    'species': lead.pawcare_species,
+                    'breed': lead.pawcare_pet_breed or False,
+                    'registration_date': date.today(),
+                    'notes': f'Created from CRM enquiry {lead.pawcare_code or lead.name}.',
+                })
+                created_pet = True
 
         lead.write({
             'partner_id': partner.id,

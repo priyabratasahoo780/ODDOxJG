@@ -237,7 +237,11 @@ export class PawcareCrm extends Component {
             return;
         }
         const headers = ["Enquiry ID", "Customer", "Phone", "Email", "Pet", "Species", "Service", "Source", "Assigned Staff", "Status", "Priority", "Next Follow-up"];
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const esc = (v) => {
+            let s = String(v ?? "");
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
         const lines = [headers.join(",")];
         for (const r of rows) {
             lines.push([r.code, r.contact_name, r.phone, r.email, r.pet_name, r.species_label, r.service_label, r.source_label, r.user_name, r.stage_label, r.priority_label, r.next_followup].map(esc).join(","));
