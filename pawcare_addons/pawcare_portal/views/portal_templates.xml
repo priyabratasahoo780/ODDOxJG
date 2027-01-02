@@ -887,24 +887,79 @@
                     <h2 class="fw-bold mb-0">My Billing, Payments &amp; Memberships</h2>
                     <p class="small mb-0" style="color:#77716B;">Official invoices, receipts, active wellness plans &amp; renewal options</p>
                 </div>
-                <div class="pcp-badge alert" t-if="total_due &gt; 0" style="font-size:13px;padding:7px 14px;">
-                    Outstanding Balance: ₹<t t-esc="'%s' % '{:,.2f}'.format(total_due)"/>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="pcp-badge alert" t-if="total_due &gt; 0" style="font-size:13px;padding:7px 14px;">
+                        Outstanding: ₹<t t-esc="'%s' % '{:,.2f}'.format(total_due)"/>
+                    </span>
+                    <button type="button" class="pcp-btn-outline" onclick="window.print()">
+                        <i class="fa fa-print"/> Print Summary
+                    </button>
                 </div>
             </div>
 
-            <div t-if="error" class="alert alert-danger rounded-3"><t t-esc="error"/></div>
-            <div t-if="success" class="alert alert-success rounded-3"><t t-esc="success"/></div>
+            <div t-if="error" class="alert alert-danger rounded-3"><i class="fa fa-exclamation-circle me-1"/><t t-esc="error"/></div>
+            <div t-if="success" class="alert alert-success rounded-3"><i class="fa fa-check-circle me-1"/><t t-esc="success"/></div>
+
+            <!-- 4 Live KPI Summary Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FFE0BF;color:#E96A12;font-size:18px;"><i class="fa fa-file-text-o"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Total Billed</div>
+                            <div class="fw-bold fs-5 lh-1" style="color:#24212B;">₹<t t-esc="'%s' % '{:,.0f}'.format(total_billed)"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#DCFCE7;color:#15803D;font-size:18px;"><i class="fa fa-check-circle"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Total Paid</div>
+                            <div class="fw-bold fs-5 lh-1" style="color:#24212B;">₹<t t-esc="'%s' % '{:,.0f}'.format(total_paid)"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FEE2E2;color:#DC2626;font-size:18px;"><i class="fa fa-exclamation-circle"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Outstanding Balance</div>
+                            <div class="fw-bold fs-5 lh-1" style="color:#24212B;">₹<t t-esc="'%s' % '{:,.0f}'.format(total_due)"/></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="pcp-card h-100 d-flex align-items-center gap-3 py-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:44px;height:44px;background:#FEF3C7;color:#B45309;font-size:18px;"><i class="fa fa-id-card-o"/></div>
+                        <div>
+                            <div class="small" style="color:#77716B;">Active Plans</div>
+                            <div class="fw-bold fs-5 lh-1" style="color:#24212B;"><t t-esc="active_mem_count"/></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment info strip when online gateway not configured -->
+            <div t-if="not has_online_provider" class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-4 rounded-3 small"
+                 style="background:#FFF6EC;border:1px solid #F5DCC5;color:#5E3B1E;">
+                <span><i class="fa fa-info-circle me-1" style="color:#E96A12;"/><strong>Offline Payment Mode:</strong> Online payment gateway is not enabled yet — settle invoices or package fees at the clinic desk via Cash, UPI, or Bank Transfer.</span>
+                <span><i class="fa fa-phone me-1" style="color:#E96A12;"/><t t-esc="clinic['phone']"/></span>
+            </div>
 
             <!-- Invoices Section -->
             <section class="pcp-card mb-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold mb-0"><i class="fa fa-file-text-o me-2" style="color:#E96A12;"/>My Invoices</h5>
-                    <span class="small" style="color:#77716B;" t-if="not has_online_provider">Online payment gateway not enabled — pay at clinic desk or via UPI/Bank.</span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="fw-bold mb-0"><i class="fa fa-file-text-o me-2" style="color:#E96A12;"/>My Invoices (<t t-esc="len(invoices)"/>)</h5>
+                    <a href="#pcpPackagesSec" class="small fw-bold text-decoration-none" style="color:#E96A12;">Browse Care Packages ↓</a>
                 </div>
-                <p t-if="not invoices" class="small mb-0" style="color:#77716B;">No posted invoices yet.</p>
+                <div t-if="not invoices" class="text-center py-3 small" style="color:#77716B;">
+                    <i class="fa fa-file-text-o d-block mb-2" style="font-size:26px;color:#E9B98A;"/>
+                    No posted invoices yet. Invoices generated from consultations, grooming, boarding, or memberships will appear here.
+                </div>
                 <div t-else="" class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead><tr><th>Invoice #</th><th>Date</th><th>Due Date</th><th>Pet / Service</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr style="color:#77716B;font-size:12.5px;"><th>Invoice #</th><th>Date</th><th>Due Date</th><th>Pet / Service</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
                         <tbody>
                             <tr t-foreach="invoices" t-as="inv">
                                 <td><strong><t t-esc="inv.name"/></strong></td>
@@ -935,11 +990,14 @@
 
             <!-- Payment History -->
             <section class="pcp-card mb-4">
-                <h5 class="fw-bold mb-3"><i class="fa fa-inr me-2" style="color:#E96A12;"/>Payment History</h5>
-                <p t-if="not payments" class="small mb-0" style="color:#77716B;">No payments recorded yet.</p>
+                <h5 class="fw-bold mb-3"><i class="fa fa-inr me-2" style="color:#E96A12;"/>Payment History (<t t-esc="len(payments)"/>)</h5>
+                <div t-if="not payments" class="text-center py-3 small" style="color:#77716B;">
+                    <i class="fa fa-inr d-block mb-2" style="font-size:24px;color:#E9B98A;"/>
+                    No payments recorded yet. Verified receipts will show here once settled.
+                </div>
                 <div t-else="" class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Payment Ref</th><th>Transaction / UTR</th><th>Date</th><th>Method</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr style="color:#77716B;font-size:12.5px;"><th>Payment Ref</th><th>Transaction / UTR</th><th>Date</th><th>Method</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
                         <tbody>
                             <tr t-foreach="payments" t-as="p">
                                 <td><strong><t t-esc="p.name"/></strong></td>
@@ -956,15 +1014,21 @@
 
             <!-- Active & Expired Memberships -->
             <section class="pcp-card mb-4">
-                <h5 class="fw-bold mb-3"><i class="fa fa-id-card-o me-2" style="color:#E96A12;"/>My Packages &amp; Memberships</h5>
-                <p t-if="not memberships" class="small mb-0" style="color:#77716B;">You do not have any memberships yet.</p>
+                <h5 class="fw-bold mb-3"><i class="fa fa-id-card-o me-2" style="color:#E96A12;"/>My Packages &amp; Memberships (<t t-esc="len(memberships)"/>)</h5>
+                <div t-if="not memberships" class="text-center py-3 small" style="color:#77716B;">
+                    <i class="fa fa-id-card-o d-block mb-2" style="font-size:24px;color:#E9B98A;"/>
+                    You do not have any memberships yet. Choose a care package below to request enrollment.
+                </div>
                 <div t-foreach="memberships" t-as="m" class="pcp-item-row">
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                         <div>
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <strong><t t-esc="m.package_id.name"/></strong>
                                 <span class="small" style="color:#77716B;">(<t t-esc="m.name"/>)</span>
-                                <span t-attf-class="pcp-badge #{'verified' if m.state == 'active' else ('alert' if m.state == 'expired' else 'pending')}"><t t-esc="(m.state or '').title()"/></span>
+                                <span t-if="m.state == 'active'" class="pcp-badge verified">Active</span>
+                                <span t-elif="m.state == 'draft'" class="pcp-badge pending">Pending Approval</span>
+                                <span t-elif="m.state == 'expired'" class="pcp-badge alert">Expired</span>
+                                <span t-else="" class="pcp-badge" style="background:#F1ECE6;color:#6B625C;"><t t-esc="(m.state or '').title()"/></span>
                                 <span t-if="m.state == 'active' and m.expiry_date and m.expiry_date &lt;= exp_cutoff" class="pcp-badge alert">Expiring Soon</span>
                             </div>
                             <div class="small mt-1" style="color:#77716B;">
@@ -973,10 +1037,16 @@
                                 Credits Remaining: <strong><t t-esc="'Unlimited Consults + %s' % m.remaining_credits if m.has_unlimited_consults else '%s / %s' % (m.remaining_credits, m.total_credits)"/></strong>
                             </div>
                         </div>
-                        <form t-if="m.state == 'expired' or (m.state == 'active' and m.expiry_date and m.expiry_date &lt;= exp_cutoff)" t-attf-action="/my/pawcare/memberships/#{m.id}/request-renewal" method="post">
-                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                            <button type="submit" class="pcp-btn-primary">Request Renewal</button>
-                        </form>
+                        <div class="d-flex gap-2">
+                            <form t-if="m.state == 'draft'" t-attf-action="/my/pawcare/memberships/#{m.id}/cancel-request" method="post">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <button type="submit" class="pcp-btn-outline text-danger py-1 px-3">Cancel Request</button>
+                            </form>
+                            <form t-if="m.state == 'expired' or (m.state == 'active' and m.expiry_date and m.expiry_date &lt;= exp_cutoff)" t-attf-action="/my/pawcare/memberships/#{m.id}/request-renewal" method="post">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <button type="submit" class="pcp-btn-primary">Request Renewal</button>
+                            </form>
+                        </div>
                     </div>
                     <div t-if="m.redemption_ids" class="mt-2 pt-2 border-top small" style="border-color:#F5DCC5 !important;">
                         <strong>Recent Redemptions:</strong>
@@ -988,21 +1058,39 @@
             </section>
 
             <!-- Available Packages -->
-            <section class="pcp-card" t-if="available_packages">
+            <section class="pcp-card" id="pcpPackagesSec" t-if="available_packages">
                 <h5 class="fw-bold mb-3"><i class="fa fa-gift me-2" style="color:#E96A12;"/>Available Care Packages</h5>
                 <div class="pcp-pet-grid">
-                    <div t-foreach="available_packages" t-as="pkg" class="pcp-pet-card">
-                        <div class="d-flex justify-content-between align-items-start">
+                    <div t-foreach="available_packages" t-as="pkg" class="pcp-pet-card d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                             <div>
                                 <div class="fw-bold"><t t-esc="pkg.name"/></div>
                                 <div class="small" style="color:#77716B;">Valid <t t-esc="pkg.duration_days"/> days</div>
                             </div>
-                            <span class="fw-bold" style="color:#E96A12;font-size:18px;">₹<t t-esc="'%s' % '{:,.0f}'.format(pkg.price)"/></span>
+                            <span class="fw-bold text-nowrap" style="color:#E96A12;font-size:19px;">₹<t t-esc="'%s' % '{:,.0f}'.format(pkg.price)"/></span>
                         </div>
-                        <p class="small mb-2" style="color:#77716B;"><t t-esc="pkg.description or 'Configured clinic care package.'"/></p>
-                        <form t-attf-action="/my/pawcare/packages/#{pkg.id}/request-purchase" method="post" class="mt-auto">
+                        <p class="small mb-2" style="color:#5E554F;"><t t-esc="pkg.description or 'Configured clinic care package.'"/></p>
+                        <div class="d-flex flex-wrap gap-1 mb-3 small">
+                            <span t-if="pkg.included_consultations" class="pcp-badge"><t t-esc="pkg.included_consultations"/> Consults</span>
+                            <span t-if="pkg.included_vaccinations" class="pcp-badge"><t t-esc="pkg.included_vaccinations"/> Vaccines</span>
+                            <span t-if="pkg.included_deworming" class="pcp-badge"><t t-esc="pkg.included_deworming"/> Deworming</span>
+                            <span t-if="pkg.included_grooming" class="pcp-badge"><t t-esc="pkg.included_grooming"/> Grooming</span>
+                            <span t-if="pkg.pharmacy_discount_pct" class="pcp-badge verified"><t t-esc="int(pkg.pharmacy_discount_pct)"/>% Rx Off</span>
+                        </div>
+
+                        <div t-if="pkg.id in active_pkg_ids and not pkg.allow_duplicate_active" class="mt-auto">
+                            <span class="pcp-badge verified w-100 text-center py-2 d-block"><i class="fa fa-check-circle me-1"/>Currently Active Plan</span>
+                        </div>
+                        <div t-elif="pkg.id in pending_pkg_ids" class="mt-auto">
+                            <span class="pcp-badge pending w-100 text-center py-2 d-block"><i class="fa fa-clock-o me-1"/>Request Pending Approval</span>
+                        </div>
+                        <form t-else="" t-attf-action="/my/pawcare/packages/#{pkg.id}/request-purchase" method="post" class="mt-auto">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                            <button type="submit" class="pcp-btn-outline w-100 justify-content-center">Request Package</button>
+                            <select t-if="pets" name="pet_id" class="pcp-input mb-2 py-1" style="font-size:12.5px;">
+                                <option value="">Apply to: All / Family Pets</option>
+                                <option t-foreach="pets" t-as="p" t-att-value="p.id">Pet: <t t-esc="p.name"/></option>
+                            </select>
+                            <button type="submit" class="pcp-btn-primary w-100 justify-content-center">Request Package</button>
                         </form>
                     </div>
                 </div>

@@ -601,6 +601,11 @@ class PawcarePortal(CustomerPortal):
         today = self._local_today()
         exp_cutoff = today + timedelta(days=30)
 
+        pets = request.env['pawcare.pet'].sudo().search([
+            ('partner_id', 'child_of', partner.id),
+            ('active', '=', True),
+        ], order='name asc')
+
         invoices = request.env['account.move'].sudo().search([
             ('partner_id', 'child_of', partner.id),
             ('move_type', 'in', ('out_invoice', 'out_refund')),
@@ -623,10 +628,13 @@ class PawcarePortal(CustomerPortal):
             ('active', '=', True),
         ], order='price asc')
 
-        total_due = sum(
-            inv.amount_residual for inv in invoices
-            if inv.move_type == 'out_invoice' and inv.amount_residual > 0
-        )
+        out_invs = invoices.filtered(lambda inv: inv.move_type == 'out_invoice')
+        total_billed = sum(out_invs.mapped('amount_total'))
+        total_due = sum(inv.amount_residual for inv in out_invs if inv.amount_residual > 0)
+        total_paid = max(total_billed - total_due, 0.0)
+        active_mem_count = len(memberships.filtered(lambda m: m.state == 'active'))
+        pending_pkg_ids = set(memberships.filtered(lambda m: m.state == 'draft').mapped('package_id').ids)
+        active_pkg_ids = set(memberships.filtered(lambda m: m.state == 'active').mapped('package_id').ids)
 
         has_online_provider = False
         if 'payment.provider' in request.env:
@@ -634,19 +642,37 @@ class PawcarePortal(CustomerPortal):
 
         return request.render('pawcare_portal.portal_my_billing', {
             'partner': partner,
+            'pets': pets,
             'today': today,
             'exp_cutoff': exp_cutoff,
             'invoices': invoices,
             'payments': payments,
             'memberships': memberships,
             'available_packages': available_packages,
+            'pending_pkg_ids': pending_pkg_ids,
+            'active_pkg_ids': active_pkg_ids,
+            'total_billed': total_billed,
+            'total_paid': total_paid,
             'total_due': total_due,
+            'active_mem_count': active_mem_count,
             'has_online_provider': has_online_provider,
             'clinic': self._get_clinic_info(),
             'error': kw.get('error'),
             'success': kw.get('success'),
             'page_name': 'pawcare_billing',
         })
+
+    @http.route(['/my/pawcare/memberships/<int:mem_id>/cancel-request'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    def portal_cancel_membership_request(self, mem_id, **post):
+        partner = self._get_partner()
+        mem = request.env['pawcare.membership'].sudo().browse(mem_id).exists()
+        if not mem or mem.partner_id.commercial_partner_id.id != partner.id:
+            raise AccessError(_('You are not authorized to access this membership.'))
+        if mem.state != 'draft':
+            return request.redirect('/my/pawcare/billing?error=' + quote_plus('Only pending requests can be cancelled online. Please contact the clinic.'))
+        mem.write({'state': 'cancelled'})
+        mem.message_post(body=_('Customer cancelled their pending package request via portal.'))
+        return request.redirect('/my/pawcare/billing?success=' + quote_plus(f'Pending request {mem.name} has been cancelled.'))
 
     @http.route(['/my/pawcare/memberships/<int:mem_id>/request-renewal'], type='http', auth='user', methods=['POST'], website=True, csrf=True)
     def portal_request_membership_renewal(self, mem_id, **post):
@@ -681,14 +707,21 @@ class PawcarePortal(CustomerPortal):
             if active_dup:
                 return request.redirect('/my/pawcare/billing?error=' + quote_plus(f'You already have an active membership for {pkg.name} ({active_dup.name}).'))
         today = self._local_today()
-        mem = request.env['pawcare.membership'].sudo().create({
+        pet_id = self._safe_int(post.get('pet_id'), 0)
+        pet = request.env['pawcare.pet'].sudo().browse(pet_id).exists() if pet_id else False
+        if pet and pet.partner_id.commercial_partner_id.id != partner.id:
+            pet = False
+        mem_vals = {
             'partner_id': partner.id,
             'package_id': pkg.id,
             'purchase_date': today,
             'start_date': today,
             'total_price': pkg.price,
             'state': 'draft',
-        })
+        }
+        if pet:
+            mem_vals['pet_id'] = pet.id
+        mem = request.env['pawcare.membership'].sudo().create(mem_vals)
         mem.message_post(body=_('Customer requested package purchase via portal. Awaiting payment verification before activation.'))
         return request.redirect('/my/pawcare/billing?success=' + quote_plus(f'Purchase request {mem.name} created for {pkg.name}. Activation follows verified payment.'))
 
