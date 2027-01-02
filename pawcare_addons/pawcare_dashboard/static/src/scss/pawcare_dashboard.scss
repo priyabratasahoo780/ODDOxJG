@@ -44,15 +44,29 @@ $pc-kennel-green: #4ADE80;
 
 /* ==================== LEFT SIDEBAR ==================== */
 .o_pc_sidebar {
-    width: 242px;
-    min-width: 242px;
+    width: 248px;
+    min-width: 248px;
+    max-width: 248px;
+    box-sizing: border-box;
     background: $pc-sidebar-bg;
     border-right: 1px solid $pc-sidebar-border;
     display: flex;
     flex-direction: column;
-    padding: 18px 14px 12px;
+    padding: 18px 12px 12px;
     overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: #E7C3A1 transparent;
     user-select: none;
+
+    &::-webkit-scrollbar {
+        width: 5px;
+        height: 0;
+    }
+    &::-webkit-scrollbar-thumb {
+        background: #E7C3A1;
+        border-radius: 999px;
+    }
 
     .pc-brand {
         display: flex;
@@ -104,15 +118,17 @@ $pc-kennel-green: #4ADE80;
         flex-direction: column;
         gap: 3px;
         flex: 1;
+        min-width: 0;
+        overflow-x: hidden;
     }
 
     .pc-nav-item {
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 9px 14px;
+        gap: 10px;
+        padding: 8px 11px;
         border-radius: 12px;
-        font-size: 0.86rem;
+        font-size: 0.82rem;
         font-weight: 600;
         color: #2C221A;
         cursor: pointer;
@@ -120,13 +136,25 @@ $pc-kennel-green: #4ADE80;
         background: transparent;
         text-align: left;
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
         white-space: nowrap;
+        overflow: hidden;
         transition: background 0.15s ease, color 0.15s ease;
 
+        > span.flex-grow-1 {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         i {
-            width: 20px;
+            width: 18px;
+            flex-shrink: 0;
             text-align: center;
-            font-size: 1rem;
+            font-size: 0.95rem;
             color: #6B4226;
         }
 

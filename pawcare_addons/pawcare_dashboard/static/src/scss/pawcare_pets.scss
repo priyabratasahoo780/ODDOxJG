@@ -109,6 +109,7 @@ $pf-border: #F5DCC5;
     flex: 1;
     min-width: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 16px 22px 28px;
     background: $pf-bg;
 }
