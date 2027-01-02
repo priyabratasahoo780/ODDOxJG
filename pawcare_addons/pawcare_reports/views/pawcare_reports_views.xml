@@ -30,11 +30,39 @@
         <field name="view_mode">pivot,graph,list</field>
     </record>
 
+    <!-- Enquiry Conversion Pivot & Graph Views (backed by live CRM enquiries) -->
+    <record id="view_pawcare_enquiry_report_pivot" model="ir.ui.view">
+        <field name="name">pawcare.crm.enquiry.report.pivot</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <pivot string="Enquiry Conversion Analysis">
+                <field name="pawcare_source" type="row"/>
+                <field name="pawcare_stage" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_pawcare_enquiry_report_graph" model="ir.ui.view">
+        <field name="name">pawcare.crm.enquiry.report.graph</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <graph string="Enquiry Pipeline Breakdown" type="bar">
+                <field name="pawcare_stage"/>
+                <field name="pawcare_source"/>
+            </graph>
+        </field>
+    </record>
+
     <!-- Enquiry Conversion Report -->
     <record id="action_pawcare_report_enquiries" model="ir.actions.act_window">
         <field name="name">Enquiry Conversion Report</field>
-        <field name="res_model">pawcare.enquiry</field>
+        <field name="res_model">crm.lead</field>
         <field name="view_mode">pivot,graph,list</field>
+        <field name="domain">[('is_pawcare_enquiry', '=', True)]</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_pawcare_enquiry_report_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_pawcare_enquiry_report_graph')}),
+            (0, 0, {'view_mode': 'list'})]"/>
     </record>
 
     <!-- Pharmacy Sales Report -->

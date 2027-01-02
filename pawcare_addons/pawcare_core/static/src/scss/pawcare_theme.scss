@@ -205,6 +205,38 @@ $pc-muted: #77716B;
     .o_input:focus {
         border-bottom-color: #FF861B !important;
     }
+
+    // Replace Odoo purple checkboxes & view-switcher active states
+    .form-check-input:checked,
+    .o_checkbox input:checked + span {
+        background-color: #FF861B !important;
+        border-color: #FF861B !important;
+    }
+
+    .o_cp_switch_buttons .btn.active,
+    .o_pivot_buttons .btn-secondary.active,
+    .o_searchview:focus-within {
+        border-color: #FF861B !important;
+        box-shadow: 0 0 0 2px rgba(255, 134, 27, 0.16) !important;
+    }
+
+    .o_cp_switch_buttons .btn.active {
+        background-color: #FFE0BF !important;
+        color: #E96A12 !important;
+    }
+
+    .o_list_renderer .o_list_table thead th {
+        background-color: #FFF6EB !important;
+        color: #24212B !important;
+        border-bottom: 1.5px solid #F5DCC5 !important;
+    }
+
+    .o_pivot table thead th,
+    .o_pivot table tbody th {
+        background-color: #FFF6EB !important;
+        color: #24212B !important;
+        border-color: #F5DCC5 !important;
+    }
 }
 
 .o_pawcare_pet_kanban .o_kanban_record {

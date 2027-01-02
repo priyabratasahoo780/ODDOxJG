@@ -97,13 +97,59 @@
         <field name="model">pawcare.vaccine.schedule</field>
         <field name="arch" type="xml">
             <list string="Vaccine Schedules" editable="bottom">
+                <field name="name" string="Vaccine Name" width="240px"/>
+                <field name="species" string="Target Species" widget="badge" width="140px"/>
+                <field name="booster_interval_days" string="Booster Interval (Days)" width="170px"/>
+                <field name="reminder_days_before" string="Reminder Before (Days)" width="170px"/>
+                <field name="is_core" string="Core Vaccine" width="120px"/>
+                <field name="product_id" string="Linked Vaccine Product" width="220px"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_vaccine_schedule_form" model="ir.ui.view">
+        <field name="name">pawcare.vaccine.schedule.form</field>
+        <field name="model">pawcare.vaccine.schedule</field>
+        <field name="arch" type="xml">
+            <form string="Vaccine Schedule">
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Anti-Rabies (ARV)"/></h1>
+                    </div>
+                    <group>
+                        <group string="Schedule Details">
+                            <field name="species"/>
+                            <field name="is_core"/>
+                            <field name="product_id"/>
+                        </group>
+                        <group string="Interval &amp; Reminders">
+                            <field name="booster_interval_days"/>
+                            <field name="reminder_days_before"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pawcare_vaccine_schedule_search" model="ir.ui.view">
+        <field name="name">pawcare.vaccine.schedule.search</field>
+        <field name="model">pawcare.vaccine.schedule</field>
+        <field name="arch" type="xml">
+            <search string="Search Vaccine Schedules">
                 <field name="name"/>
                 <field name="species"/>
-                <field name="booster_interval_days"/>
-                <field name="reminder_days_before"/>
-                <field name="is_core"/>
                 <field name="product_id"/>
-            </list>
+                <filter string="Core Vaccines" name="filter_core" domain="[('is_core', '=', True)]"/>
+                <filter string="Dogs" name="filter_dogs" domain="[('species', '=', 'dog')]"/>
+                <filter string="Cats" name="filter_cats" domain="[('species', '=', 'cat')]"/>
+                <filter string="All Species" name="filter_all" domain="[('species', '=', 'all')]"/>
+                <group>
+                    <filter string="Target Species" name="group_species" context="{'group_by': 'species'}"/>
+                    <filter string="Core Vaccine" name="group_core" context="{'group_by': 'is_core'}"/>
+                </group>
+            </search>
         </field>
     </record>
 
@@ -118,6 +164,7 @@
         <field name="name">Vaccine Schedules</field>
         <field name="res_model">pawcare.vaccine.schedule</field>
         <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pawcare_vaccine_schedule_search"/>
     </record>
 
     <menuitem id="menu_pawcare_vaccinations"
