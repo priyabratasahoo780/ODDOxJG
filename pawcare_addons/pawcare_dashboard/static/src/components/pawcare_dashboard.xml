@@ -75,6 +75,10 @@
                                 <div class="pc-user-role"><t t-esc="state.data.user.role_label"/></div>
                             </div>
                         </div>
+
+                        <a href="/pawcare/logout" class="pc-icon-btn text-decoration-none" title="Sign Out" aria-label="Sign Out" style="color:#E96A12;">
+                            <i class="fa fa-sign-out"/>
+                        </a>
                     </div>
                 </header>
 

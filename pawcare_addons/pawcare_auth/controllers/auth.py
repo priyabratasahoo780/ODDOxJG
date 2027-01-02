@@ -58,7 +58,13 @@ def _password_strength_ok(pw, email=''):
 
 
 class PawcareHomeRedirect(Home):
-    """Ensure native /web/login also enforces server-side role-based redirects."""
+    """Ensure root / and native /web/login enforce PawCare auth and role-based redirects."""
+
+    @http.route('/', type='http', auth='public', website=True)
+    def index(self, **kw):
+        if request.session.uid and not request.env.user._is_public():
+            return request.redirect(request.env.user.pawcare_get_landing_url())
+        return request.redirect('/pawcare/login')
 
     def _login_redirect(self, uid, redirect=None):
         user = request.env['res.users'].sudo().browse(uid).exists()
