@@ -1,11 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Outstanding Payments List, Pivot, Graph & Search Views (live unpaid/partial posted invoices) -->
+    <record id="view_pawcare_outstanding_report_list" model="ir.ui.view">
+        <field name="name">pawcare.outstanding.report.list</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <list string="Outstanding Payments" create="0"
+                  decoration-danger="payment_state == 'not_paid' and invoice_date_due and invoice_date_due &lt; current_date"
+                  decoration-warning="payment_state == 'partial'">
+                <field name="name" string="Invoice #"/>
+                <field name="invoice_date" string="Invoice Date" optional="show"/>
+                <field name="invoice_date_due" string="Due Date" widget="remaining_days"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="pawcare_pet_id" string="Pet" optional="show"/>
+                <field name="pawcare_service_type" string="Service" widget="badge"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="amount_total_signed" string="Total Billed" sum="Total Billed"/>
+                <field name="amount_residual_signed" string="Balance Due" sum="Total Balance Due" class="fw-bold"/>
+                <field name="payment_state" string="Payment Status" widget="badge"
+                       decoration-danger="payment_state == 'not_paid'"
+                       decoration-warning="payment_state in ('partial', 'in_payment')"/>
+                <field name="state" column_invisible="1"/>
+                <button name="action_register_payment" string="Record Payment" type="object"
+                        icon="fa-inr" class="btn-link fw-semibold"
+                        groups="account.group_account_invoice,pawcare_core.group_pawcare_manager"
+                        invisible="state != 'posted' or payment_state in ('paid', 'in_payment')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_outstanding_report_pivot" model="ir.ui.view">
+        <field name="name">pawcare.outstanding.report.pivot</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <pivot string="Outstanding Balance Analysis" sample="0">
+                <field name="partner_id" type="row"/>
+                <field name="pawcare_service_type" type="col"/>
+                <field name="amount_residual_signed" type="measure" string="Balance Due"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_pawcare_outstanding_report_graph" model="ir.ui.view">
+        <field name="name">pawcare.outstanding.report.graph</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <graph string="Outstanding Balance by Pet Parent" type="bar" sample="0">
+                <field name="partner_id"/>
+                <field name="amount_residual_signed" type="measure" string="Balance Due"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_pawcare_outstanding_report_search" model="ir.ui.view">
+        <field name="name">pawcare.outstanding.report.search</field>
+        <field name="model">account.move</field>
+        <field name="arch" type="xml">
+            <search string="Search Outstanding Payments">
+                <field name="name" string="Invoice #"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="pawcare_pet_id" string="Pet"/>
+                <field name="pawcare_source_ref" string="Source Reference"/>
+                <filter string="Overdue" name="filter_overdue" domain="[('invoice_date_due', '&lt;', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter string="Due Today" name="filter_due_today" domain="[('invoice_date_due', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <separator/>
+                <filter string="Not Paid" name="filter_not_paid" domain="[('payment_state', '=', 'not_paid')]"/>
+                <filter string="Partially Paid" name="filter_partial" domain="[('payment_state', '=', 'partial')]"/>
+                <separator/>
+                <filter string="Consultations" name="filter_consultation" domain="[('pawcare_service_type', '=', 'consultation')]"/>
+                <filter string="Vaccinations" name="filter_vaccination" domain="[('pawcare_service_type', '=', 'vaccination')]"/>
+                <filter string="Grooming" name="filter_grooming" domain="[('pawcare_service_type', '=', 'grooming')]"/>
+                <filter string="Boarding" name="filter_boarding" domain="[('pawcare_service_type', '=', 'boarding')]"/>
+                <filter string="Pharmacy" name="filter_pharmacy" domain="[('pawcare_service_type', '=', 'pharmacy')]"/>
+                <filter string="Packages &amp; Memberships" name="filter_membership" domain="[('pawcare_service_type', 'in', ('package', 'membership'))]"/>
+                <separator/>
+                <filter string="Due Date" name="filter_due_date" date="invoice_date_due"/>
+                <group>
+                    <filter string="Pet Parent" name="group_partner" context="{'group_by': 'partner_id'}"/>
+                    <filter string="Service Type" name="group_service_type" context="{'group_by': 'pawcare_service_type'}"/>
+                    <filter string="Payment Status" name="group_payment_state" context="{'group_by': 'payment_state'}"/>
+                    <filter string="Due Month" name="group_due_month" context="{'group_by': 'invoice_date_due:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <!-- Outstanding Payment Report -->
     <record id="action_pawcare_report_outstanding" model="ir.actions.act_window">
         <field name="name">Outstanding Payments Report</field>
         <field name="res_model">account.move</field>
         <field name="view_mode">list,pivot,graph,form</field>
         <field name="domain">[('move_type', '=', 'out_invoice'), ('state', '=', 'posted'), ('amount_residual', '&gt;', 0)]</field>
+        <field name="search_view_id" ref="view_pawcare_outstanding_report_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pawcare_outstanding_report_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_pawcare_outstanding_report_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_pawcare_outstanding_report_graph')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">All clinic invoices are settled!</p>
+            <p>Unpaid and partially paid posted customer invoices will appear here automatically for follow-up and payment collection.</p>
+        </field>
     </record>
 
     <!-- Revenue Analysis Pivot, Graph, List & Search Views (backed by posted customer invoices) -->
