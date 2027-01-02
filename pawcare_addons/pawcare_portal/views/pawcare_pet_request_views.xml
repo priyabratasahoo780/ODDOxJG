@@ -9,13 +9,43 @@
                 <field name="request_type" widget="badge"/>
                 <field name="partner_id"/>
                 <field name="pet_name"/>
-                <field name="species"/>
+                <field name="species" widget="badge"/>
                 <field name="breed"/>
+                <field name="weight" string="Weight (kg)" optional="show"/>
                 <field name="state" widget="badge"
                        decoration-warning="state == 'pending'"
                        decoration-success="state == 'approved'"
                        decoration-danger="state == 'rejected'"/>
+                <button name="action_approve" string="Approve" type="object"
+                        icon="fa-check" class="btn-link text-success"
+                        invisible="state != 'pending'"/>
+                <button name="action_reject" string="Reject" type="object"
+                        icon="fa-times" class="btn-link text-danger"
+                        invisible="state != 'pending'"/>
             </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_pet_request_search" model="ir.ui.view">
+        <field name="name">pawcare.pet.request.search</field>
+        <field name="model">pawcare.pet.request</field>
+        <field name="arch" type="xml">
+            <search string="Search Portal Pet Requests">
+                <field name="pet_name"/>
+                <field name="partner_id"/>
+                <field name="breed"/>
+                <filter string="Pending Review" name="filter_pending" domain="[('state', '=', 'pending')]"/>
+                <filter string="Approved" name="filter_approved" domain="[('state', '=', 'approved')]"/>
+                <filter string="Rejected" name="filter_rejected" domain="[('state', '=', 'rejected')]"/>
+                <separator/>
+                <filter string="New Pet Requests" name="filter_new_pet" domain="[('request_type', '=', 'new_pet')]"/>
+                <filter string="Profile Updates" name="filter_update_pet" domain="[('request_type', '=', 'update_pet')]"/>
+                <group>
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Request Type" name="group_type" context="{'group_by': 'request_type'}"/>
+                    <filter string="Pet Parent" name="group_partner" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
         </field>
     </record>
 
@@ -64,6 +94,11 @@
         <field name="name">Portal Pet Requests</field>
         <field name="res_model">pawcare.pet.request</field>
         <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pawcare_pet_request_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No portal pet requests yet</p>
+            <p>When Pet Parents submit a new pet registration or profile update from <strong>/my/pawcare</strong>, it appears here for staff review and approval.</p>
+        </field>
     </record>
 
     <menuitem id="menu_pawcare_pet_requests"
