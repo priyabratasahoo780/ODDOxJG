@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import fields
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -12,6 +12,10 @@ class TestPawcareBillingRules(TransactionCase):
         super().setUpClass()
         cls.partner = cls.env['res.partner'].create({
             'name': 'Billing Test Parent',
+            'is_pet_parent': True,
+        })
+        cls.other_partner = cls.env['res.partner'].create({
+            'name': 'Other Billing Parent',
             'is_pet_parent': True,
         })
         cls.pet = cls.env['pawcare.pet'].create({
@@ -35,6 +39,28 @@ class TestPawcareBillingRules(TransactionCase):
             ('type', 'in', ('bank', 'cash')),
             ('company_id', '=', cls.env.company.id),
         ], limit=1)
+
+        def _make_user(login, group_xmlids):
+            return cls.env['res.users'].create({
+                'name': login,
+                'login': login,
+                'email': f'{login}@example.com',
+                'group_ids': [(6, 0, [cls.env.ref(x).id for x in group_xmlids])],
+            })
+
+        cls.manager_user = _make_user('bil_mgr_t', ['pawcare_core.group_pawcare_manager'])
+        cls.fd_user = _make_user('bil_fd_t', ['pawcare_core.group_pawcare_front_desk'])
+        cls.vet_user = _make_user('bil_vet_t', ['pawcare_core.group_pawcare_vet'])
+        cls.groomer_user = _make_user('bil_grm_t', ['pawcare_core.group_pawcare_groomer'])
+        cls.caretaker_user = _make_user('bil_brk_t', ['pawcare_core.group_pawcare_caretaker'])
+        cls.pharmacy_user = _make_user('bil_phr_t', ['pawcare_core.group_pawcare_pharmacy'])
+        cls.portal_user = cls.env['res.users'].create({
+            'name': 'Bil Portal User',
+            'login': 'bil_portal_t',
+            'email': 'bil_portal@example.com',
+            'partner_id': cls.partner.id,
+            'group_ids': [(6, 0, [cls.env.ref('base.group_portal').id, cls.env.ref('pawcare_core.group_pawcare_pet_parent').id])],
+        })
 
     def _make_invoice(self, source_ref=False, discount=0.0):
         return self.env['account.move'].create({
@@ -66,6 +92,20 @@ class TestPawcareBillingRules(TransactionCase):
         self._make_invoice(source_ref='APT-DUP-001')
         with self.assertRaises(ValidationError):
             self._make_invoice(source_ref='APT-DUP-001')
+
+    def test_pet_parent_mismatch_blocked_on_invoice(self):
+        with self.assertRaises(ValidationError):
+            self.env['account.move'].create({
+                'move_type': 'out_invoice',
+                'partner_id': self.other_partner.id,
+                'pawcare_pet_id': self.pet.id,
+                'invoice_line_ids': [(0, 0, {
+                    'product_id': self.service.id,
+                    'name': 'Mismatch Test',
+                    'quantity': 1.0,
+                    'price_unit': 100.0,
+                })],
+            })
 
     def test_partial_payment_and_reconciliation(self):
         inv = self._make_invoice(source_ref='APT-PAY-001')
@@ -111,3 +151,32 @@ class TestPawcareBillingRules(TransactionCase):
         self.assertEqual(refunds.move_type, 'out_refund')
         self.assertEqual(refunds.reversed_entry_id, inv)
         self.assertEqual(inv.state, 'posted')
+
+    def test_billing_service_rbac_and_duplicate_credit_note(self):
+        if 'pawcare.billing.service.api' not in self.env:
+            return
+        api = self.env['pawcare.billing.service.api']
+        for user in (self.portal_user, self.vet_user, self.groomer_user, self.caretaker_user, self.pharmacy_user):
+            with self.assertRaises(AccessError):
+                api.with_user(user).get_dashboard_data()
+            with self.assertRaises(AccessError):
+                api.with_user(user).export_report_csv()
+
+        # Front desk can draft invoice, but cannot post or issue credit notes
+        inv_res = api.with_user(self.fd_user).save_invoice({
+            'partner_id': self.partner.id,
+            'pet_id': self.pet.id,
+            'service_type': 'consultation',
+            'lines': [{'product_id': self.service.id, 'description': 'Consult', 'quantity': 1, 'price_unit': 1000, 'tax_id': self.tax_18.id}],
+        })
+        mid = inv_res['move_id']
+        with self.assertRaises(AccessError):
+            api.with_user(self.fd_user).post_invoice(mid)
+
+        # Manager posts, issues credit note once, second attempt blocked
+        api.with_user(self.manager_user).post_invoice(mid)
+        with self.assertRaises(UserError):
+            api.with_user(self.manager_user).cancel_invoice(mid)
+        api.with_user(self.manager_user).create_credit_note(mid, 'Duplicate charge')
+        with self.assertRaises(UserError):
+            api.with_user(self.manager_user).create_credit_note(mid, 'Second attempt')

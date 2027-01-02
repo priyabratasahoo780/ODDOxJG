@@ -2,33 +2,102 @@
 import csv
 import io
 import re
-from datetime import date, timedelta
+from datetime import date, datetime
+import pytz
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+_LOCK_BILL_PAY = 0x50425059  # 'PBPY'
+_LOCK_BILL_REF = 0x50425246  # 'PBRF'
+_ALLOWED_SERVICE_TYPES = {'consultation', 'vaccination', 'grooming', 'boarding', 'pharmacy', 'package', 'membership', 'other'}
+_ALLOWED_METHODS = {'cash', 'upi', 'card', 'bank', 'other'}
+_ALLOWED_PERIODS = {'daily', 'weekly', 'monthly'}
+
+
+def _csv_safe(val):
+    s = str(val if val is not None else '')
+    if s and s[0] in ('=', '+', '-', '@', '\t', '\r'):
+        return "'" + s
+    return s
 
 
 class PawcareBillingServiceApi(models.AbstractModel):
     _name = 'pawcare.billing.service.api'
     _description = 'PawCare Billing & Payments 2-Page ORM Service (native Odoo Accounting)'
 
+    def _local_today(self):
+        tz_name = self.env.user.tz or self.env.context.get('tz') or 'Asia/Kolkata'
+        try:
+            tz = pytz.timezone(tz_name)
+        except Exception:
+            tz = pytz.timezone('Asia/Kolkata')
+        return datetime.now(tz).date()
+
     def _can_bill(self):
+        user = self.env.user
         return (
-            self.env.user.has_group('pawcare_core.group_pawcare_front_desk')
-            or self.env.user.has_group('pawcare_core.group_pawcare_manager')
-            or self.env.user.has_group('account.group_account_invoice')
-            or self.env.su
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('account.group_account_invoice')
+            or user.has_group('account.group_account_manager')
         )
 
     def _can_post_or_refund(self):
+        user = self.env.user
         return (
-            self.env.user.has_group('pawcare_core.group_pawcare_manager')
-            or self.env.user.has_group('account.group_account_invoice')
-            or self.env.user.has_group('account.group_account_manager')
-            or self.env.su
+            self.env.su
+            or user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('account.group_account_invoice')
+            or user.has_group('account.group_account_manager')
         )
 
+    def _check_bill_access(self):
+        if not self._can_bill():
+            raise AccessError(_('You are not authorized to access Billing & Payments records.'))
+
+    def _check_post_or_refund_access(self):
+        if not self._can_post_or_refund():
+            raise AccessError(_('Only Clinic Managers or Accounting staff can post invoices, cancel documents, or issue credit notes.'))
+
+    def _safe_int(self, val, label='value'):
+        if val in (None, False, '', 'all'):
+            return 0
+        try:
+            return int(val)
+        except (ValueError, TypeError):
+            raise ValidationError(_('Invalid numeric %(label)s.', label=label))
+
+    def _safe_float(self, val, label='amount'):
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            raise ValidationError(_('Invalid numeric %(label)s.', label=label))
+
+    def _safe_date(self, val, label='date'):
+        if not val:
+            return False
+        if isinstance(val, date):
+            return val
+        try:
+            d = fields.Date.from_string(str(val).strip())
+        except Exception:
+            raise ValidationError(_('Invalid %(label)s format. Expected YYYY-MM-DD.', label=label))
+        if not d:
+            raise ValidationError(_('Invalid %(label)s format. Expected YYYY-MM-DD.', label=label))
+        return d
+
+    def _get_customer_move(self, move_id):
+        mid = self._safe_int(move_id, 'invoice ID')
+        move = self.env['account.move'].browse(mid).exists()
+        if not move or move.move_type not in ('out_invoice', 'out_refund') or move.company_id != self.env.company:
+            raise UserError(_('Customer invoice not found.'))
+        return move
+
     def _compute_display_status(self, m, today=None):
-        today = today or date.today()
+        today = today or self._local_today()
         if m.move_type == 'out_refund':
             return ('credit_note', 'Credit Note') if m.state != 'cancel' else ('cancelled', 'Cancelled')
         if m.state == 'cancel':
@@ -79,15 +148,25 @@ class PawcareBillingServiceApi(models.AbstractModel):
 
     @api.model
     def get_dashboard_data(self, period='monthly', search='', status='all', payment_method='all', date_from='', date_to='', sort_by='invoice_date', sort_dir='desc', page=1, page_size=10):
+        self._check_bill_access()
+        if period not in _ALLOWED_PERIODS:
+            period = 'monthly'
         Move = self.env['account.move']
         Payment = self.env['account.payment']
-        today = date.today()
+        today = self._local_today()
 
-        domain = [('move_type', 'in', ('out_invoice', 'out_refund'))]
-        if date_from:
-            domain.append(('invoice_date', '>=', date_from))
-        if date_to:
-            domain.append(('invoice_date', '<=', date_to))
+        domain = [
+            ('move_type', 'in', ('out_invoice', 'out_refund')),
+            ('company_id', '=', self.env.company.id),
+        ]
+        dt_from = self._safe_date(date_from, 'start date')
+        dt_to = self._safe_date(date_to, 'end date')
+        if dt_from and dt_to and dt_to < dt_from:
+            raise ValidationError(_('End date cannot be earlier than start date.'))
+        if dt_from:
+            domain.append(('invoice_date', '>=', dt_from))
+        if dt_to:
+            domain.append(('invoice_date', '<=', dt_to))
         q = (search or '').strip()
         if q:
             domain += ['|', '|', ('name', 'ilike', q), ('partner_id.name', 'ilike', q), ('pawcare_pet_id.name', 'ilike', q)]
@@ -99,41 +178,50 @@ class PawcareBillingServiceApi(models.AbstractModel):
         gross_invoiced = sum(posted_inv.mapped('amount_total'))
         total_refunds = sum(posted_ref.mapped('amount_total'))
         total_revenue = gross_invoiced - total_refunds
-        amount_collected = sum((m.amount_total - m.amount_residual) for m in posted_inv)
-        pending_payments = sum(m.amount_residual for m in posted_inv if m.amount_residual > 0)
+        amount_collected = sum(max((m.amount_total or 0.0) - (m.amount_residual or 0.0), 0.0) for m in posted_inv)
+        pending_payments = sum(m.amount_residual for m in posted_inv if (m.amount_residual or 0.0) > 0)
         overdue_moves = posted_inv.filtered(lambda m: m.payment_state not in ('paid', 'in_payment', 'reversed') and m.invoice_date_due and m.invoice_date_due < today)
         partial_moves = posted_inv.filtered(lambda m: m.payment_state == 'partial')
 
-        # Revenue chart by daily / weekly / monthly
+        # Net revenue chart (posted invoices minus posted credit notes)
         rev_buckets = {}
-        for m in posted_inv:
-            d = m.invoice_date or today
+        def _bucket(d):
             if period == 'daily':
-                key = d.strftime('%Y-%m-%d')
-                lbl = d.strftime('%d %b')
-            elif period == 'weekly':
+                return d.strftime('%Y-%m-%d'), d.strftime('%d %b')
+            if period == 'weekly':
                 iso_y, iso_w, _ = d.isocalendar()
-                key = f'{iso_y}-W{iso_w:02d}'
-                lbl = f'W{iso_w} {iso_y}'
-            else:
-                key = d.strftime('%Y-%m')
-                lbl = d.strftime('%b %Y')
-            if key not in rev_buckets:
-                rev_buckets[key] = {'key': key, 'label': lbl, 'amount': 0.0}
+                return f'{iso_y}-W{iso_w:02d}', f'W{iso_w} {iso_y}'
+            return d.strftime('%Y-%m'), d.strftime('%b %Y')
+
+        for m in posted_inv:
+            key, lbl = _bucket(m.invoice_date or today)
+            rev_buckets.setdefault(key, {'key': key, 'label': lbl, 'amount': 0.0})
             rev_buckets[key]['amount'] += (m.amount_total or 0.0)
+        for r in posted_ref:
+            key, lbl = _bucket(r.invoice_date or today)
+            rev_buckets.setdefault(key, {'key': key, 'label': lbl, 'amount': 0.0})
+            rev_buckets[key]['amount'] -= (r.amount_total or 0.0)
+
         rev_list = sorted(rev_buckets.values(), key=lambda x: x['key'])[-8:]
-        max_rev = max((r['amount'] for r in rev_list), default=1.0) or 1.0
+        max_rev = max((abs(r['amount']) for r in rev_list), default=1.0) or 1.0
         for r in rev_list:
             r['amount'] = round(r['amount'], 2)
-            r['pct'] = round((r['amount'] / max_rev) * 100)
+            r['pct'] = max(round((max(r['amount'], 0.0) / max_rev) * 100), 0)
 
-        # Payments & payment method distribution
-        pay_domain = [('payment_type', '=', 'inbound'), ('partner_type', '=', 'customer')]
-        if date_from:
-            pay_domain.append(('date', '>=', date_from))
-        if date_to:
-            pay_domain.append(('date', '<=', date_to))
+        # Payments — strictly confirmed/valid payments (exclude draft, canceled, rejected)
+        pay_domain = [
+            ('payment_type', '=', 'inbound'),
+            ('partner_type', '=', 'customer'),
+            ('company_id', '=', self.env.company.id),
+            ('state', 'not in', ('draft', 'canceled', 'rejected')),
+        ]
+        if dt_from:
+            pay_domain.append(('date', '>=', dt_from))
+        if dt_to:
+            pay_domain.append(('date', '<=', dt_to))
         if payment_method and payment_method != 'all':
+            if payment_method not in _ALLOWED_METHODS:
+                raise ValidationError(_('Invalid payment method filter.'))
             pay_domain.append(('pawcare_method_label', '=', payment_method))
         payments = Payment.search(pay_domain, order='date desc, id desc')
         method_labels = dict(Payment._fields['pawcare_method_label'].selection)
@@ -148,7 +236,6 @@ class PawcareBillingServiceApi(models.AbstractModel):
             for k, v in sorted(method_buckets.items(), key=lambda x: x[1], reverse=True)
         ]
 
-        # Status distribution & filtered table rows
         serialized_all = [self._serialize_move(m, today) for m in all_moves]
         st_buckets = {}
         for r in serialized_all:
@@ -174,11 +261,11 @@ class PawcareBillingServiceApi(models.AbstractModel):
         rows.sort(key=sort_map.get(sort_by, sort_map['invoice_date']), reverse=(sort_dir == 'desc'))
 
         total = len(rows)
-        page = max(int(page or 1), 1)
-        page_size = max(int(page_size or 10), 1)
-        total_pages = max((total + page_size - 1) // page_size, 1)
-        page = min(page, total_pages)
-        start = (page - 1) * page_size
+        page_num = max(self._safe_int(page, 'page') or 1, 1)
+        size_num = min(max(self._safe_int(page_size, 'page size') or 10, 1), 500)
+        total_pages = max((total + size_num - 1) // size_num, 1)
+        page_num = min(page_num, total_pages)
+        start = (page_num - 1) * size_num
 
         recent_tx = [{
             'id': p.id,
@@ -192,6 +279,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
         } for p in payments[:6]]
 
         return {
+            'today': str(today),
             'can_bill': self._can_bill(),
             'can_post_or_refund': self._can_post_or_refund(),
             'kpis': {
@@ -210,18 +298,23 @@ class PawcareBillingServiceApi(models.AbstractModel):
             'status_chart': status_chart,
             'recent_transactions': recent_tx,
             'overdue_alerts': [self._serialize_move(m, today) for m in overdue_moves[:5]],
-            'rows': rows[start:start + page_size],
-            'pagination': {'page': page, 'page_size': page_size, 'total_records': total, 'total_pages': total_pages},
+            'rows': rows[start:start + size_num],
+            'pagination': {'page': page_num, 'page_size': size_num, 'total_records': total, 'total_pages': total_pages},
         }
 
     @api.model
     def get_invoice_details(self, move_id=False):
+        self._check_bill_access()
         Move = self.env['account.move']
-        today = date.today()
-        recent_list = Move.search([('move_type', 'in', ('out_invoice', 'out_refund'))], order='invoice_date desc, id desc', limit=20)
-        move = Move.browse(int(move_id)).exists() if move_id else (recent_list[:1] if recent_list else False)
+        today = self._local_today()
+        recent_list = Move.search([
+            ('move_type', 'in', ('out_invoice', 'out_refund')),
+            ('company_id', '=', self.env.company.id),
+        ], order='invoice_date desc, id desc', limit=20)
+        move = self._get_customer_move(move_id) if move_id else (recent_list[:1] if recent_list else False)
         if not move:
             return {
+                'today': str(today),
                 'can_bill': self._can_bill(),
                 'can_post_or_refund': self._can_post_or_refund(),
                 'invoices_list': [],
@@ -237,8 +330,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
         discount_total = 0.0
         for ln in move.invoice_line_ids.filtered(lambda l: l.display_type == 'product'):
             gross = (ln.quantity or 0.0) * (ln.price_unit or 0.0)
-            disc_amt = gross * ((ln.discount or 0.0) / 100.0)
-            discount_total += disc_amt
+            discount_total += gross * ((ln.discount or 0.0) / 100.0)
             lines.append({
                 'id': ln.id,
                 'product_id': ln.product_id.id if ln.product_id else False,
@@ -253,17 +345,12 @@ class PawcareBillingServiceApi(models.AbstractModel):
                 'price_total': round(ln.price_total or 0.0, 2),
             })
 
-        # Tax breakdown from native tax lines
-        tax_breakdown = []
-        for tln in move.line_ids.filtered(lambda l: l.tax_line_id):
-            tax_breakdown.append({
-                'label': tln.tax_line_id.name,
-                'amount': round(abs(tln.balance), 2),
-            })
+        tax_breakdown = [{
+            'label': tln.tax_line_id.name,
+            'amount': round(abs(tln.balance), 2),
+        } for tln in move.line_ids.filtered(lambda l: l.tax_line_id)]
 
-        # Payments from native widget + partner payments referencing invoice
         payments = []
-        seen_pay = set()
         widget = move.invoice_payments_widget
         if isinstance(widget, dict):
             for item in widget.get('content') or []:
@@ -274,7 +361,6 @@ class PawcareBillingServiceApi(models.AbstractModel):
                 if pid:
                     pay = self.env['account.payment'].browse(pid).exists()
                     if pay:
-                        seen_pay.add(pay.id)
                         tx_ref = pay.pawcare_tx_ref or ''
                         method = dict(pay._fields['pawcare_method_label'].selection).get(pay.pawcare_method_label or '', method)
                         rec_by = pay.pawcare_received_by_id.name if pay.pawcare_received_by_id else ''
@@ -287,11 +373,9 @@ class PawcareBillingServiceApi(models.AbstractModel):
                     'received_by': rec_by,
                 })
 
-        # Linked refunds/credit notes
-        refunds_recs = Move.search([('reversed_entry_id', '=', move.id)], order='id desc')
+        refunds_recs = Move.search([('reversed_entry_id', '=', move.id), ('company_id', '=', self.env.company.id)], order='id desc')
         refunds = [self._serialize_move(r, today) for r in refunds_recs]
 
-        # Audit trail from mail.message
         msgs = self.env['mail.message'].search([
             ('model', '=', 'account.move'),
             ('res_id', '=', move.id),
@@ -313,6 +397,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
         inv_data['notes'] = move.pawcare_notes or move.narration or ''
 
         return {
+            'today': str(today),
             'can_bill': self._can_bill(),
             'can_post_or_refund': self._can_post_or_refund(),
             'invoices_list': [self._serialize_move(m, today) for m in recent_list],
@@ -326,6 +411,7 @@ class PawcareBillingServiceApi(models.AbstractModel):
 
     @api.model
     def get_form_lookups(self):
+        self._check_bill_access()
         parents = self.env['res.partner'].search([('is_pet_parent', '=', True)], order='name', limit=200)
         pets = self.env['pawcare.pet'].search([('active', '=', True)], order='name', limit=300)
         products = self.env['product.product'].search([('sale_ok', '=', True), ('active', '=', True)], order='name', limit=200)
@@ -346,29 +432,61 @@ class PawcareBillingServiceApi(models.AbstractModel):
 
     @api.model
     def save_invoice(self, vals, move_id=False):
-        if not self._can_bill():
-            raise UserError(_('You do not have permission to create or edit invoices.'))
-        partner_id = int(vals.get('partner_id') or 0)
+        self._check_bill_access()
+        if not isinstance(vals, dict):
+            raise ValidationError(_('Invalid invoice payload.'))
+        partner_id = self._safe_int(vals.get('partner_id'), 'customer ID')
         if not partner_id:
             raise ValidationError(_('Customer / Pet Parent is required.'))
+        partner = self.env['res.partner'].browse(partner_id).exists()
+        if not partner:
+            raise ValidationError(_('Selected customer not found.'))
+
+        pet_id = self._safe_int(vals.get('pet_id'), 'pet ID') or False
+        if pet_id:
+            pet = self.env['pawcare.pet'].browse(pet_id).exists()
+            if not pet:
+                raise ValidationError(_('Selected pet not found.'))
+            if pet.partner_id != partner:
+                raise ValidationError(_('Selected pet does not belong to this Pet Parent.'))
+
+        service_type = vals.get('service_type') or 'other'
+        if service_type not in _ALLOWED_SERVICE_TYPES:
+            raise ValidationError(_('Invalid service type.'))
+
+        today = self._local_today()
+        inv_date = self._safe_date(vals.get('invoice_date'), 'invoice date') or today
+        due_date = self._safe_date(vals.get('due_date'), 'due date') or inv_date
+        if due_date < inv_date:
+            raise ValidationError(_('Due date cannot be earlier than the invoice date.'))
+
         raw_lines = [l for l in (vals.get('lines') or []) if l.get('description') or l.get('product_id')]
         if not raw_lines:
             raise ValidationError(_('Add at least one invoice line item.'))
 
+        Tax = self.env['account.tax']
+        Product = self.env['product.product']
         inv_lines = []
         for l in raw_lines:
-            qty = float(l.get('quantity') or 0.0)
-            price = float(l.get('price_unit') or 0.0)
-            disc = float(l.get('discount') or 0.0)
+            qty = self._safe_float(l.get('quantity') or 0.0, 'quantity')
+            price = self._safe_float(l.get('price_unit') or 0.0, 'unit price')
+            disc = self._safe_float(l.get('discount') or 0.0, 'discount')
             if qty <= 0:
                 raise ValidationError(_('Line quantity must be greater than zero.'))
             if price < 0:
                 raise ValidationError(_('Unit price cannot be negative.'))
             if disc < 0 or disc > 100:
                 raise ValidationError(_('Discount percentage must be between 0 and 100.'))
-            tax_id = int(l.get('tax_id') or 0)
+            prod_id = self._safe_int(l.get('product_id'), 'product ID') or False
+            if prod_id and not Product.browse(prod_id).exists():
+                raise ValidationError(_('Selected product on invoice line was not found.'))
+            tax_id = self._safe_int(l.get('tax_id'), 'tax ID') or False
+            if tax_id:
+                tax = Tax.browse(tax_id).exists()
+                if not tax or tax.type_tax_use != 'sale' or tax.company_id != self.env.company:
+                    raise ValidationError(_('Selected tax is invalid for customer invoices.'))
             inv_lines.append((0, 0, {
-                'product_id': int(l['product_id']) if l.get('product_id') else False,
+                'product_id': prod_id,
                 'name': (l.get('description') or 'Clinic Service').strip(),
                 'quantity': qty,
                 'price_unit': price,
@@ -378,53 +496,68 @@ class PawcareBillingServiceApi(models.AbstractModel):
 
         clean = {
             'move_type': 'out_invoice',
-            'partner_id': partner_id,
-            'pawcare_pet_id': int(vals['pet_id']) if vals.get('pet_id') else False,
-            'pawcare_service_type': vals.get('service_type') or 'other',
+            'partner_id': partner.id,
+            'pawcare_pet_id': pet_id,
+            'pawcare_service_type': service_type,
             'pawcare_source_ref': (vals.get('source_ref') or '').strip() or False,
             'pawcare_notes': (vals.get('notes') or '').strip() or False,
-            'invoice_date': vals.get('invoice_date') or fields.Date.context_today(self),
-            'invoice_date_due': vals.get('due_date') or fields.Date.context_today(self),
+            'invoice_date': inv_date,
+            'invoice_date_due': due_date,
         }
-        Move = self.env['account.move']
         if move_id:
-            move = Move.browse(int(move_id)).exists()
-            if not move or move.state != 'draft':
+            move = self._get_customer_move(move_id)
+            if move.state != 'draft':
                 raise UserError(_('Only draft invoices can be edited.'))
             move.invoice_line_ids.unlink()
             clean['invoice_line_ids'] = inv_lines
             move.write(clean)
         else:
             clean['invoice_line_ids'] = inv_lines
-            move = Move.create(clean)
+            move = self.env['account.move'].create(clean)
         return {'ok': True, 'move_id': move.id}
 
     @api.model
     def post_invoice(self, move_id):
-        if not self._can_post_or_refund():
-            raise UserError(_('Only Clinic Managers or Accounting staff can post invoices.'))
-        move = self.env['account.move'].browse(int(move_id)).exists()
-        if not move or move.state != 'draft':
+        self._check_post_or_refund_access()
+        move = self._get_customer_move(move_id)
+        if move.state != 'draft':
             raise UserError(_('Only draft invoices can be posted.'))
         move.action_post()
         return {'ok': True, 'name': move.name}
 
     @api.model
     def record_payment(self, move_id, vals):
-        if not self._can_bill():
-            raise UserError(_('You do not have permission to record payments.'))
-        move = self.env['account.move'].browse(int(move_id)).exists()
-        if not move or move.state != 'posted':
-            raise UserError(_('Payments can only be recorded against posted invoices.'))
-        amount = float(vals.get('amount') or 0.0)
+        self._check_bill_access()
+        if not isinstance(vals, dict):
+            raise ValidationError(_('Invalid payment payload.'))
+        move = self._get_customer_move(move_id)
+
+        # Serialize concurrent payments against the same invoice to prevent overpayment races
+        self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_BILL_PAY, move.id))
+        move.invalidate_recordset(['state', 'amount_residual', 'payment_state'])
+
+        if move.state != 'posted' or move.move_type != 'out_invoice':
+            raise UserError(_('Payments can only be recorded against posted customer invoices.'))
+        amount = self._safe_float(vals.get('amount') or 0.0, 'payment amount')
         if amount <= 0:
             raise ValidationError(_('Payment amount must be greater than zero.'))
-        if amount > (move.amount_residual + 0.01):
+        if amount > ((move.amount_residual or 0.0) + 0.01):
             raise ValidationError(_('Payment amount exceeds remaining balance of ₹%.2f.', move.amount_residual))
-        journal_id = int(vals.get('journal_id') or 0)
-        if not journal_id:
-            j = self.env['account.journal'].search([('type', 'in', ('bank', 'cash')), ('company_id', '=', self.env.company.id)], limit=1)
-            journal_id = j.id
+
+        method = vals.get('method') or 'cash'
+        if method not in _ALLOWED_METHODS:
+            raise ValidationError(_('Invalid payment method.'))
+
+        journal_id = self._safe_int(vals.get('journal_id'), 'journal ID')
+        if journal_id:
+            journal = self.env['account.journal'].browse(journal_id).exists()
+            if not journal or journal.type not in ('bank', 'cash') or journal.company_id != self.env.company:
+                raise ValidationError(_('Invalid payment journal for this company.'))
+        else:
+            journal = self.env['account.journal'].search([('type', 'in', ('bank', 'cash')), ('company_id', '=', self.env.company.id)], limit=1)
+            if not journal:
+                raise UserError(_('No bank or cash payment journal is configured.'))
+
         tx_ref = (vals.get('tx_ref') or '').strip()
         if tx_ref:
             dup = self.env['account.payment'].search([
@@ -434,82 +567,96 @@ class PawcareBillingServiceApi(models.AbstractModel):
             if dup:
                 raise ValidationError(_('Duplicate transaction/UTR reference "%s" already exists.', tx_ref))
 
+        pay_date = self._safe_date(vals.get('payment_date'), 'payment date') or self._local_today()
         wiz = self.env['account.payment.register'].with_context(
             active_model='account.move',
             active_ids=move.ids,
         ).create({
             'amount': amount,
-            'journal_id': journal_id,
-            'payment_date': vals.get('payment_date') or fields.Date.context_today(self),
+            'journal_id': journal.id,
+            'payment_date': pay_date,
             'communication': tx_ref or move.name,
         })
         payments = wiz._create_payments()
         if payments:
             payments.write({
-                'pawcare_method_label': vals.get('method') or 'cash',
+                'pawcare_method_label': method,
                 'pawcare_tx_ref': tx_ref or False,
                 'pawcare_received_by_id': self.env.user.id,
                 'pawcare_notes': (vals.get('notes') or '').strip() or False,
             })
         move.message_post(body=_(
-            'Payment of ₹%(amt).2f recorded via %(method)s (Ref: %(ref)s).',
-            amt=amount, method=(vals.get('method') or 'cash').upper(), ref=tx_ref or 'N/A',
+            'Payment of ₹%(amt).2f recorded via %(method)s (Ref: %(ref)s) by %(user)s.',
+            amt=amount, method=method.upper(), ref=tx_ref or 'N/A', user=self.env.user.name,
         ))
         return {'ok': True}
 
     @api.model
     def create_credit_note(self, move_id, reason=''):
-        if not self._can_post_or_refund():
-            raise UserError(_('Only Clinic Managers or Accounting staff can issue credit notes / refunds.'))
-        if not (reason or '').strip():
+        self._check_post_or_refund_access()
+        clean_reason = (reason or '').strip()
+        if not clean_reason:
             raise ValidationError(_('A reason is required to issue a credit note / refund.'))
-        move = self.env['account.move'].browse(int(move_id)).exists()
-        if not move or move.state != 'posted' or move.move_type != 'out_invoice':
+        move = self._get_customer_move(move_id)
+
+        self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_BILL_REF, move.id))
+        move.invalidate_recordset(['state', 'payment_state'])
+
+        if move.state != 'posted' or move.move_type != 'out_invoice':
             raise UserError(_('Credit notes can only be created from posted customer invoices.'))
+        if move.payment_state == 'reversed':
+            raise UserError(_('Invoice %s has already been reversed by a credit note.', move.name))
+        existing_cn = self.env['account.move'].search([
+            ('reversed_entry_id', '=', move.id),
+            ('state', '!=', 'cancel'),
+        ], limit=1)
+        if existing_cn:
+            raise UserError(_('Invoice %(inv)s already has an active credit note (%(cn)s).', inv=move.name, cn=existing_cn.name))
+
         refunds = move._reverse_moves(default_values_list=[{
-            'ref': reason.strip(),
-            'pawcare_notes': reason.strip(),
-            'invoice_date': fields.Date.context_today(self),
+            'ref': clean_reason,
+            'pawcare_notes': clean_reason,
+            'invoice_date': self._local_today(),
         }])
         refund = refunds[0]
         refund.action_post()
-        move.message_post(body=_('Credit Note %(cn)s issued. Reason: %(r)s', cn=refund.name, r=reason.strip()))
+        move.message_post(body=_('Credit Note %(cn)s issued by %(user)s. Reason: %(r)s', cn=refund.name, user=self.env.user.name, r=clean_reason))
         return {'ok': True, 'refund_id': refund.id, 'refund_name': refund.name}
 
     @api.model
     def cancel_invoice(self, move_id):
-        if not self._can_post_or_refund():
-            raise UserError(_('Only Clinic Managers or Accounting staff can cancel invoices.'))
-        move = self.env['account.move'].browse(int(move_id)).exists()
-        if not move:
-            raise UserError(_('Invoice not found.'))
+        self._check_post_or_refund_access()
+        move = self._get_customer_move(move_id)
+        if move.state != 'draft':
+            raise UserError(_('Only draft invoices can be cancelled directly. Use a Credit Note / Refund for posted invoices.'))
         move.button_cancel()
         return {'ok': True}
 
     @api.model
     def get_pdf_action(self, move_id):
-        move = self.env['account.move'].browse(int(move_id)).exists()
-        if not move:
-            raise UserError(_('Invoice not found.'))
+        self._check_bill_access()
+        move = self._get_customer_move(move_id)
         return self.env.ref('account.account_invoices').report_action(move)
 
     @api.model
     def send_invoice_action(self, move_id):
-        move = self.env['account.move'].browse(int(move_id)).exists()
-        if not move:
-            raise UserError(_('Invoice not found.'))
+        self._check_bill_access()
+        move = self._get_customer_move(move_id)
+        if move.state != 'posted':
+            raise UserError(_('Only posted invoices can be sent to customers.'))
         return move.action_invoice_sent()
 
     @api.model
     def export_report_csv(self, date_from='', date_to='', status='all'):
+        self._check_bill_access()
         data = self.get_dashboard_data(date_from=date_from, date_to=date_to, status=status, page=1, page_size=500)
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow(['Invoice Number', 'Pet Parent', 'Pet', 'Service', 'Invoice Date', 'Due Date', 'Subtotal', 'Tax', 'Total', 'Paid', 'Balance Due', 'Status'])
         for r in data['rows']:
             writer.writerow([
-                r['name'], r['partner_name'], r['pet_name'], r['service_type_label'],
+                _csv_safe(r['name']), _csv_safe(r['partner_name']), _csv_safe(r['pet_name']), _csv_safe(r['service_type_label']),
                 r['invoice_date'], r['due_date'], r['amount_untaxed'], r['amount_tax'],
-                r['amount_total'], r['amount_paid'], r['amount_residual'], r['status_label'],
+                r['amount_total'], r['amount_paid'], r['amount_residual'], _csv_safe(r['status_label']),
             ])
         return buf.getvalue()

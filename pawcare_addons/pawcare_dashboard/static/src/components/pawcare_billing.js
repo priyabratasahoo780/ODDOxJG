@@ -24,18 +24,25 @@ const NAV_ITEMS = [
     { id: "settings", label: "Settings", icon: "fa-cog", model: "res.config.settings", viewModes: [[false, "form"]], ctx: { module: "pawcare_core" } },
 ];
 
+function localDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
 const EMPTY_LINE = () => ({ product_id: "", description: "", quantity: 1, price_unit: 0, discount: 0, tax_id: "" });
 
-const EMPTY_INV = () => {
-    const today = new Date().toISOString().slice(0, 10);
+const EMPTY_INV = (today = "") => {
+    const dt = today || localDateStr();
     return {
         id: null,
         partner_id: "",
         pet_id: "",
         service_type: "consultation",
         source_ref: "",
-        invoice_date: today,
-        due_date: today,
+        invoice_date: dt,
+        due_date: dt,
         notes: "",
         lines: [EMPTY_LINE()],
     };
@@ -84,7 +91,7 @@ export class PawcareBillingUI extends Component {
 
             showPayModal: false,
             payTargetMove: null,
-            payForm: { amount: 0, payment_date: new Date().toISOString().slice(0, 10), journal_id: "", method: "upi", tx_ref: "", notes: "" },
+            payForm: { amount: 0, payment_date: localDateStr(), journal_id: "", method: "upi", tx_ref: "", notes: "" },
 
             showRefundModal: false,
             refundReason: "",
@@ -142,7 +149,7 @@ export class PawcareBillingUI extends Component {
                 this.state.sortBy, this.state.sortDir, this.state.currentPage, this.state.pageSize,
             ]);
         } catch (err) {
-            this.state.errorBanner = err.message || "Could not load billing dashboard.";
+            this.state.errorBanner = err.data?.message || err.message || "Could not load billing dashboard.";
         } finally {
             this.state.loading = false;
         }
@@ -155,6 +162,16 @@ export class PawcareBillingUI extends Component {
 
     async onDashFilter(key, ev) {
         this.state[key] = ev.target.value;
+        this.state.currentPage = 1;
+        await this.loadDashboard();
+    }
+
+    async resetDashFilters() {
+        this.state.search = "";
+        this.state.statusFilter = "all";
+        this.state.methodFilter = "all";
+        this.state.dateFrom = "";
+        this.state.dateTo = "";
         this.state.currentPage = 1;
         await this.loadDashboard();
     }
@@ -186,12 +203,12 @@ export class PawcareBillingUI extends Component {
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `pawcare_billing_report_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `pawcare_billing_report_${localDateStr()}.csv`;
             a.click();
             URL.revokeObjectURL(url);
             this.notification.add("Billing CSV report downloaded.", { type: "success" });
         } catch (err) {
-            this.notification.add(err.message || "Export failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Export failed.", { type: "danger" });
         }
     }
 
@@ -220,8 +237,13 @@ export class PawcareBillingUI extends Component {
 
     // ---------- Create / Edit Draft Invoice Modal ----------
     async openCreateInvoice() {
-        await this.ensureLookups();
-        this.state.invForm = EMPTY_INV();
+        try {
+            await this.ensureLookups();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Permission denied.", { type: "danger" });
+            return;
+        }
+        this.state.invForm = EMPTY_INV(this.state.dash?.today || this.state.detail?.today || localDateStr());
         this.state.showInvModal = true;
     }
 
@@ -271,6 +293,7 @@ export class PawcareBillingUI extends Component {
     }
 
     async submitInvoice() {
+        if (this.state.saving) return;
         this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.billing.service.api", "save_invoice", [
@@ -280,36 +303,49 @@ export class PawcareBillingUI extends Component {
             this.notification.add(this.state.invForm.id ? "Draft invoice updated." : "Draft invoice created.", { type: "success" });
             await this.openInvoiceDetail(res.move_id);
         } catch (err) {
-            this.notification.add(err.message || "Could not save invoice.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not save invoice.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
     async postInvoice(moveId) {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.billing.service.api", "post_invoice", [moveId]);
             this.notification.add(`Invoice ${res.name} posted.`, { type: "success" });
             if (this.state.page === "details") await this.openInvoiceDetail(moveId);
             else await this.loadDashboard();
         } catch (err) {
-            this.notification.add(err.message || "Could not post invoice.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not post invoice.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     async cancelInvoice(moveId) {
+        if (this.state.saving) return;
+        this.state.saving = true;
         try {
             await this.orm.call("pawcare.billing.service.api", "cancel_invoice", [moveId]);
             this.notification.add("Invoice cancelled.", { type: "success" });
             await this.openInvoiceDetail(moveId);
         } catch (err) {
-            this.notification.add(err.message || "Could not cancel invoice.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not cancel invoice.", { type: "danger" });
+        } finally {
+            this.state.saving = false;
         }
     }
 
     // ---------- Payment Modal ----------
     async openPayModal(inv = null) {
-        await this.ensureLookups();
+        try {
+            await this.ensureLookups();
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Permission denied.", { type: "danger" });
+            return;
+        }
         const target = inv || (this.state.detail ? this.state.detail.invoice : null);
         if (!target || target.state !== "posted" || target.amount_residual <= 0) {
             this.notification.add("Select a posted invoice with an open balance to record payment.", { type: "warning" });
@@ -319,7 +355,7 @@ export class PawcareBillingUI extends Component {
         this.state.payTargetMove = target;
         this.state.payForm = {
             amount: target.amount_residual,
-            payment_date: new Date().toISOString().slice(0, 10),
+            payment_date: this.state.dash?.today || this.state.detail?.today || localDateStr(),
             journal_id: defaultJ ? String(defaultJ.id) : "",
             method: defaultJ && defaultJ.type === "cash" ? "cash" : "upi",
             tx_ref: "",
@@ -329,6 +365,7 @@ export class PawcareBillingUI extends Component {
     }
 
     async submitPayment() {
+        if (this.state.saving) return;
         this.state.saving = true;
         try {
             await this.orm.call("pawcare.billing.service.api", "record_payment", [
@@ -339,7 +376,7 @@ export class PawcareBillingUI extends Component {
             if (this.state.page === "details") await this.openInvoiceDetail(this.state.payTargetMove.id);
             else await this.loadDashboard();
         } catch (err) {
-            this.notification.add(err.message || "Payment failed.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Payment failed.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
@@ -352,7 +389,7 @@ export class PawcareBillingUI extends Component {
     }
 
     async submitRefund() {
-        if (!this.state.detail || !this.state.detail.invoice) return;
+        if (this.state.saving || !this.state.detail || !this.state.detail.invoice) return;
         this.state.saving = true;
         try {
             const res = await this.orm.call("pawcare.billing.service.api", "create_credit_note", [
@@ -362,20 +399,28 @@ export class PawcareBillingUI extends Component {
             this.notification.add(`Credit note ${res.refund_name} created.`, { type: "success" });
             await this.openInvoiceDetail(this.state.detail.invoice.id);
         } catch (err) {
-            this.notification.add(err.message || "Could not create credit note.", { type: "danger" });
+            this.notification.add(err.data?.message || err.message || "Could not create credit note.", { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
     async printPdf(moveId) {
-        const act = await this.orm.call("pawcare.billing.service.api", "get_pdf_action", [moveId]);
-        this.action.doAction(act);
+        try {
+            const act = await this.orm.call("pawcare.billing.service.api", "get_pdf_action", [moveId]);
+            this.action.doAction(act);
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not generate invoice PDF.", { type: "danger" });
+        }
     }
 
     async sendInvoice(moveId) {
-        const act = await this.orm.call("pawcare.billing.service.api", "send_invoice_action", [moveId]);
-        this.action.doAction(act);
+        try {
+            const act = await this.orm.call("pawcare.billing.service.api", "send_invoice_action", [moveId]);
+            this.action.doAction(act);
+        } catch (err) {
+            this.notification.add(err.data?.message || err.message || "Could not open email composer.", { type: "danger" });
+        }
     }
 }
 

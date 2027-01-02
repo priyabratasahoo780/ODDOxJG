@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
+import zlib
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
+
+_LOCK_SRC_INV = 0x50494E56  # 'PINV'
+_LOCK_PAY_REF = 0x50504159  # 'PPAY'
 
 
 class AccountMove(models.Model):
@@ -29,24 +33,35 @@ class AccountMove(models.Model):
     )
     pawcare_notes = fields.Text(string='Clinic Billing Notes')
 
+    @api.constrains('pawcare_pet_id', 'partner_id')
+    def _check_pet_parent_match(self):
+        for rec in self:
+            if rec.pawcare_pet_id and rec.partner_id and rec.move_type in ('out_invoice', 'out_refund'):
+                if rec.pawcare_pet_id.partner_id and rec.pawcare_pet_id.partner_id != rec.partner_id:
+                    raise ValidationError(_(
+                        'Linked pet %(pet)s belongs to %(owner)s, not %(customer)s.',
+                        pet=rec.pawcare_pet_id.name,
+                        owner=rec.pawcare_pet_id.partner_id.name,
+                        customer=rec.partner_id.name,
+                    ))
+
     @api.constrains('pawcare_source_ref', 'move_type', 'state')
     def _check_duplicate_source_invoice(self):
         for rec in self:
-            if (
-                rec.pawcare_source_ref
-                and rec.move_type == 'out_invoice'
-                and rec.state != 'cancel'
-            ):
+            ref = (rec.pawcare_source_ref or '').strip()
+            if ref and rec.move_type == 'out_invoice' and rec.state != 'cancel':
+                key = zlib.crc32(ref.lower().encode('utf-8')) & 0x7FFFFFFF
+                self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_SRC_INV, key))
                 dup = self.search([
                     ('id', '!=', rec.id),
-                    ('pawcare_source_ref', '=', rec.pawcare_source_ref),
+                    ('pawcare_source_ref', '=', ref),
                     ('move_type', '=', 'out_invoice'),
                     ('state', '!=', 'cancel'),
                 ], limit=1)
                 if dup:
                     raise ValidationError(_(
                         'Duplicate invoicing blocked: source reference "%(ref)s" is already linked to invoice %(inv)s.',
-                        ref=rec.pawcare_source_ref,
+                        ref=ref,
                         inv=dup.name or 'Draft',
                     ))
 
@@ -84,6 +99,8 @@ class AccountPayment(models.Model):
         for rec in self:
             ref = (rec.pawcare_tx_ref or '').strip()
             if ref and rec.state not in ('canceled', 'rejected'):
+                key = zlib.crc32(ref.lower().encode('utf-8')) & 0x7FFFFFFF
+                self.env.cr.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_LOCK_PAY_REF, key))
                 dup = self.search([
                     ('id', '!=', rec.id),
                     ('pawcare_tx_ref', '=ilike', ref),

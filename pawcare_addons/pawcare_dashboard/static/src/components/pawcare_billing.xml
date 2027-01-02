@@ -26,7 +26,7 @@
                         <button t-attf-class="#{state.page === 'dashboard' ? 'active' : ''}" t-on-click="loadDashboard">Billing Dashboard</button>
                         <button t-attf-class="#{state.page === 'details' ? 'active' : ''}" t-on-click="() => this.openInvoiceDetail()">Invoice Details &amp; Payments</button>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2" t-if="(state.dash &amp;&amp; state.dash.can_bill) || (state.detail &amp;&amp; state.detail.can_bill)">
                         <button class="pf-btn-outline sm" t-on-click="downloadReport"><i class="fa fa-download me-1"/> Download Reports</button>
                         <button class="pf-btn-primary sm" t-on-click="openCreateInvoice"><i class="fa fa-plus me-1"/> Create Invoice</button>
                     </div>
@@ -156,6 +156,7 @@
                                 </select>
                                 <input type="date" class="pf-select" title="From Date" t-att-value="state.dateFrom" t-on-change="(ev) => this.onDashFilter('dateFrom', ev)"/>
                                 <input type="date" class="pf-select" title="To Date" t-att-value="state.dateTo" t-on-change="(ev) => this.onDashFilter('dateTo', ev)"/>
+                                <button class="pf-link-reset" t-on-click="resetDashFilters">Reset</button>
                             </div>
 
                             <div class="table-responsive">
@@ -231,7 +232,7 @@
                                 <button class="pf-btn-primary sm" t-if="state.detail.invoice.state === 'draft' and state.detail.can_post_or_refund" t-on-click="() => this.postInvoice(state.detail.invoice.id)">Post Invoice</button>
                                 <button class="pf-btn-primary sm" t-if="state.detail.invoice.state === 'posted' and state.detail.invoice.amount_residual &gt; 0" t-on-click="() => this.openPayModal(state.detail.invoice)"><i class="fa fa-inr me-1"/> Record Payment</button>
                                 <button class="pf-btn-outline sm" t-on-click="() => this.printPdf(state.detail.invoice.id)"><i class="fa fa-print me-1"/> PDF</button>
-                                <button class="pf-btn-outline sm" t-on-click="() => this.sendInvoice(state.detail.invoice.id)"><i class="fa fa-envelope-o me-1"/> Send</button>
+                                <button class="pf-btn-outline sm" t-if="state.detail.invoice.state === 'posted'" t-on-click="() => this.sendInvoice(state.detail.invoice.id)"><i class="fa fa-envelope-o me-1"/> Send</button>
                                 <button class="pf-btn-outline sm" t-if="state.detail.invoice.state === 'posted' and state.detail.invoice.move_type === 'out_invoice' and state.detail.can_post_or_refund" t-on-click="openRefundModal">Credit Note / Refund</button>
                                 <button class="pf-btn-outline sm" t-if="state.detail.invoice.state === 'draft' and state.detail.can_post_or_refund" t-on-click="() => this.cancelInvoice(state.detail.invoice.id)">Cancel</button>
                             </div>
