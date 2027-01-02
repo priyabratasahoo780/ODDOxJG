@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="view_pawcare_service_package_list" model="ir.ui.view">
-        <field name="name">pawcare.service.package.list</field>
+    <record id="view_pawcare_service_package_kanban" model="ir.ui.view">
+        <field name="name">pawcare.service.package.kanban</field>
         <field name="model">pawcare.service.package</field>
         <field name="arch" type="xml">
-            <list string="Service Packages">
+            <kanban class="o_pawcare_pet_kanban">
+                <field name="id"/>
                 <field name="name"/>
-                <field name="category" widget="badge"/>
-                <field name="billing_type" optional="show"/>
+                <field name="category"/>
+                <field name="billing_type"/>
                 <field name="price"/>
                 <field name="duration_days"/>
                 <field name="included_consultations"/>
@@ -15,7 +16,91 @@
                 <field name="included_grooming"/>
                 <field name="pharmacy_discount_pct"/>
                 <field name="active"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex flex-column gap-2 p-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div class="min-w-0">
+                                    <strong class="fs-5 d-block text-truncate"><field name="name"/></strong>
+                                    <span class="small text-muted"><field name="billing_type"/></span>
+                                </div>
+                                <span class="badge flex-shrink-0" style="background:#FFE0BF;color:#E96A12;border:1px solid #F5DCC5;">
+                                    <field name="category"/>
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 py-1" style="border-top:1px solid #F5DCC5;border-bottom:1px solid #F5DCC5;">
+                                <span class="fs-4 fw-bold" style="color:#E96A12;">₹ <field name="price"/></span>
+                                <span class="small text-muted">/ <field name="duration_days"/> days</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 small">
+                                <span class="badge bg-light text-dark border">
+                                    <i class="fa fa-stethoscope me-1" style="color:#FF861B;"/>
+                                    <t t-if="record.included_consultations.raw_value == -1">Unlimited Consults</t>
+                                    <t t-else=""><field name="included_consultations"/> Consults</t>
+                                </span>
+                                <span class="badge bg-light text-dark border">
+                                    <i class="fa fa-eyedropper me-1" style="color:#FF861B;"/>
+                                    <field name="included_vaccinations"/> Vaccines
+                                </span>
+                                <span class="badge bg-light text-dark border" t-if="record.included_grooming.raw_value &gt; 0">
+                                    <i class="fa fa-scissors me-1" style="color:#FF861B;"/>
+                                    <field name="included_grooming"/> Grooming
+                                </span>
+                                <span class="badge bg-success-subtle text-success" t-if="record.pharmacy_discount_pct.raw_value &gt; 0">
+                                    <field name="pharmacy_discount_pct"/>% Rx Off
+                                </span>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_pawcare_service_package_list" model="ir.ui.view">
+        <field name="name">pawcare.service.package.list</field>
+        <field name="model">pawcare.service.package</field>
+        <field name="arch" type="xml">
+            <list string="Service Packages" decoration-muted="not active">
+                <field name="name" string="Package Name"/>
+                <field name="category" string="Category" widget="badge"/>
+                <field name="billing_type" string="Type" widget="badge"
+                       decoration-info="billing_type == 'fixed'"
+                       decoration-warning="billing_type == 'recurring'"/>
+                <field name="price" string="Price (₹)"/>
+                <field name="duration_days" string="Days"/>
+                <field name="included_consultations" string="Consults"/>
+                <field name="included_vaccinations" string="Vaccines"/>
+                <field name="included_grooming" string="Grooming"/>
+                <field name="included_boarding_nights" string="Boarding" optional="hide"/>
+                <field name="pharmacy_discount_pct" string="Rx Disc %"/>
+                <field name="active" string="Active" widget="boolean_toggle"/>
             </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_service_package_search" model="ir.ui.view">
+        <field name="name">pawcare.service.package.search</field>
+        <field name="model">pawcare.service.package</field>
+        <field name="arch" type="xml">
+            <search string="Search Service Packages">
+                <field name="name"/>
+                <field name="description"/>
+                <filter string="Fixed-Duration Packages" name="filter_fixed" domain="[('billing_type', '=', 'fixed')]"/>
+                <filter string="Recurring Memberships" name="filter_recurring" domain="[('billing_type', '=', 'recurring')]"/>
+                <separator/>
+                <filter string="Wellness" name="filter_wellness" domain="[('category', '=', 'wellness')]"/>
+                <filter string="Combined Care" name="filter_combined" domain="[('category', '=', 'combined')]"/>
+                <filter string="Veterinary" name="filter_vet" domain="[('category', '=', 'veterinary')]"/>
+                <filter string="Grooming" name="filter_grooming" domain="[('category', '=', 'grooming')]"/>
+                <filter string="Vaccination" name="filter_vaccination" domain="[('category', '=', 'vaccination')]"/>
+                <separator/>
+                <filter string="Archived" name="filter_archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Category" name="group_category" context="{'group_by': 'category'}"/>
+                    <filter string="Package Type" name="group_billing_type" context="{'group_by': 'billing_type'}"/>
+                </group>
+            </search>
         </field>
     </record>
 
@@ -185,7 +270,12 @@
     <record id="action_pawcare_service_packages" model="ir.actions.act_window">
         <field name="name">Service Packages</field>
         <field name="res_model">pawcare.service.package</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_pawcare_service_package_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No service packages configured yet</p>
+            <p>Create fixed-duration care packages or recurring wellness memberships with included consultations, vaccinations, grooming, and pharmacy discounts.</p>
+        </field>
     </record>
 
     <menuitem id="menu_pawcare_memberships"
