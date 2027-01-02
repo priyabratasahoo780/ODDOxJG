@@ -202,11 +202,102 @@
         </field>
     </record>
 
+    <!-- Boarding Occupancy Pivot, Graph, List & Search Views (live kennel bookings) -->
+    <record id="view_pawcare_boarding_report_pivot" model="ir.ui.view">
+        <field name="name">pawcare.boarding.report.pivot</field>
+        <field name="model">pawcare.boarding.booking</field>
+        <field name="arch" type="xml">
+            <pivot string="Boarding Occupancy Analysis" sample="0">
+                <field name="kennel_id" type="row"/>
+                <field name="state" type="col"/>
+                <field name="nights" type="measure" string="Nights"/>
+                <field name="total_amount" type="measure" string="Revenue (₹)"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_pawcare_boarding_report_graph" model="ir.ui.view">
+        <field name="name">pawcare.boarding.report.graph</field>
+        <field name="model">pawcare.boarding.booking</field>
+        <field name="arch" type="xml">
+            <graph string="Boarding Nights by Kennel" type="bar" sample="0">
+                <field name="kennel_id"/>
+                <field name="state"/>
+                <field name="nights" type="measure" string="Nights"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_pawcare_boarding_report_list" model="ir.ui.view">
+        <field name="name">pawcare.boarding.report.list</field>
+        <field name="model">pawcare.boarding.booking</field>
+        <field name="arch" type="xml">
+            <list string="Boarding Bookings" create="0"
+                  decoration-success="state == 'checked_in'"
+                  decoration-muted="state == 'cancelled'">
+                <field name="name" string="Boarding Ref"/>
+                <field name="kennel_id" string="Kennel"/>
+                <field name="pet_id" string="Pet"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="caretaker_id" string="Caretaker" optional="show"/>
+                <field name="check_in_date" string="Check-In"/>
+                <field name="check_out_date" string="Check-Out"/>
+                <field name="nights" string="Nights" sum="Total Nights"/>
+                <field name="nightly_rate" string="Rate / Night" optional="show"/>
+                <field name="total_amount" string="Total (₹)" sum="Total Charge"/>
+                <field name="state" string="Status" widget="badge"
+                       decoration-success="state == 'checked_in'"
+                       decoration-info="state == 'confirmed'"
+                       decoration-warning="state == 'reserved'"
+                       decoration-danger="state == 'cancelled'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pawcare_boarding_report_search" model="ir.ui.view">
+        <field name="name">pawcare.boarding.report.search</field>
+        <field name="model">pawcare.boarding.booking</field>
+        <field name="arch" type="xml">
+            <search string="Search Boarding Occupancy">
+                <field name="name" string="Boarding Ref"/>
+                <field name="kennel_id" string="Kennel"/>
+                <field name="pet_id" string="Pet"/>
+                <field name="partner_id" string="Pet Parent"/>
+                <field name="caretaker_id" string="Caretaker"/>
+                <filter string="Checked In" name="filter_checked_in" domain="[('state', '=', 'checked_in')]"/>
+                <filter string="Confirmed" name="filter_confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <filter string="Reserved" name="filter_reserved" domain="[('state', '=', 'reserved')]"/>
+                <filter string="Enquiry" name="filter_draft" domain="[('state', '=', 'draft')]"/>
+                <filter string="Checked Out" name="filter_checked_out" domain="[('state', '=', 'checked_out')]"/>
+                <filter string="Cancelled" name="filter_cancelled" domain="[('state', '=', 'cancelled')]"/>
+                <separator/>
+                <filter string="Check-In Date" name="filter_check_in_date" date="check_in_date"/>
+                <group>
+                    <filter string="Kennel" name="group_kennel" context="{'group_by': 'kennel_id'}"/>
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Caretaker" name="group_caretaker" context="{'group_by': 'caretaker_id'}"/>
+                    <filter string="Pet Parent" name="group_partner" context="{'group_by': 'partner_id'}"/>
+                    <filter string="Check-In Month" name="group_check_in_month" context="{'group_by': 'check_in_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <!-- Boarding Occupancy Report -->
     <record id="action_pawcare_report_boarding" model="ir.actions.act_window">
         <field name="name">Boarding Occupancy Report</field>
         <field name="res_model">pawcare.boarding.booking</field>
-        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_mode">pivot,graph,list,form</field>
+        <field name="search_view_id" ref="view_pawcare_boarding_report_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_pawcare_boarding_report_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_pawcare_boarding_report_graph')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pawcare_boarding_report_list')}),
+            (0, 0, {'view_mode': 'form'})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No boarding bookings yet</p>
+            <p>Kennel occupancy, billable nights, and boarding charges will appear here automatically once bookings are created in <strong>Boarding &amp; Kennels</strong>.</p>
+        </field>
     </record>
 
     <!-- Appointment Performance Report -->
