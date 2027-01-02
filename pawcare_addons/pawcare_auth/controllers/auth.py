@@ -128,10 +128,13 @@ class PawcareAuthController(http.Controller):
                 return request.redirect(safe_authed or request.env.user.pawcare_get_landing_url())
             safe_next = pawcare_safe_redirect_url(raw_next)
             err_code = (post.get('err') or '').strip()
+            reg_code = (post.get('registered') or '').strip()
             success_msg = (
-                'Email verified! You can now sign in.' if post.get('verified')
-                else ('You have been signed out safely.' if post.get('logged_out')
-                      else ('Password reset successfully. Please sign in.' if post.get('reset_ok') else ''))
+                'Account created successfully! Please check your email to verify your account, then sign in.' if reg_code == '1'
+                else ('Account created successfully! You can sign in below.' if reg_code == 'mail_pending'
+                      else ('Email verified! You can now sign in.' if post.get('verified')
+                            else ('You have been signed out safely.' if post.get('logged_out')
+                                  else ('Password reset successfully. Please sign in.' if post.get('reset_ok') else ''))))
             )
             return self._render_login(
                 mode='login',
@@ -392,15 +395,8 @@ class PawcareAuthController(http.Controller):
         AuthLog.log_event('signup', email, ip, user_id=user.id, notes=f"Public portal signup; mail_accepted={mail_res['accepted']}")
 
         if mail_res['accepted']:
-            msg = 'Account created successfully! Please check your email to verify your account, then sign in.'
-        else:
-            msg = 'Account created! However, the verification email could not be sent right now. Please use Resend Verification later or contact clinic reception.'
-
-        return request.render('pawcare_auth.signup_page', {
-            'error': '',
-            'success': msg,
-            'form': {},
-        })
+            return request.redirect('/pawcare/login?registered=1')
+        return request.redirect('/pawcare/login?registered=mail_pending')
 
     @http.route(['/pawcare/verify-email'], type='http', auth='public', website=True)
     def pawcare_verify_email(self, token='', **kw):
