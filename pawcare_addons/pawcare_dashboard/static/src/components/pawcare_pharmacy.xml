@@ -20,13 +20,8 @@
                         </button>
                     </t>
                 </nav>
-                <div class="pp-sidebar-user">
-                    <div class="pp-sidebar-avatar">
-                        <img t-attf-src="#{imgBase}/avatar_manager.jpg" alt="User"/>
-                    </div>
-                    <a href="/pawcare/logout" class="pp-sidebar-logout" title="Sign Out" aria-label="Sign Out">
-                        <i class="fa fa-sign-out"/>
-                    </a>
+                <div class="pc-sidebar-footer">
+                    <img t-attf-src="#{imgBase}/sidebar_pets_doodle.png" alt="Healthy Pets"/>
                 </div>
             </aside>
 
