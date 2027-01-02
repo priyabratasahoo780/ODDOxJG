@@ -114,6 +114,7 @@ export class PawcarePetParents extends Component {
             // Page 3: Detail View
             detail: null,
             detailTab: "pets", // "pets" | "appointments" | "billing" | "medical" | "communication"
+            showMoreMenu: false,
             noteText: "",
             postingNote: false,
         });
@@ -603,14 +604,42 @@ export class PawcarePetParents extends Component {
         this.state.errorMessage = "";
         this.state.page = "detail";
         this.state.detailTab = "pets";
+        this.state.showMoreMenu = false;
         try {
-            this.state.detail = await this.orm.call("pawcare.parents.service", "get_parent_detail", [parentId]);
+            const res = await this.orm.call("pawcare.parents.service", "get_parent_detail", [parentId]);
+            this.state.detail = res;
+            if (res.today_label) this.state.todayLabel = res.today_label;
+            if (typeof res.unread_alerts === "number") this.state.unreadAlerts = res.unread_alerts;
+            if (res.user) this.state.user = res.user;
         } catch (err) {
             this.state.detail = null;
             this.state.errorMessage = err?.data?.message || err?.message || "Unable to load pet parent details.";
         } finally {
             this.state.loading = false;
         }
+    }
+
+    async archiveOrRestoreDetail() {
+        const p = this.state.detail?.parent;
+        if (!p) return;
+        this.state.showMoreMenu = false;
+        if (!p.active) {
+            await this.restoreParent(p);
+            return;
+        }
+        const res = await this.orm.call("pawcare.parents.service", "delete_parent", [p.id]);
+        this.notification.add(res.message, { type: res.archived ? "warning" : "success" });
+        if (res.archived) {
+            await this.openDetail(p.id);
+        } else {
+            await this.backToList();
+        }
+    }
+
+    apptBadgeClass(state) {
+        if (state === "completed") return "pp-pill-green";
+        if (state === "cancelled" || state === "no_show") return "pp-pill-muted";
+        return "pp-pill-amber";
     }
 
     addPetForParent() {

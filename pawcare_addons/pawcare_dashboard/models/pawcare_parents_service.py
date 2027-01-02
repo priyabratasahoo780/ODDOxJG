@@ -470,57 +470,109 @@ class PawcareParentsService(models.AbstractModel):
         self._check_internal_access()
         can_bill = self._can_view_billing()
         can_med = self._can_view_medical()
+        user = self.env.user
+        today = date.today()
         Partner = self.env['res.partner'].with_context(active_test=False)
         partner = Partner.browse(int(parent_id)).exists()
         if not partner or not partner.is_pet_parent:
             raise UserError(_('Pet parent record not found.'))
 
-        pets = [{
-            'id': pet.id,
-            'code': pet.code or '',
-            'name': pet.name,
-            'species': pet.species,
-            'breed': pet.breed or '',
-            'age_display': pet.age_display or 'Unknown',
-            'gender': pet.gender or '',
-            'weight': pet.weight or 0.0,
-            'temperament': pet.temperament or 'calm',
-            'allergies': pet.allergies or '',
-            'microchip_number': pet.microchip_number or '',
-            'has_image': bool(pet.image_128),
-        } for pet in partner.pet_ids]
+        pets = []
+        for pet in partner.pet_ids.filtered(lambda x: x.active):
+            health_status = 'Healthy'
+            if pet.allergies or getattr(pet, 'medical_conditions', False):
+                health_status = 'Needs Attention'
+            pets.append({
+                'id': pet.id,
+                'code': pet.code or '',
+                'name': pet.name,
+                'species': pet.species or 'dog',
+                'species_label': dict(pet._fields['species'].selection).get(pet.species, pet.species or '') if 'species' in pet._fields else (pet.species or ''),
+                'breed': pet.breed or '',
+                'age_display': pet.age_display or 'Unknown',
+                'gender': pet.gender or '',
+                'gender_label': dict(pet._fields['gender'].selection).get(pet.gender, pet.gender or '') if 'gender' in pet._fields else (pet.gender or ''),
+                'weight': pet.weight or 0.0,
+                'temperament': pet.temperament or 'calm',
+                'health_status': health_status,
+                'allergies': pet.allergies or '',
+                'microchip_number': pet.microchip_number or '',
+                'has_image': bool(pet.image_128),
+            })
 
+        Appt = self.env['pawcare.appointment'].sudo()
+        all_appts = Appt.search([('partner_id', '=', partner.id)], order='start_datetime desc')
+        non_cancelled = all_appts.filtered(lambda a: a.state not in ('cancelled', 'no_show'))
+        completed_appts = all_appts.filtered(lambda a: a.state == 'completed')
+        pending_today = len(all_appts.filtered(
+            lambda a: a.start_datetime and a.start_datetime.date() == today and a.state in ('draft', 'confirmed', 'checked_in', 'in_progress')
+        ))
+        last_visit_label = ''
+        for ap in non_cancelled:
+            if ap.start_datetime:
+                last_visit_label = ap.start_datetime.strftime('%b %d, %Y')
+                break
+
+        service_labels = dict(Appt._fields['service_type'].selection) if 'service_type' in Appt._fields else {}
+        state_labels = dict(Appt._fields['state'].selection) if 'state' in Appt._fields else {}
         appointments = []
-        for a in self.env['pawcare.appointment'].search([('partner_id', '=', partner.id)], order='start_datetime desc', limit=20):
+        for a in all_appts[:20]:
             appointments.append({
                 'id': a.id,
                 'name': a.name,
                 'pet_name': a.pet_id.name,
-                'service_type': a.service_type,
+                'service_type': service_labels.get(a.service_type, a.service_type or ''),
                 'staff_name': a.staff_id.name,
                 'start_datetime': fields.Datetime.to_string(a.start_datetime) if a.start_datetime else '',
+                'date_short': a.start_datetime.strftime('%b %d, %Y') if a.start_datetime else '—',
                 'state': a.state,
+                'state_label': state_labels.get(a.state, (a.state or '').replace('_', ' ').title()),
             })
 
         invoices = []
+        total_spent = 0.0
+        pending_invoice_ref = ''
         if can_bill:
-            for inv in self.env['account.move'].search([
+            all_invs = self.env['account.move'].sudo().search([
                 ('partner_id', '=', partner.id),
                 ('move_type', '=', 'out_invoice'),
-            ], order='invoice_date desc, id desc', limit=20):
+                ('state', '!=', 'cancel'),
+            ], order='invoice_date desc, id desc')
+            for inv in all_invs:
+                if inv.state == 'posted':
+                    total_spent += (inv.amount_total or 0.0) - (inv.amount_residual or 0.0)
+                    if inv.amount_residual > 0 and not pending_invoice_ref:
+                        pending_invoice_ref = inv.name
+            for inv in all_invs[:20]:
+                pay_state = inv.payment_state or inv.state
+                if pay_state in ('paid', 'in_payment'):
+                    pay_label = 'Paid'
+                    pay_tone = 'success'
+                elif pay_state == 'partial':
+                    pay_label = 'Partial'
+                    pay_tone = 'warn'
+                elif inv.state == 'posted' and (inv.amount_residual or 0.0) > 0:
+                    pay_label = 'Pending'
+                    pay_tone = 'warn'
+                else:
+                    pay_label = inv.state.title() if inv.state else 'Draft'
+                    pay_tone = 'muted'
                 invoices.append({
                     'id': inv.id,
                     'name': inv.name,
                     'invoice_date': str(inv.invoice_date) if inv.invoice_date else '',
+                    'date_short': inv.invoice_date.strftime('%b %d, %Y') if inv.invoice_date else '—',
                     'amount_total': round(inv.amount_total or 0.0, 2),
                     'amount_residual': round(inv.amount_residual or 0.0, 2),
                     'state': inv.state,
-                    'payment_state': inv.payment_state or '',
+                    'payment_state': pay_state,
+                    'status_label': pay_label,
+                    'status_tone': pay_tone,
                 })
 
         medical = []
         if can_med:
-            for c in self.env['pawcare.consultation'].search([('partner_id', '=', partner.id)], order='consultation_date desc', limit=15):
+            for c in self.env['pawcare.consultation'].sudo().search([('partner_id', '=', partner.id)], order='consultation_date desc', limit=15):
                 medical.append({
                     'id': c.id,
                     'type': 'Consultation',
@@ -528,11 +580,12 @@ class PawcareParentsService(models.AbstractModel):
                     'ref': c.name,
                     'pet_name': c.pet_id.name,
                     'date': fields.Datetime.to_string(c.consultation_date) if c.consultation_date else '',
+                    'date_short': c.consultation_date.strftime('%b %d, %Y') if c.consultation_date else '',
                     'summary': c.diagnosis or c.symptoms or '',
                     'actor': c.vet_id.name,
                     'state': c.state,
                 })
-            for v in self.env['pawcare.vaccination'].search([('partner_id', '=', partner.id)], order='date_administered desc', limit=15):
+            for v in self.env['pawcare.vaccination'].sudo().search([('partner_id', '=', partner.id)], order='date_administered desc', limit=15):
                 medical.append({
                     'id': v.id,
                     'type': 'Vaccination',
@@ -540,6 +593,7 @@ class PawcareParentsService(models.AbstractModel):
                     'ref': v.name,
                     'pet_name': v.pet_id.name,
                     'date': str(v.date_administered) if v.date_administered else '',
+                    'date_short': v.date_administered.strftime('%b %d, %Y') if v.date_administered else '',
                     'summary': f'{v.vaccine_name} (Next due: {v.next_due_date or "N/A"})',
                     'actor': v.vet_id.name if v.vet_id else '',
                     'state': v.state,
@@ -547,7 +601,7 @@ class PawcareParentsService(models.AbstractModel):
             medical.sort(key=lambda x: x['date'] or '', reverse=True)
 
         messages = []
-        for msg in self.env['mail.message'].search([
+        for msg in self.env['mail.message'].sudo().search([
             ('model', '=', 'res.partner'),
             ('res_id', '=', partner.id),
             ('message_type', 'in', ('comment', 'email', 'notification')),
@@ -559,19 +613,92 @@ class PawcareParentsService(models.AbstractModel):
                 'id': msg.id,
                 'author': msg.author_id.name or 'System',
                 'date': fields.Datetime.to_string(msg.date) if msg.date else '',
+                'date_short': msg.date.strftime('%b %d, %Y') if msg.date else '',
                 'body': body_text,
                 'type': msg.message_type,
             })
 
+        # Build unified Activity Timeline (latest real events + registration)
+        timeline = []
+        for m in medical[:4]:
+            detail_text = f"{m['pet_name']} — {m['summary']}" if m['summary'] else f"{m['pet_name']} ({m['ref']})"
+            if m['actor']:
+                detail_text += f" by {m['actor']}"
+            timeline.append({
+                'key': f"med-{m['model']}-{m['id']}",
+                'date_sort': m['date'] or '',
+                'date_short': m['date_short'] or '—',
+                'text': f"{m['type']} Recorded — {detail_text}",
+            })
+        for a in appointments[:4]:
+            timeline.append({
+                'key': f"appt-{a['id']}",
+                'date_sort': a['start_datetime'] or '',
+                'date_short': a['date_short'],
+                'text': f"{a['service_type']} ({a['state_label']}) — {a['pet_name']}",
+            })
+        for msg in messages[:3]:
+            timeline.append({
+                'key': f"msg-{msg['id']}",
+                'date_sort': msg['date'] or '',
+                'date_short': msg['date_short'] or '—',
+                'text': f"{msg['author']}: {msg['body'][:110]}",
+            })
+        timeline.sort(key=lambda x: x['date_sort'], reverse=True)
+        timeline = timeline[:5]
+        if partner.registration_date:
+            timeline.append({
+                'key': 'reg',
+                'date_sort': str(partner.registration_date),
+                'date_short': partner.registration_date.strftime('%b %d, %Y'),
+                'text': f"Parent Account Created — {partner.name} registered as a Pet Parent.",
+            })
+
+        summary_data = self._serialize_parent_summary(partner, can_view_billing=can_bill)
+        summary_data['customer_since'] = partner.registration_date.strftime('%b %d, %Y') if partner.registration_date else '—'
+        summary_data['source_label'] = dict(partner._fields['customer_source'].selection).get(partner.customer_source, '') if partner.customer_source and 'customer_source' in partner._fields else ''
+        summary_data['emg_rel_label'] = dict(partner._fields['emergency_contact_relationship'].selection).get(partner.emergency_contact_relationship, '') if partner.emergency_contact_relationship and 'emergency_contact_relationship' in partner._fields else ''
+        summary_data['contact_method_label'] = dict(partner._fields['preferred_contact_method'].selection).get(partner.preferred_contact_method, 'Phone') if 'preferred_contact_method' in partner._fields else 'Phone'
+
+        can_vac = (
+            user.has_group('pawcare_core.group_pawcare_admin')
+            or user.has_group('pawcare_core.group_pawcare_manager')
+            or user.has_group('pawcare_core.group_pawcare_front_desk')
+            or user.has_group('pawcare_core.group_pawcare_vet')
+        )
+        unread_alerts = self.env['pawcare.vaccination'].sudo().search_count([('state', 'in', ('overdue', 'due_today'))]) if can_vac else 0
+
+        pet_names = [x['name'] for x in pets]
+        pets_subtitle = ' & '.join(pet_names[:2]) + (f" +{len(pet_names) - 2} more" if len(pet_names) > 2 else '') if pet_names else 'No pets yet'
+
         return {
             'can_view_billing': can_bill,
             'can_view_medical': can_med,
-            'parent': self._serialize_parent_summary(partner, can_view_billing=can_bill),
+            'today_label': today.strftime('%a, %b %d, %Y'),
+            'unread_alerts': unread_alerts,
+            'user': {
+                'id': user.id,
+                'full_name': user.name or 'User',
+                'role_label': self._get_role_label(user),
+            },
+            'stats': {
+                'total_pets': len(pets),
+                'pets_subtitle': pets_subtitle,
+                'total_visits': len(non_cancelled),
+                'total_appointments': len(all_appts),
+                'completed_visits': len(completed_appts),
+                'pending_today': pending_today,
+                'total_spent': round(total_spent, 2) if can_bill else 0.0,
+                'last_visit': last_visit_label or '—',
+                'pending_invoice_ref': pending_invoice_ref,
+            },
+            'parent': summary_data,
             'pets': pets,
             'appointments': appointments,
             'invoices': invoices,
             'medical': medical[:20],
             'messages': messages,
+            'timeline': timeline,
         }
 
     @api.model
