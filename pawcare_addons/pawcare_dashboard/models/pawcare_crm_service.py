@@ -100,7 +100,7 @@ class PawcareCrmService(models.AbstractModel):
     @api.model
     def get_staff_users(self):
         self._check_crm_access()
-        users = self.env['res.users'].search([('share', '=', False), ('active', '=', True)], order='name asc')
+        users = self.env['res.users'].sudo().search([('share', '=', False), ('active', '=', True)], order='name asc')
         return [{'id': u.id, 'name': u.name} for u in users]
 
     @api.model
@@ -114,7 +114,7 @@ class PawcareCrmService(models.AbstractModel):
         date_filter='',
     ):
         self._check_crm_access()
-        Lead = self.env['crm.lead']
+        Lead = self.env['crm.lead'].sudo()
         today = date.today()
 
         all_leads = Lead.search([('is_pawcare_enquiry', '=', True), ('active', '=', True)])
@@ -189,7 +189,7 @@ class PawcareCrmService(models.AbstractModel):
             })
 
         # Recent CRM activities panel
-        recent_msgs = self.env['mail.message'].search([
+        recent_msgs = self.env['mail.message'].sudo().search([
             ('model', '=', 'crm.lead'),
             ('res_id', 'in', all_leads.ids or [0]),
             ('message_type', 'in', ('comment', 'notification')),
@@ -260,7 +260,7 @@ class PawcareCrmService(models.AbstractModel):
                 raise ValidationError(_('Budget cannot be negative.'))
 
         service = vals.get('service') or 'consultation'
-        service_map = dict(self.env['crm.lead']._fields['pawcare_service_interest'].selection)
+        service_map = dict(self.env['crm.lead'].sudo()._fields['pawcare_service_interest'].selection)
         lead_title = f'{contact_name} - {service_map.get(service, "Enquiry")}'
 
         clean = {
@@ -291,7 +291,7 @@ class PawcareCrmService(models.AbstractModel):
             'description': (vals.get('notes') or '').strip() or False,
         }
 
-        Lead = self.env['crm.lead']
+        Lead = self.env['crm.lead'].sudo()
         if lead_id:
             lead = Lead.browse(int(lead_id)).exists()
             if not lead:
@@ -308,7 +308,7 @@ class PawcareCrmService(models.AbstractModel):
         valid_stages = {k for k, _ in STAGES}
         if new_stage not in valid_stages:
             raise ValidationError(_('Invalid enquiry status.'))
-        lead = self.env['crm.lead'].browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         if lead.pawcare_stage == 'converted' and new_stage != 'converted' and not self._is_manager():
@@ -330,10 +330,10 @@ class PawcareCrmService(models.AbstractModel):
     @api.model
     def assign_staff(self, lead_id, user_id):
         self._check_crm_access()
-        lead = self.env['crm.lead'].browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
-        user = self.env['res.users'].browse(int(user_id)).exists()
+        user = self.env['res.users'].sudo().browse(int(user_id)).exists()
         if not user or user.share:
             raise UserError(_('Selected internal staff member not found.'))
         lead.write({'user_id': user.id})
@@ -343,7 +343,7 @@ class PawcareCrmService(models.AbstractModel):
     @api.model
     def archive_enquiry(self, lead_id):
         self._check_crm_access()
-        lead = self.env['crm.lead'].browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         lead.write({'active': False})
@@ -352,13 +352,13 @@ class PawcareCrmService(models.AbstractModel):
     @api.model
     def get_enquiry_detail(self, lead_id):
         self._check_crm_access()
-        lead = self.env['crm.lead'].with_context(active_test=False).browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().with_context(active_test=False).browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
 
         # Communication timeline (real mail.message records)
         messages = []
-        for msg in self.env['mail.message'].search([
+        for msg in self.env['mail.message'].sudo().search([
             ('model', '=', 'crm.lead'),
             ('res_id', '=', lead.id),
             ('message_type', 'in', ('comment', 'email', 'notification')),
@@ -376,9 +376,9 @@ class PawcareCrmService(models.AbstractModel):
             })
 
         # Follow-up tasks (real mail.activity records)
-        model_id = self.env['ir.model']._get_id('crm.lead')
+        model_id = self.env['ir.model'].sudo()._get_id('crm.lead')
         activities = []
-        for act in self.env['mail.activity'].search([
+        for act in self.env['mail.activity'].sudo().search([
             ('res_model_id', '=', model_id),
             ('res_id', '=', lead.id),
         ], order='date_deadline asc'):
@@ -429,7 +429,7 @@ class PawcareCrmService(models.AbstractModel):
         text = (body or '').strip()
         if not text:
             raise ValidationError(_('Message text cannot be empty.'))
-        lead = self.env['crm.lead'].browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         label = (channel or 'Note').upper()
@@ -449,7 +449,7 @@ class PawcareCrmService(models.AbstractModel):
             raise ValidationError(_('Follow-up summary is required.'))
         if not deadline:
             raise ValidationError(_('Due date is required.'))
-        lead = self.env['crm.lead'].browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         user_id = int(vals['user_id']) if vals.get('user_id') else (lead.user_id.id or self.env.user.id)
@@ -460,7 +460,7 @@ class PawcareCrmService(models.AbstractModel):
         if not activity_id and deadline_date < date.today():
             raise ValidationError(_('New follow-up due date cannot be in the past.'))
 
-        Activity = self.env['mail.activity']
+        Activity = self.env['mail.activity'].sudo()
         if activity_id:
             act = Activity.browse(int(activity_id)).exists()
             if not act:
@@ -473,7 +473,7 @@ class PawcareCrmService(models.AbstractModel):
             })
         else:
             todo_type = self.env.ref('mail.mail_activity_data_todo', raise_if_not_found=False)
-            model_id = self.env['ir.model']._get_id('crm.lead')
+            model_id = self.env['ir.model'].sudo()._get_id('crm.lead')
             Activity.create({
                 'res_model_id': model_id,
                 'res_id': lead.id,
@@ -491,7 +491,7 @@ class PawcareCrmService(models.AbstractModel):
     @api.model
     def complete_followup(self, activity_id, feedback=''):
         self._check_crm_access()
-        act = self.env['mail.activity'].browse(int(activity_id)).exists()
+        act = self.env['mail.activity'].sudo().browse(int(activity_id)).exists()
         if not act:
             raise UserError(_('Follow-up task not found.'))
         act.action_feedback(feedback=feedback or _('Follow-up completed.'))
@@ -500,7 +500,7 @@ class PawcareCrmService(models.AbstractModel):
     @api.model
     def convert_to_pet_parent(self, lead_id, create_pet=True):
         self._check_crm_access()
-        lead = self.env['crm.lead'].browse(int(lead_id)).exists()
+        lead = self.env['crm.lead'].sudo().browse(int(lead_id)).exists()
         if not lead or not lead.is_pawcare_enquiry:
             raise UserError(_('Enquiry not found.'))
         # Idempotent guard: repeated clicks return existing linked records cleanly

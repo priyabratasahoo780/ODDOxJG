@@ -97,8 +97,8 @@
 
                     <!-- Filters Toolbar -->
                     <section class="pf-card mb-3 py-2">
-                        <div class="pf-filter-bar mb-0">
-                            <select class="pf-select" t-att-value="state.stageFilter" t-on-change="(ev) => this.onFilterChange('stageFilter', ev)">
+                        <div class="pf-filter-bar mb-0 d-flex flex-wrap align-items-center gap-2">
+                            <select class="pf-select" style="width:auto;min-width:140px;" t-att-value="state.stageFilter" t-on-change="(ev) => this.onFilterChange('stageFilter', ev)">
                                 <option value="all">All Status</option>
                                 <option value="new">New</option>
                                 <option value="contacted">Contacted</option>
@@ -107,7 +107,7 @@
                                 <option value="converted">Converted</option>
                                 <option value="lost">Lost</option>
                             </select>
-                            <select class="pf-select" t-att-value="state.sourceFilter" t-on-change="(ev) => this.onFilterChange('sourceFilter', ev)">
+                            <select class="pf-select" style="width:auto;min-width:140px;" t-att-value="state.sourceFilter" t-on-change="(ev) => this.onFilterChange('sourceFilter', ev)">
                                 <option value="all">All Sources</option>
                                 <option value="whatsapp">WhatsApp</option>
                                 <option value="phone">Phone</option>
@@ -117,7 +117,7 @@
                                 <option value="referral">Referral</option>
                                 <option value="email">Email</option>
                             </select>
-                            <select class="pf-select" t-att-value="state.serviceFilter" t-on-change="(ev) => this.onFilterChange('serviceFilter', ev)">
+                            <select class="pf-select" style="width:auto;min-width:160px;" t-att-value="state.serviceFilter" t-on-change="(ev) => this.onFilterChange('serviceFilter', ev)">
                                 <option value="all">All Services</option>
                                 <option value="consultation">Veterinary Consultation</option>
                                 <option value="vaccination">Vaccination</option>
@@ -127,12 +127,12 @@
                                 <option value="wellness">Annual Wellness</option>
                                 <option value="pharmacy">Pharmacy / Food</option>
                             </select>
-                            <select class="pf-select" t-att-value="state.userFilter" t-on-change="(ev) => this.onFilterChange('userFilter', ev)">
+                            <select class="pf-select" style="width:auto;min-width:140px;" t-att-value="state.userFilter" t-on-change="(ev) => this.onFilterChange('userFilter', ev)">
                                 <option value="all">All Staff</option>
                                 <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="'' + (u.id)"><t t-esc="u.name"/></option>
                             </select>
-                            <input type="date" class="pf-select" t-att-value="state.dateFilter" t-on-change="(ev) => this.onFilterChange('dateFilter', ev)"/>
-                            <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
+                            <input type="date" class="pf-select" style="width:auto;" t-att-value="state.dateFilter" t-on-change="(ev) => this.onFilterChange('dateFilter', ev)"/>
+                            <button class="pf-link-reset ms-auto" t-on-click="resetFilters">Reset</button>
                         </div>
                     </section>
 
