@@ -97,11 +97,11 @@
                             </select>
                             <select class="pf-select" t-att-value="state.calFilters.staff" t-on-change="(ev) => this.onCalFilterChange('staff', ev)">
                                 <option value="all">All Staff</option>
-                                <option t-foreach="state.resources.staff" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/> (<t t-esc="s.role"/>)</option>
+                                <option t-foreach="state.resources.staff" t-as="s" t-key="s.id" t-att-value="'' + (s.id)"><t t-esc="s.name"/> (<t t-esc="s.role"/>)</option>
                             </select>
                             <select class="pf-select" t-att-value="state.calFilters.room" t-on-change="(ev) => this.onCalFilterChange('room', ev)">
                                 <option value="all">All Rooms / Bays</option>
-                                <option t-foreach="state.resources.rooms" t-as="r" t-key="r.id" t-att-value="String(r.id)"><t t-esc="r.name"/></option>
+                                <option t-foreach="state.resources.rooms" t-as="r" t-key="r.id" t-att-value="'' + (r.id)"><t t-esc="r.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.calFilters.state" t-on-change="(ev) => this.onCalFilterChange('state', ev)">
                                 <option value="all">All Status</option>
@@ -224,7 +224,7 @@
                             </select>
                             <select class="pf-select" t-att-value="state.listFilters.staff" t-on-change="(ev) => this.onListFilter('staff', ev)">
                                 <option value="all">All Staff</option>
-                                <option t-foreach="state.resources.staff" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/></option>
+                                <option t-foreach="state.resources.staff" t-as="s" t-key="s.id" t-att-value="'' + (s.id)"><t t-esc="s.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.listFilters.state" t-on-change="(ev) => this.onListFilter('state', ev)">
                                 <option value="all">All Status</option>
@@ -338,7 +338,7 @@
                                         <label class="pf-label">Select Pet *</label>
                                         <select class="pf-input" t-model="state.form.pet_id">
                                             <option value="">-- Choose a Pet --</option>
-                                            <option t-foreach="state.resources.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)">
+                                            <option t-foreach="state.resources.pets" t-as="p" t-key="p.id" t-att-value="'' + (p.id)">
                                                 <t t-esc="p.name"/> (<t t-esc="p.species"/> · <t t-esc="p.partner_name"/>)
                                             </option>
                                         </select>
@@ -400,7 +400,7 @@
                                         <label class="pf-label">Veterinarian / Groomer *</label>
                                         <select class="pf-input" t-model="state.form.staff_id" t-on-change="refreshAvailability">
                                             <option value="">-- Select Staff --</option>
-                                            <option t-foreach="state.resources.staff" t-as="s" t-key="s.id" t-att-value="String(s.id)">
+                                            <option t-foreach="state.resources.staff" t-as="s" t-key="s.id" t-att-value="'' + (s.id)">
                                                 <t t-esc="s.name"/> (<t t-esc="s.role"/>)
                                             </option>
                                         </select>
@@ -410,7 +410,7 @@
                                         <label class="pf-label">Consultation Room / Grooming Bay *</label>
                                         <select class="pf-input" t-model="state.form.room_id" t-on-change="refreshAvailability">
                                             <option value="">-- Select Room / Bay --</option>
-                                            <option t-foreach="state.resources.rooms" t-as="r" t-key="r.id" t-att-value="String(r.id)">
+                                            <option t-foreach="state.resources.rooms" t-as="r" t-key="r.id" t-att-value="'' + (r.id)">
                                                 <t t-esc="r.name"/> (<t t-esc="r.room_type"/>)
                                             </option>
                                         </select>

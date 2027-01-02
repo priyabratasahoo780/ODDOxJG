@@ -124,7 +124,7 @@
                         </div>
                         <select class="pp-filter-select" t-att-value="state.qVet" t-on-change="(ev) => this.onQFilter('qVet', ev)">
                             <option value="all">Veterinarian: All Vets</option>
-                            <option t-foreach="state.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                            <option t-foreach="state.vets" t-as="v" t-key="v.id" t-att-value="'' + (v.id)"><t t-esc="v.name"/></option>
                         </select>
                         <select class="pp-filter-select" t-att-value="state.qState" t-on-change="(ev) => this.onQFilter('qState', ev)">
                             <option value="all">Status: All Status</option>
@@ -561,7 +561,7 @@
                                         <div class="col-md-4">
                                             <select class="pp-input py-1" t-model="ln.product_id">
                                                 <option value="">Select medicine...</option>
-                                                <option t-foreach="state.hist.medicines" t-as="m" t-key="m.id" t-att-value="String(m.id)"><t t-esc="m.name"/></option>
+                                                <option t-foreach="state.hist.medicines" t-as="m" t-key="m.id" t-att-value="'' + (m.id)"><t t-esc="m.name"/></option>
                                             </select>
                                         </div>
                                         <div class="col-md-2"><input type="text" class="pp-input py-1" placeholder="Dosage" t-model="ln.dosage"/></div>

@@ -231,8 +231,8 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div class="d-flex align-items-center gap-2">
                                 <button class="pf-btn-outline sm" t-on-click="loadDashboard">← Dashboard</button>
-                                <select class="pf-select" t-att-value="String(state.detail.invoice.id)" t-on-change="onSelectInvoiceDropdown">
-                                    <option t-foreach="state.detail.invoices_list" t-as="item" t-key="item.id" t-att-value="String(item.id)">
+                                <select class="pf-select" t-att-value="'' + (state.detail.invoice.id)" t-on-change="onSelectInvoiceDropdown">
+                                    <option t-foreach="state.detail.invoices_list" t-as="item" t-key="item.id" t-att-value="'' + (item.id)">
                                         <t t-esc="item.name"/> — <t t-esc="item.partner_name"/> (<t t-esc="formatINR(item.amount_total)"/>)
                                     </option>
                                 </select>
@@ -323,8 +323,8 @@
                     <div class="pf-modal pcrm-modal-lg">
                         <h5 class="fw-bold mb-3"><t t-esc="state.invForm.id ? 'Edit Draft Invoice' : 'Create Customer Invoice'"/></h5>
                         <div class="row g-2 mb-3">
-                            <div class="col-md-5"><label class="pf-label">Pet Parent *</label><select class="pf-input" t-model="state.invForm.partner_id"><option value="">Select parent...</option><option t-foreach="state.lookups.parents" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
-                            <div class="col-md-4"><label class="pf-label">Linked Pet</label><select class="pf-input" t-model="state.invForm.pet_id"><option value="">Optional...</option><option t-foreach="filteredPets" t-as="pt" t-key="pt.id" t-att-value="String(pt.id)"><t t-esc="pt.name"/></option></select></div>
+                            <div class="col-md-5"><label class="pf-label">Pet Parent *</label><select class="pf-input" t-model="state.invForm.partner_id"><option value="">Select parent...</option><option t-foreach="state.lookups.parents" t-as="p" t-key="p.id" t-att-value="'' + (p.id)"><t t-esc="p.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Linked Pet</label><select class="pf-input" t-model="state.invForm.pet_id"><option value="">Optional...</option><option t-foreach="filteredPets" t-as="pt" t-key="pt.id" t-att-value="'' + (pt.id)"><t t-esc="pt.name"/></option></select></div>
                             <div class="col-md-3"><label class="pf-label">Service Type</label><select class="pf-input" t-model="state.invForm.service_type"><option value="consultation">Consultation</option><option value="vaccination">Vaccination</option><option value="grooming">Grooming</option><option value="boarding">Boarding</option><option value="pharmacy">Pharmacy</option><option value="package">Package</option><option value="membership">Membership</option><option value="other">Other</option></select></div>
                             <div class="col-md-4"><label class="pf-label">Invoice Date</label><input type="date" class="pf-input" t-model="state.invForm.invoice_date"/></div>
                             <div class="col-md-4"><label class="pf-label">Due Date</label><input type="date" class="pf-input" t-model="state.invForm.due_date"/></div>
@@ -332,12 +332,12 @@
                         </div>
                         <div class="small fw-bold mb-1">Line Items (uses configured Odoo taxes)</div>
                         <div t-foreach="state.invForm.lines" t-as="ln" t-key="ln_index" class="row g-2 mb-2 align-items-end">
-                            <div class="col-md-3"><select class="pf-input" t-att-value="ln.product_id" t-on-change="(ev) => this.onLineProductChange(ln, ev)"><option value="">Product/Service...</option><option t-foreach="state.lookups.products" t-as="pr" t-key="pr.id" t-att-value="String(pr.id)"><t t-esc="pr.name"/></option></select></div>
+                            <div class="col-md-3"><select class="pf-input" t-att-value="ln.product_id" t-on-change="(ev) => this.onLineProductChange(ln, ev)"><option value="">Product/Service...</option><option t-foreach="state.lookups.products" t-as="pr" t-key="pr.id" t-att-value="'' + (pr.id)"><t t-esc="pr.name"/></option></select></div>
                             <div class="col-md-2"><input type="text" class="pf-input" placeholder="Desc" t-model="ln.description"/></div>
                             <div class="col-md-1"><input type="number" min="1" class="pf-input" placeholder="Qty" t-model="ln.quantity"/></div>
                             <div class="col-md-2"><input type="number" min="0" class="pf-input" placeholder="Price" t-model="ln.price_unit"/></div>
                             <div class="col-md-1"><input type="number" min="0" max="100" class="pf-input" placeholder="%" t-model="ln.discount"/></div>
-                            <div class="col-md-2"><select class="pf-input" t-model="ln.tax_id"><option value="">No Tax</option><option t-foreach="state.lookups.taxes" t-as="t" t-key="t.id" t-att-value="String(t.id)"><t t-esc="t.name"/></option></select></div>
+                            <div class="col-md-2"><select class="pf-input" t-model="ln.tax_id"><option value="">No Tax</option><option t-foreach="state.lookups.taxes" t-as="t" t-key="t.id" t-att-value="'' + (t.id)"><t t-esc="t.name"/></option></select></div>
                             <div class="col-md-1"><button class="pf-act-btn warn" t-on-click="() => this.removeInvoiceLine(ln_index)"><i class="fa fa-trash"/></button></div>
                         </div>
                         <button class="pf-btn-outline sm mb-3" t-on-click="addInvoiceLine">+ Add Line</button>
@@ -358,7 +358,7 @@
                             <div class="col-6"><label class="pf-label">Payment Date *</label><input type="date" class="pf-input" t-model="state.payForm.payment_date"/></div>
                         </div>
                         <div class="row g-2 mb-2">
-                            <div class="col-6"><label class="pf-label">Journal *</label><select class="pf-input" t-model="state.payForm.journal_id"><option t-foreach="state.lookups.journals" t-as="j" t-key="j.id" t-att-value="String(j.id)"><t t-esc="j.name"/></option></select></div>
+                            <div class="col-6"><label class="pf-label">Journal *</label><select class="pf-input" t-model="state.payForm.journal_id"><option t-foreach="state.lookups.journals" t-as="j" t-key="j.id" t-att-value="'' + (j.id)"><t t-esc="j.name"/></option></select></div>
                             <div class="col-6"><label class="pf-label">Method</label><select class="pf-input" t-model="state.payForm.method"><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank Transfer</option><option value="other">Other</option></select></div>
                         </div>
                         <div class="mb-2"><label class="pf-label">Transaction / UTR Reference</label><input type="text" class="pf-input" placeholder="Unique ref to prevent duplicates" t-model="state.payForm.tx_ref"/></div>

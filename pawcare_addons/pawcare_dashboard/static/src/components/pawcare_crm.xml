@@ -129,7 +129,7 @@
                             </select>
                             <select class="pf-select" t-att-value="state.userFilter" t-on-change="(ev) => this.onFilterChange('userFilter', ev)">
                                 <option value="all">All Staff</option>
-                                <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="String(u.id)"><t t-esc="u.name"/></option>
+                                <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="'' + (u.id)"><t t-esc="u.name"/></option>
                             </select>
                             <input type="date" class="pf-select" t-att-value="state.dateFilter" t-on-change="(ev) => this.onFilterChange('dateFilter', ev)"/>
                             <button class="pf-link-reset" t-on-click="resetFilters">Reset</button>
@@ -365,7 +365,7 @@
                                     <div class="mb-2">
                                         <label class="pf-label">Assigned Staff</label>
                                         <select class="pf-input" t-att-value="lead.user_id || ''" t-on-change="(ev) => this.onAssignStaff(lead.id, ev)">
-                                            <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="String(u.id)"><t t-esc="u.name"/></option>
+                                            <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="'' + (u.id)"><t t-esc="u.name"/></option>
                                         </select>
                                     </div>
                                     <div class="small pf-muted mt-2">
@@ -476,7 +476,7 @@
                             <label class="pf-label">Assign To</label>
                             <select class="pf-input" t-model="state.fuForm.user_id">
                                 <option value="">Default Owner</option>
-                                <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="String(u.id)"><t t-esc="u.name"/></option>
+                                <option t-foreach="state.staffUsers" t-as="u" t-key="u.id" t-att-value="'' + (u.id)"><t t-esc="u.name"/></option>
                             </select>
                         </div>
                         <div class="mb-3"><label class="pf-label">Notes / Reminder</label><textarea class="pf-input" rows="2" t-model="state.fuForm.note"/></div>

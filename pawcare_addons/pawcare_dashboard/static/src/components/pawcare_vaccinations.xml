@@ -83,7 +83,7 @@
                             </select>
                             <select class="pf-select" t-att-value="state.vetId" t-on-change="(ev) => this.onFilter('vetId', ev)">
                                 <option value="all">All Vets</option>
-                                <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                                <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="'' + (v.id)"><t t-esc="v.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
                                 <option value="all">All Status</option><option value="upcoming">Upcoming</option><option value="due_today">Due Today</option><option value="overdue">Overdue</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
@@ -153,7 +153,7 @@
                             </select>
                             <select class="pf-select" t-att-value="state.vetId" t-on-change="(ev) => this.onFilter('vetId', ev)">
                                 <option value="all">All Vets</option>
-                                <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option>
+                                <option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="'' + (v.id)"><t t-esc="v.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.stateFilter" t-on-change="(ev) => this.onFilter('stateFilter', ev)">
                                 <option value="all">All Status</option><option value="completed">Completed</option><option value="upcoming">Upcoming</option><option value="due_today">Due Today</option><option value="overdue">Overdue</option><option value="cancelled">Cancelled</option>
@@ -244,20 +244,20 @@
                                 <label class="pf-label">Pet *</label>
                                 <select class="pf-input" t-model="state.form.pet_id">
                                     <option value="">Select pet...</option>
-                                    <option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.partner_name"/>)</option>
+                                    <option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="'' + (p.id)"><t t-esc="p.name"/> (<t t-esc="p.partner_name"/>)</option>
                                 </select>
                             </div>
                             <div class="col-md-6">
                                 <label class="pf-label">Vaccine Protocol</label>
                                 <select class="pf-input" t-att-value="state.form.schedule_id" t-on-change="onScheduleSelect">
                                     <option value="">Select protocol...</option>
-                                    <option t-foreach="state.meta.schedules" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/> (<t t-esc="s.interval"/> days)</option>
+                                    <option t-foreach="state.meta.schedules" t-as="s" t-key="s.id" t-att-value="'' + (s.id)"><t t-esc="s.name"/> (<t t-esc="s.interval"/> days)</option>
                                 </select>
                             </div>
                             <div class="col-md-5"><label class="pf-label">Vaccine Name *</label><input type="text" class="pf-input" t-model="state.form.vaccine_name"/></div>
                             <div class="col-md-3"><label class="pf-label">Dose Number</label><input type="text" class="pf-input" t-model="state.form.dose_number"/></div>
-                            <div class="col-md-4"><label class="pf-label">Administering Vet</label><select class="pf-input" t-model="state.form.vet_id"><option value="">Select vet...</option><option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="String(v.id)"><t t-esc="v.name"/></option></select></div>
-                            <div class="col-md-4"><label class="pf-label">Inventory Batch / Lot</label><select class="pf-input" t-att-value="state.form.lot_id" t-on-change="onLotSelect"><option value="">Optional lot...</option><option t-foreach="state.meta.lots" t-as="l" t-key="l.id" t-att-value="String(l.id)"><t t-esc="l.name"/> (exp: <t t-esc="l.expiry || 'N/A'"/><t t-if="l.available_qty !== null"> · qty: <t t-esc="l.available_qty"/></t><t t-if="l.is_expired"> · EXPIRED</t>)</option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Administering Vet</label><select class="pf-input" t-model="state.form.vet_id"><option value="">Select vet...</option><option t-foreach="state.meta.vets" t-as="v" t-key="v.id" t-att-value="'' + (v.id)"><t t-esc="v.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Inventory Batch / Lot</label><select class="pf-input" t-att-value="state.form.lot_id" t-on-change="onLotSelect"><option value="">Optional lot...</option><option t-foreach="state.meta.lots" t-as="l" t-key="l.id" t-att-value="'' + (l.id)"><t t-esc="l.name"/> (exp: <t t-esc="l.expiry || 'N/A'"/><t t-if="l.available_qty !== null"> · qty: <t t-esc="l.available_qty"/></t><t t-if="l.is_expired"> · EXPIRED</t>)</option></select></div>
                             <div class="col-md-4"><label class="pf-label">Batch Number</label><input type="text" class="pf-input" t-model="state.form.batch_number"/></div>
                             <div class="col-md-4"><label class="pf-label">Expiry Date</label><input type="date" class="pf-input" t-model="state.form.expiry_date"/></div>
                             <div class="col-md-4"><label class="pf-label">Manufacturer</label><input type="text" class="pf-input" t-model="state.form.manufacturer"/></div>

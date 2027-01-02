@@ -478,7 +478,7 @@
                                         <select t-attf-class="pp-input #{state.formErrors.state_id ? 'is-invalid' : ''}" t-model="state.form.state_id">
                                             <option value="">Select state</option>
                                             <t t-foreach="state.formOptions.states" t-as="st" t-key="st.id">
-                                                <option t-att-value="String(st.id)"><t t-esc="st.name"/></option>
+                                                <option t-att-value="'' + (st.id)"><t t-esc="st.name"/></option>
                                             </t>
                                         </select>
                                         <div class="pp-err" t-if="state.formErrors.state_id"><t t-esc="state.formErrors.state_id"/></div>
@@ -521,7 +521,7 @@
                                         <select class="pp-input" t-model="state.form.assigned_staff_id">
                                             <option value="">Select staff member</option>
                                             <t t-foreach="state.formOptions.staff" t-as="sf" t-key="sf.id">
-                                                <option t-att-value="String(sf.id)"><t t-esc="sf.name"/> (<t t-esc="sf.role_label"/>)</option>
+                                                <option t-att-value="'' + (sf.id)"><t t-esc="sf.name"/> (<t t-esc="sf.role_label"/>)</option>
                                             </t>
                                         </select>
                                     </div>

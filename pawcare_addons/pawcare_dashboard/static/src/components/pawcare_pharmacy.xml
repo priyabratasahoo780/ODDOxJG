@@ -290,7 +290,7 @@
                 <div class="pf-modal-backdrop" t-if="state.showAdjModal and state.stockData">
                     <div class="pf-modal">
                         <h5 class="fw-bold mb-3">Stock Adjustment</h5>
-                        <div class="mb-2"><label class="pf-label">Product *</label><select class="pf-input" t-model="state.adjForm.product_id"><option value="">Select product...</option><option t-foreach="state.stockData.products" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
+                        <div class="mb-2"><label class="pf-label">Product *</label><select class="pf-input" t-model="state.adjForm.product_id"><option value="">Select product...</option><option t-foreach="state.stockData.products" t-as="p" t-key="p.id" t-att-value="'' + (p.id)"><t t-esc="p.name"/></option></select></div>
                         <div class="row g-2 mb-2">
                             <div class="col-6"><label class="pf-label">New Qty *</label><input type="number" class="pf-input" t-model="state.adjForm.new_qty"/></div>
                             <div class="col-6"><label class="pf-label">Batch / Lot</label><input type="text" class="pf-input" t-model="state.adjForm.lot_name"/></div>
@@ -309,11 +309,11 @@
                     <div class="pf-modal pcrm-modal-lg">
                         <h5 class="fw-bold mb-3">Create Purchase Order</h5>
                         <div class="row g-2 mb-3">
-                            <div class="col-md-7"><label class="pf-label">Supplier *</label><select class="pf-input" t-model="state.poForm.supplier_id"><option value="">Select supplier...</option><option t-foreach="state.stockData.suppliers" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/></option></select></div>
+                            <div class="col-md-7"><label class="pf-label">Supplier *</label><select class="pf-input" t-model="state.poForm.supplier_id"><option value="">Select supplier...</option><option t-foreach="state.stockData.suppliers" t-as="s" t-key="s.id" t-att-value="'' + (s.id)"><t t-esc="s.name"/></option></select></div>
                             <div class="col-md-5"><label class="pf-label">Expected Delivery</label><input type="date" class="pf-input" t-model="state.poForm.date_planned"/></div>
                         </div>
                         <div t-foreach="state.poForm.lines" t-as="ln" t-key="ln_index" class="row g-2 mb-2 align-items-center">
-                            <div class="col-md-5"><select class="pf-input" t-model="ln.product_id"><option value="">Select product...</option><option t-foreach="state.stockData.products" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/></option></select></div>
+                            <div class="col-md-5"><select class="pf-input" t-model="ln.product_id"><option value="">Select product...</option><option t-foreach="state.stockData.products" t-as="p" t-key="p.id" t-att-value="'' + (p.id)"><t t-esc="p.name"/></option></select></div>
                             <div class="col-md-3"><input type="number" min="1" class="pf-input" placeholder="Qty" t-model="ln.qty"/></div>
                             <div class="col-md-3"><input type="number" min="0" step="0.01" class="pf-input" placeholder="Unit Price" t-model="ln.price"/></div>
                             <div class="col-md-1"><button class="pf-act-btn danger" title="Remove Line" t-if="state.poForm.lines.length > 1" t-on-click="() => this.removePoLine(ln_index)"><i class="fa fa-times"/></button></div>

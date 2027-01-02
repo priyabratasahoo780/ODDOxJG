@@ -76,11 +76,11 @@
                             <input type="date" class="pf-select" t-att-value="state.dateTo" t-on-change="(ev) => this.onFilter('dateTo', ev)"/>
                             <select class="pf-select" t-att-value="state.groomerFilter" t-on-change="(ev) => this.onFilter('groomerFilter', ev)">
                                 <option value="all">All Groomers</option>
-                                <option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/></option>
+                                <option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="'' + (g.id)"><t t-esc="g.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.serviceFilter" t-on-change="(ev) => this.onFilter('serviceFilter', ev)">
                                 <option value="all">All Services</option>
-                                <option t-foreach="state.meta.catalog" t-as="s" t-key="s.id" t-att-value="String(s.id)"><t t-esc="s.name"/></option>
+                                <option t-foreach="state.meta.catalog" t-as="s" t-key="s.id" t-att-value="'' + (s.id)"><t t-esc="s.name"/></option>
                             </select>
                             <select class="pf-select" t-att-value="state.priorityFilter" t-on-change="(ev) => this.onFilter('priorityFilter', ev)">
                                 <option value="all">All Priority</option>
@@ -211,8 +211,8 @@
                                     <div class="row g-2">
                                         <div class="col-md-4"><label class="pf-label">Date</label><input type="date" class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.date_str"/></div>
                                         <div class="col-md-3"><label class="pf-label">Start Time</label><input type="time" class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.start_time"/></div>
-                                        <div class="col-md-5"><label class="pf-label">Groomer</label><select class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.groomer_id"><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> (Senior)</t></option></select></div>
-                                        <div class="col-md-6"><label class="pf-label">Grooming Bay</label><select class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/><t t-if="b.status === 'maintenance'"> (Maintenance)</t></option></select></div>
+                                        <div class="col-md-5"><label class="pf-label">Groomer</label><select class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.groomer_id"><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="'' + (g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> (Senior)</t></option></select></div>
+                                        <div class="col-md-6"><label class="pf-label">Grooming Bay</label><select class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.bay_id"><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="'' + (b.id)"><t t-esc="b.name"/><t t-if="b.status === 'maintenance'"> (Maintenance)</t></option></select></div>
                                         <div class="col-md-6"><label class="pf-label">Next Recommended Grooming</label><input type="date" class="pf-input" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.next_recommended_date"/></div>
                                         <div class="col-md-12"><label class="pf-label">Special Instructions</label><textarea class="pf-input" rows="2" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.special_instructions"/></div>
                                         <div class="col-md-12"><label class="pf-label">Groomer Notes</label><textarea class="pf-input" rows="2" t-att-disabled="isDetailLocked || !state.meta.can_write" t-model="state.editForm.notes"/></div>
@@ -287,9 +287,9 @@
                     <div class="pf-modal pcrm-modal-lg">
                         <h5 class="fw-bold mb-3">New Grooming Booking</h5>
                         <div class="row g-2 mb-2">
-                            <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.newForm.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.temperament"/> · <t t-esc="p.partner_name"/>)</option></select></div>
-                            <div class="col-md-6"><label class="pf-label">Groomer *</label><select class="pf-input" t-model="state.newForm.groomer_id"><option value="">Select groomer...</option><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="String(g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> ★ Senior</t></option></select></div>
-                            <div class="col-md-4"><label class="pf-label">Bay *</label><select class="pf-input" t-model="state.newForm.bay_id"><option value="">Select bay...</option><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="String(b.id)"><t t-esc="b.name"/><t t-if="b.status === 'maintenance'"> (Maintenance)</t></option></select></div>
+                            <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.newForm.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="'' + (p.id)"><t t-esc="p.name"/> (<t t-esc="p.temperament"/> · <t t-esc="p.partner_name"/>)</option></select></div>
+                            <div class="col-md-6"><label class="pf-label">Groomer *</label><select class="pf-input" t-model="state.newForm.groomer_id"><option value="">Select groomer...</option><option t-foreach="state.meta.groomers" t-as="g" t-key="g.id" t-att-value="'' + (g.id)"><t t-esc="g.name"/><t t-if="g.is_senior"> ★ Senior</t></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Bay *</label><select class="pf-input" t-model="state.newForm.bay_id"><option value="">Select bay...</option><option t-foreach="state.meta.bays" t-as="b" t-key="b.id" t-att-value="'' + (b.id)"><t t-esc="b.name"/><t t-if="b.status === 'maintenance'"> (Maintenance)</t></option></select></div>
                             <div class="col-md-4"><label class="pf-label">Date *</label><input type="date" class="pf-input" t-model="state.newForm.date_str"/></div>
                             <div class="col-md-4"><label class="pf-label">Start Time *</label><input type="time" class="pf-input" t-model="state.newForm.start_time"/></div>
                         </div>

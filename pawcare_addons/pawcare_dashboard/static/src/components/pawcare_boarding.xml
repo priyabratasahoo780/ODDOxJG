@@ -248,7 +248,7 @@
                                 <h5 class="pf-section-title mb-2">Change Kennel</h5>
                                 <div class="d-flex gap-2">
                                     <select class="pf-input" t-model="state.newKennelId">
-                                        <option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="String(k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option>
+                                        <option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="'' + (k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option>
                                     </select>
                                     <button class="pf-btn-primary sm" t-att-disabled="state.saving" t-on-click="applyChangeKennel">Apply</button>
                                 </div>
@@ -327,11 +327,11 @@
                     <div class="pf-modal pcrm-modal-lg">
                         <h5 class="fw-bold mb-3"><t t-esc="state.form.id ? 'Edit Boarding Booking' : 'New Boarding Booking'"/></h5>
                         <div class="row g-2 mb-2">
-                            <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.form.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="String(p.id)"><t t-esc="p.name"/> (<t t-esc="p.species"/> · <t t-esc="p.partner_name"/>)</option></select></div>
-                            <div class="col-md-6"><label class="pf-label">Compatible Kennel *</label><select class="pf-input" t-model="state.form.kennel_id"><option value="">Select kennel...</option><option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="String(k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option></select></div>
+                            <div class="col-md-6"><label class="pf-label">Pet *</label><select class="pf-input" t-model="state.form.pet_id"><option value="">Select pet...</option><option t-foreach="state.meta.pets" t-as="p" t-key="p.id" t-att-value="'' + (p.id)"><t t-esc="p.name"/> (<t t-esc="p.species"/> · <t t-esc="p.partner_name"/>)</option></select></div>
+                            <div class="col-md-6"><label class="pf-label">Compatible Kennel *</label><select class="pf-input" t-model="state.form.kennel_id"><option value="">Select kennel...</option><option t-foreach="state.meta.kennels" t-as="k" t-key="k.id" t-att-value="'' + (k.id)"><t t-esc="k.name"/> (<t t-esc="k.kennel_type"/> · <t t-esc="k.status"/>)</option></select></div>
                             <div class="col-md-4"><label class="pf-label">Check-in Date *</label><input type="date" class="pf-input" t-model="state.form.check_in_date"/></div>
                             <div class="col-md-4"><label class="pf-label">Check-out Date *</label><input type="date" class="pf-input" t-model="state.form.check_out_date"/></div>
-                            <div class="col-md-4"><label class="pf-label">Caretaker</label><select class="pf-input" t-model="state.form.caretaker_id"><option value="">Unassigned</option><option t-foreach="state.meta.caretakers" t-as="c" t-key="c.id" t-att-value="String(c.id)"><t t-esc="c.name"/></option></select></div>
+                            <div class="col-md-4"><label class="pf-label">Caretaker</label><select class="pf-input" t-model="state.form.caretaker_id"><option value="">Unassigned</option><option t-foreach="state.meta.caretakers" t-as="c" t-key="c.id" t-att-value="'' + (c.id)"><t t-esc="c.name"/></option></select></div>
                             <div class="col-md-12">
                                 <div class="pf-readonly-box">
                                     <t t-esc="estimatedCharges.nights"/> night(s) × ₹<t t-esc="state.form.nightly_rate"/> = <strong><t t-esc="formatINR(estimatedCharges.total)"/></strong> · 50% Advance: <strong><t t-esc="formatINR(estimatedCharges.advance)"/></strong>
